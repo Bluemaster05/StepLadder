@@ -4,6 +4,7 @@ import { formatStepNumber, type StepStatusDisplay } from '@/app/components/assig
 import {
   formatQueuePosition,
   GRADING_STATUS_LABELS,
+  gradingStatusLabel,
   isAutogradeActive,
   type GradingTimeline,
 } from '@/app/components/grading-status';
@@ -36,6 +37,15 @@ export function formatSubmittedDate(dateStr?: string | null): string {
 export function formatShortDate(dateStr?: string | null): string {
   if (!dateStr) return '';
   return shortDate(new Date(dateStr));
+}
+
+/** How long ago something was handed in, to the minute; the date once that is over a day. */
+export function formatSubmittedAgo(dateStr: string, nowMs: number): string {
+  const minutes = Math.floor((nowMs - new Date(dateStr).getTime()) / 60_000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)}h ago`;
+  return formatShortDate(dateStr);
 }
 
 export function initialsFor(name: string): string {
@@ -74,7 +84,7 @@ export function graderItemStatus(
   }
   if (isAutogradeActive(timeline.status)) {
     return {
-      label: formatQueuePosition(timeline.queuePosition) ?? GRADING_STATUS_LABELS[timeline.status],
+      label: formatQueuePosition(timeline.queuePosition) ?? gradingStatusLabel(timeline, Date.now()),
       variant: 'active',
     };
   }
@@ -91,7 +101,7 @@ export function buildQueueGroups(
   /** Names a row's assignment; null when every row is from one assignment */
   assignmentOf: ((row: GraderQueueItemDto) => string) | null
 ): GraderQueueGroup[] {
-  if (sortBy === 'recent') {
+  if (sortBy === 'recent' || sortBy === 'waiting') {
     return [{ key: 'all', label: null, start: 0, items: rows }];
   }
   const groups: GraderQueueGroup[] = [];

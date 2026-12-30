@@ -54,6 +54,17 @@ describe('AuthService', () => {
   });
 
   describe('validateUser', () => {
+    it('recovers when the server was too busy for the first unknown email', async () => {
+      mockUsersService.findByEmail.mockResolvedValue(null);
+      vi.mocked(argon2.hash).mockRejectedValueOnce(new Error('busy'));
+      await expect(service.validateUser('x@x.edu', 'pw')).rejects.toThrow(
+        'busy',
+      );
+      await expect(service.validateUser('x@x.edu', 'pw')).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
+
     it('returns the user when the password matches', async () => {
       mockUsersService.findByEmail.mockResolvedValue(user);
       vi.mocked(argon2.verify).mockResolvedValue(true);

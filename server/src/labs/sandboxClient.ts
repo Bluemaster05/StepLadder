@@ -11,6 +11,9 @@ export type SandboxAction =
 
 const UNREACHABLE =
   "The playground sandbox isn't running. Ask an admin to start it.";
+// It's running, but didn't answer in time
+const BUSY =
+  "The playground sandbox is busy and didn't respond in time. Wait a minute and try again.";
 
 /** The API's side of the sandbox's internal server: session actions, signed per call. */
 @Injectable()
@@ -63,8 +66,9 @@ export class SandboxClient {
           signal: AbortSignal.timeout(timeoutMs),
         },
       );
-    } catch {
-      throw new ServiceUnavailableException(UNREACHABLE);
+    } catch (err) {
+      const timedOut = err instanceof Error && err.name === 'TimeoutError';
+      throw new ServiceUnavailableException(timedOut ? BUSY : UNREACHABLE);
     }
     const reply: unknown = await res.json().catch(() => ({}));
     if (res.ok) return reply;

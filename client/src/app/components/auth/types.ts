@@ -24,6 +24,8 @@ export interface RegisterFormState {
   confirmPassword: string;
   setConfirmPassword: Dispatch<SetStateAction<string>>;
   error: string;
+  /** Set once the account is made, when its email has to be verified before logging in */
+  verifyMessage: string | null;
   loading: boolean;
   handleSubmit: (e: FormEvent) => void;
 }

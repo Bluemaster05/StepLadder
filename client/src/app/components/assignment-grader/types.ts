@@ -12,7 +12,7 @@ import type { GradingTimeline } from "@/app/components/grading-status/types";
 import { formatUserName } from "@/lib/userName";
 
 export type GraderFilterTab = "needs-grading" | "graded";
-export type GraderSortOption = "recent" | "step" | "assignment";
+export type GraderSortOption = "recent" | "waiting" | "step" | "assignment";
 
 export interface GradeDraft {
   grade: string;
@@ -37,6 +37,12 @@ export interface GraderFilterOption {
 
 /** The grader's list, the row that is open, and what can be done to it. */
 export interface GraderQueue {
+  /** Only work graded by hand, with new submissions added as they come in */
+  live: boolean;
+  onLiveChange: (live: boolean) => void;
+  /** When live mode last refreshed the list; null when it is off */
+  liveUpdatedAt: number | null;
+
   filterTab: GraderFilterTab;
   onFilterTabChange: (tab: GraderFilterTab) => void;
   sortBy: GraderSortOption;
@@ -104,7 +110,8 @@ export function feedbackOf(submission: SubmissionResponseDto): string {
 /** Simple paragraphs become plain text for the textarea. Anything richer is left untouched. */
 export function feedbackDraftOf(submission: SubmissionResponseDto): string {
   const feedback = feedbackOf(submission);
-  if (!/^(\s*<p>[^<&]*<\/p>\s*)+$/.test(feedback)) return feedback;
+  // One \s* between paragraphs, not two, which takes exponentially long when it doesn't match
+  if (!/^\s*<p>[^<&]*<\/p>(?:\s*<p>[^<&]*<\/p>)*\s*$/.test(feedback)) return feedback;
   return feedback
     .replace(/^\s*<p>|<\/p>\s*$/g, "")
     .split(/<\/p>\s*<p>/)

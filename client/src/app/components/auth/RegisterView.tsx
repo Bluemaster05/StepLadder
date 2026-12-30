@@ -3,8 +3,10 @@
 import Link from "next/link";
 import Header from "../header/header";
 import AuthEdgeLines from "./AuthEdgeLines";
+import { AuthFrame } from "./AuthFrame";
 import type { RegisterFormState } from "./types";
 import styles from "./auth.module.css";
+import { MIN_PASSWORD_LENGTH } from "@/lib/passwordRules";
 
 export interface RegisterViewProps {
   form: RegisterFormState;
@@ -23,9 +25,27 @@ export function RegisterView({ form }: RegisterViewProps) {
     confirmPassword,
     setConfirmPassword,
     error,
+    verifyMessage,
     loading,
     handleSubmit,
   } = form;
+
+  if (verifyMessage) {
+    return (
+      <AuthFrame title="Check your email">
+        <div className={styles.card}>
+          <div className={styles.successBox} role="status">
+            {verifyMessage}
+          </div>
+          <div className={styles.actions}>
+            <Link href="/login" className={styles.switchLink}>
+              Log in
+            </Link>
+          </div>
+        </div>
+      </AuthFrame>
+    );
+  }
 
   return (
     <div className={styles.pageContainer}>
@@ -102,7 +122,7 @@ export function RegisterView({ form }: RegisterViewProps) {
                 id="password"
                 type="password"
                 required
-                minLength={6}
+                minLength={MIN_PASSWORD_LENGTH}
                 maxLength={128}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -120,7 +140,7 @@ export function RegisterView({ form }: RegisterViewProps) {
                 id="confirmPassword"
                 type="password"
                 required
-                minLength={6}
+                minLength={MIN_PASSWORD_LENGTH}
                 maxLength={128}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}

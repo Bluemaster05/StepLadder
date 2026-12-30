@@ -80,7 +80,7 @@ describe('AuthController (e2e)', () => {
         expect(res.body.message).toEqual(
           expect.arrayContaining([
             expect.stringContaining('Email must be a valid email address.'),
-            expect.stringContaining('Password must be at least 6 characters.'),
+            expect.stringContaining('Password must be at least 8 characters.'),
           ]),
         );
       });

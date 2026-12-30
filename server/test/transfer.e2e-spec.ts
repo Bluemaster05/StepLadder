@@ -226,6 +226,8 @@ describe('Moving courses and labs between servers (e2e)', () => {
       .field('max_attempts', 3)
       .field('min_score', 20)
       .field('grade_policy', 'LATEST')
+      .field('resubmit_cooldown_minutes', 45)
+      .field('grading_delay_minutes', 15)
       .field('completion_criterion', 'FULL_POINTS')
       .field('grading_type_id', types.grading[GradingTypeEnum.AUTOGRADE].id)
       .field(
@@ -382,6 +384,8 @@ describe('Moving courses and labs between servers (e2e)', () => {
     expect(step.assignment.allowLateSubmissions).toBe(true);
     expect(step.graderConfig?.owner?.id).toBe(user.id);
     expect(step.gradePolicy).toBe('LATEST');
+    expect(step.resubmitCooldownMinutes).toBe(45);
+    expect(step.gradingDelayMinutes).toBe(15);
     expect(step.gradingFileName).toMatch(
       new RegExp(`^${step.id}_\\d+-[0-9a-f]{8}\\.zip$`),
     );

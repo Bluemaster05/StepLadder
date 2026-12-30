@@ -519,9 +519,12 @@ describe('SessionManager (e2e)', () => {
         status: SandboxSessionStatusEnum.ENDED,
         endReason: SandboxSessionEndReasonEnum.USER,
       });
-      await expect(
-        fs.access(path.join(getJobTempDir(), `lab-session-${id}`)),
-      ).rejects.toThrow();
+      // The files go in the background, after the session has ended
+      await vi.waitFor(() =>
+        expect(
+          fs.access(path.join(getJobTempDir(), `lab-session-${id}`)),
+        ).rejects.toThrow(),
+      );
     });
 
     it('reaps sessions that are idle, stopped, or ended elsewhere', async () => {

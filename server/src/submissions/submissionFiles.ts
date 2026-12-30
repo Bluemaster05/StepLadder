@@ -96,6 +96,9 @@ export function assertAnswerNotEmpty(
   }
 }
 
+export const WRITTEN_ANSWER_ONLY =
+  'This step takes a written answer, not a file.';
+
 /** Checks the upload against what the step accepts. Throws a message the student can read. */
 export function assertFileFitsStep(
   type: SubmissionTypeEnum,
@@ -103,9 +106,7 @@ export function assertFileFitsStep(
 ): void {
   if (!isFileSubmissionType(type)) {
     if (file) {
-      throw new BadRequestException(
-        'This step takes a written answer, not a file.',
-      );
+      throw new BadRequestException(WRITTEN_ANSWER_ONLY);
     }
     return;
   }

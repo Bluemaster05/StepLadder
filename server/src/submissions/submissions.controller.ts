@@ -1,6 +1,7 @@
 import {
   Controller,
   Get,
+  HttpCode,
   Post,
   Body,
   Patch,
@@ -30,7 +31,7 @@ import { type JwtPayload } from '../common/types/JwtPayload.interface';
 import { type Express, type Response } from 'express';
 import { createReadStream } from 'fs';
 import { isInlineType } from '../assignments/attachments/attachment-file.pipe';
-import { ZipUploadInterceptor } from '../common/uploads/zip-upload.interceptor';
+import { SubmissionUploadInterceptor } from './submission-upload.interceptor';
 import {
   ApiBody,
   ApiConsumes,
@@ -57,7 +58,7 @@ export class SubmissionsController {
   constructor(private readonly submissionsService: SubmissionsService) {}
 
   @Post()
-  @UseInterceptors(ZipUploadInterceptor)
+  @UseInterceptors(SubmissionUploadInterceptor)
   @CourseRoles(CourseMembershipRole.STUDENT)
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Create a new submission' })
@@ -292,11 +293,33 @@ export class SubmissionsController {
     type: ErrorResponseDto,
   })
   @CourseRoles(CourseMembershipRole.TEACHING_ASSISTANT)
-  regrade(
+  async regrade(
     @Param('id', ParseIntPipe) id: number,
     @CurrentUser() user: JwtPayload,
   ) {
-    return this.submissionsService.regrade(id, user);
+    return withGraderSummary(await this.submissionsService.regrade(id, user));
+  }
+
+  @Post(':id/start-grading')
+  @HttpCode(204)
+  @ApiOperation({
+    summary: "Grade a submission now instead of after its step's grading delay",
+  })
+  @ApiResponse({ status: 204 })
+  @ApiResponse({ status: 403, type: ErrorResponseDto })
+  @ApiResponse({ status: 404, type: ErrorResponseDto })
+  @ApiResponse({
+    status: 409,
+    description: 'The submission is not waiting on a grading delay.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({ status: 503, type: ErrorResponseDto })
+  @CourseRoles(CourseMembershipRole.TEACHING_ASSISTANT)
+  startGrading(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<void> {
+    return this.submissionsService.startGrading(id, user);
   }
 
   @Get(':id')
@@ -325,7 +348,11 @@ export class SubmissionsController {
   }
 
   @Patch(':id')
-  @ApiOperation({ summary: 'Used to grade a submission' })
+  @ApiOperation({
+    summary: 'Used to grade a submission',
+    description:
+      'Takes the place of autograding that is waiting, delayed or running.',
+  })
   @ApiBody({
     description: 'The data for grading a submission',
     type: UpdateSubmissionDto,
@@ -354,8 +381,7 @@ export class SubmissionsController {
   })
   @ApiResponse({
     status: 409,
-    description:
-      'Conflict. The submission cannot be updated because it has already been graded.',
+    description: 'Conflict. The course is archived.',
     type: ErrorResponseDto,
   })
   @CourseRoles(CourseMembershipRole.TEACHING_ASSISTANT)

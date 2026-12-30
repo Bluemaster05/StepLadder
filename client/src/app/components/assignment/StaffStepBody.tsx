@@ -5,11 +5,13 @@ import { isFileSubmissionType } from '@/lib/submissionFiles';
 import type { BrowseSubmissionFiles } from '@/app/components/zip-browser';
 import { AssignmentResources } from './AssignmentResources';
 import { StepInstructions } from './StepInstructions';
+import { formatMinutes } from './stepTiming';
 import { StepSubmissionArea } from './StepSubmissionArea';
 import {
   type AttachmentsState,
   getStepSubmissionTypeName,
   gradingTypeLabel,
+  isReadOnlyStep,
   stepTypeLabel,
   type StepDisplayItem,
   type StepSubmissionState,
@@ -35,8 +37,8 @@ export function StaffStepBody({
   onBrowseFiles,
 }: StaffStepBodyProps) {
   // An ungraded step takes no submissions, so there is nothing to test
-  const showTestArea =
-    !readOnly && getStepSubmissionTypeName(step) !== 'None' && step.gradingType?.type !== 'NONE';
+  const showTimings = !isReadOnlyStep(step);
+  const showTestArea = !readOnly && showTimings;
 
   return (
     <>
@@ -57,11 +59,17 @@ export function StaffStepBody({
           {isFileSubmissionType(getStepSubmissionTypeName(step)) && step.maxUploadMb != null && (
             <p className={styles.detailSub}>Maximum file size: {step.maxUploadMb} MB</p>
           )}
+          {showTimings && step.resubmitCooldownMinutes != null && (
+            <p className={styles.detailSub}>Resubmission cooldown: {formatMinutes(step.resubmitCooldownMinutes)}</p>
+          )}
         </div>
         <div className={styles.detailBox}>
           <p className={styles.detailLabel}>Grading</p>
           <p className={styles.detailValue}>{gradingTypeLabel(step)}</p>
           <p className={styles.detailSub}>{step.points ?? 0} points total</p>
+          {showTimings && step.gradingType?.type === 'AUTOGRADE' && step.gradingDelayMinutes != null && (
+            <p className={styles.detailSub}>Grading delay: {formatMinutes(step.gradingDelayMinutes)}</p>
+          )}
         </div>
       </div>
       {showTestArea && (
@@ -84,7 +92,7 @@ export function StaffStepBody({
             </svg>
           </summary>
           <div className={styles.testStepBody}>
-            <StepSubmissionArea step={step} submission={submission} onBrowseFiles={onBrowseFiles} />
+            <StepSubmissionArea step={step} submission={submission} skipsWaits onBrowseFiles={onBrowseFiles} />
           </div>
         </details>
       )}

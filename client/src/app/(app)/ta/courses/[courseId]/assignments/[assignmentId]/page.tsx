@@ -44,6 +44,7 @@ function TaAssignmentPageContent() {
         graderHref={params?.courseId ? `/ta/courses/${params.courseId}/assignments/${assignmentId}/grader` : undefined}
         needsGradingCount={gradingCounts?.needsGrading}
         gradingRunsHref={params?.courseId ? `/ta/courses/${params.courseId}/assignments/${assignmentId}/grading-runs` : undefined}
+        liveGradingHref={params?.courseId ? `/ta/courses/${params.courseId}/assignments/${assignmentId}/live-grading` : undefined}
         progressOverviewHref={params?.courseId ? `/ta/courses/${params.courseId}/assignments/${assignmentId}/progress-overview` : undefined}
         similarityHref={params?.courseId ? `/ta/courses/${params.courseId}/assignments/${assignmentId}/similarity` : undefined}
         similarityOpenCount={similarityOpenCount}

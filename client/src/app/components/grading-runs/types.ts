@@ -201,6 +201,8 @@ export function liveRunTimings(run: GradingRunListItemDto, nowMs: number) {
 
 export function formatRelativeTime(iso: string, nowMs: number): string {
   const ms = nowMs - new Date(iso).getTime();
+  // A run held back by its step's grading delay is queued later
+  if (ms < -5000) return `in ${formatDuration(-ms)}`;
   if (ms < 5000) return 'just now';
   return `${formatDuration(ms)} ago`;
 }

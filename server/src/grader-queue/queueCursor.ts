@@ -12,6 +12,11 @@ const NEWEST_FIRST: SortKey[] = [
   { sql: '-l."id"', cast: 'bigint' },
 ];
 
+const OLDEST_FIRST: SortKey[] = [
+  { sql: 'extract(epoch from l."created_at")', cast: 'numeric' },
+  { sql: 'l."id"', cast: 'bigint' },
+];
+
 const BY_ASSIGNMENT: SortKey[] = [
   { sql: 'lower(c."title")', cast: 'text' },
   { sql: 'lower(a."title")', cast: 'text' },
@@ -24,6 +29,7 @@ const BY_ASSIGNMENT: SortKey[] = [
  */
 export const SORT_KEYS: Record<GraderQueueSortEnum, SortKey[]> = {
   [GraderQueueSortEnum.RECENT]: NEWEST_FIRST,
+  [GraderQueueSortEnum.WAITING]: OLDEST_FIRST,
   [GraderQueueSortEnum.ASSIGNMENT]: [...BY_ASSIGNMENT, ...NEWEST_FIRST],
   [GraderQueueSortEnum.STEP]: [
     ...BY_ASSIGNMENT,

@@ -4,6 +4,7 @@ import type { Mock } from 'vitest';
 import type { HttpAdapterHost } from '@nestjs/core';
 import type { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
+import type { EntityManager } from '@mikro-orm/postgresql';
 import { WebSocket } from 'ws';
 import { ConflictException, ServiceUnavailableException } from '@nestjs/common';
 import { SandboxClient } from '../labs/sandboxClient';
@@ -107,6 +108,13 @@ describe('SandboxServer with SandboxClient and SandboxShellProxy', () => {
       );
     });
 
+    it("say it's busy, not stopped, when the sandbox answers too late", async () => {
+      vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(
+        new DOMException('The operation timed out', 'TimeoutError'),
+      );
+      await expect(client.call('end', 7, 1)).rejects.toThrow('sandbox is busy');
+    });
+
     it('need a ticket for that session and a known route', async () => {
       const post = (path: string, ticket?: string, body?: string) =>
         fetch(`http://127.0.0.1:${port}${path}`, {
@@ -141,17 +149,20 @@ describe('SandboxServer with SandboxClient and SandboxShellProxy', () => {
     let api: Server;
     let apiPort: number;
     let statusFor: ReturnType<typeof vi.fn>;
+    let findUser: ReturnType<typeof vi.fn>;
     const jwt = new JwtService({ secret: SECRET });
 
     beforeEach(async () => {
       api = createServer();
       statusFor = vi.fn().mockResolvedValue(SandboxSessionStatusEnum.READY);
+      findUser = vi.fn().mockResolvedValue({ id: 3, roles: [Role.TEACHER] });
       new SandboxShellProxy(
         stub<HttpAdapterHost>({
           httpAdapter: { getHttpServer: () => api },
         }),
         stub<SandboxSessionsService>({ statusFor }),
         client,
+        stub<EntityManager>({ fork: () => ({ findOne: findUser }) }),
         stub<ConfigService>({ getOrThrow: () => SECRET }),
       ).onApplicationBootstrap();
       await new Promise<void>((resolve) => api.listen(0, '127.0.0.1', resolve));
@@ -241,9 +252,11 @@ describe('SandboxServer with SandboxClient and SandboxShellProxy', () => {
       expect(await refusal({ origin: 'https://evil.example' })).toBe(403);
       expect(await refusal({ token: '' })).toBe(401);
       expect(await refusal({ token: 'forged' })).toBe(401);
-      expect(
-        await refusal({ token: jwt.sign({ sub: 3, role: Role.STUDENT }) }),
-      ).toBe(401);
+      // What the account is now counts, not what the token says
+      findUser.mockResolvedValueOnce({ id: 3, roles: [Role.STUDENT] });
+      expect(await refusal()).toBe(401);
+      findUser.mockResolvedValueOnce(null);
+      expect(await refusal()).toBe(401);
       statusFor.mockResolvedValue(null);
       expect(await refusal()).toBe(404);
       statusFor.mockResolvedValue(SandboxSessionStatusEnum.STARTING);

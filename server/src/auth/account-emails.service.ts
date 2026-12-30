@@ -136,6 +136,11 @@ export class AccountEmailsService {
     );
   }
 
+  /** Stops every unused link that would let someone into the account. */
+  cancelAccessLinks(userId: number): Promise<void> {
+    return this.emailTokens.cancelAccessLinks(userId);
+  }
+
   /** Whether a link of this kind went to the user in the last minute. */
   sentRecently(user: User, purpose: EmailTokenPurpose): Promise<boolean> {
     return this.emailTokens.sentRecently(user.id, purpose);

@@ -18,6 +18,11 @@ wait_healthy() {
   return 1
 }
 
+check_settings() {
+  check_sysbox
+  check_secrets
+}
+
 build_and_migrate() {
   echo "Building $1"
   # --pull and pull also bring in security fixes to the images everything is based on
@@ -32,7 +37,8 @@ apply() {
   local previous=$1 previous_version=$2 version
   version=$(env_get STEPLADDER_VERSION)
 
-  if ! build_and_migrate "$version"; then
+  # Checked again, since the version updating from may not have. In its own shell, as it exits
+  if ! (check_settings) || ! build_and_migrate "$version"; then
     # The old containers haven't been touched, so only the checkout goes back
     git checkout --quiet --detach "$previous"
     env_set STEPLADDER_VERSION "$previous_version"
@@ -76,6 +82,7 @@ main() {
     apply "$2" "$3"
     return
   fi
+  check_settings
 
   local wanted=${1:-} target previous previous_version
   [ -n "$wanted" ] || die "which version? e.g. ./update.sh 0.1.5"

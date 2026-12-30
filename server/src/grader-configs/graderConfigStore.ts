@@ -1,3 +1,4 @@
+import * as os from 'os';
 // Core EntityManager: these only need find/create/flush, so both the API and tests can call them
 import {
   EntityManager,
@@ -12,6 +13,7 @@ import {
   BUILT_IN_GRADER_CONFIG,
   DEFAULT_PLATFORM_LIMITS,
 } from './graderConfigDefaults';
+import { recommendCapacity } from './capacityRecommendation';
 import { NetworkAccessEnum } from './enums/networkAccess.enum';
 import { Step } from '../steps/entities/step.entity';
 import type { GraderSettings } from './graderConfigValues';
@@ -93,7 +95,19 @@ export async function getSystemDefaultConfig(
   return em.findOneOrFail(GraderConfig, { isSystemDefault: true });
 }
 
-/** Platform-wide caps, created with the built-in values if missing. */
+/**
+ * What "Apply recommended" on the Platform limits page would set for this server. Only a new
+ * install starts with these; after that, admins decide.
+ */
+export function limitsForThisServer() {
+  const { summary: _summary, ...limits } = recommendCapacity(
+    os.cpus().length,
+    os.totalmem() / (1024 * 1024),
+  );
+  return limits;
+}
+
+/** Platform-wide caps, created to fit this server if missing. */
 export async function getPlatformSettings(
   em: EntityManager,
 ): Promise<PlatformSettings> {
@@ -106,6 +120,7 @@ export async function getPlatformSettings(
     own.create(PlatformSettings, {
       id: PLATFORM_SETTINGS_ID,
       ...DEFAULT_PLATFORM_LIMITS,
+      ...limitsForThisServer(),
     }),
   );
   return em.findOneOrFail(PlatformSettings, { id: PLATFORM_SETTINGS_ID });

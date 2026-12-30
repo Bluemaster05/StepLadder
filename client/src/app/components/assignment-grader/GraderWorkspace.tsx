@@ -16,6 +16,7 @@ import { GraderSubmissionDetail } from './GraderSubmissionDetail';
 import {
   buildQueueGroups,
   formatShortDate,
+  formatSubmittedAgo,
   graderItemStatus,
   initialsFor,
   rowStep,
@@ -39,6 +40,8 @@ export interface GraderWorkspaceProps {
   backLink?: { href: string; label: string };
   /** Everything is for one step, so there is no step filter */
   isSingleStep?: boolean;
+  /** Whether any step is graded by hand, which is what live mode shows */
+  hasManualSteps?: boolean;
   /** The course and assignment in the header haven't loaded yet */
   headerLoading?: boolean;
   /** Left out until it's known which grades pages the user can open */
@@ -52,6 +55,7 @@ const EMPTY_DRAFT: GradeDraft = { grade: '', feedback: '' };
 
 const SORT_LABELS: Record<GraderSortOption, string> = {
   recent: 'Most recent',
+  waiting: 'Longest wait',
   assignment: 'By assignment',
   step: 'By step',
 };
@@ -68,6 +72,7 @@ export function GraderWorkspace({
   courseGraderHref,
   backLink,
   isSingleStep = false,
+  hasManualSteps = true,
   headerLoading = false,
   studentCards,
   similarity,
@@ -89,7 +94,9 @@ export function GraderWorkspace({
   const hasFilters =
     queue.search.trim() !== '' || queue.stepFilter !== null || queue.assignmentFilter !== null;
   const total = filterTab === 'graded' ? totals.graded : totals.needsGrading;
-  const sortOptions: GraderSortOption[] = assignments ? ['recent', 'assignment', 'step'] : ['recent', 'step'];
+  const sortOptions: GraderSortOption[] = ['recent', 'waiting'];
+  if (assignments) sortOptions.push('assignment');
+  if (!isSingleStep) sortOptions.push('step');
   // Step numbers repeat across assignments, so steps are offered once one assignment is chosen
   const needsAssignmentFirst = Boolean(assignments) && queue.assignmentFilter === null;
 
@@ -117,7 +124,9 @@ export function GraderWorkspace({
   const emptyMessage = hasFilters
     ? 'No submissions match your filters.'
     : filterTab === 'needs-grading'
-      ? 'Nothing needs grading.'
+      ? queue.live
+        ? 'Nothing waiting. New submissions will appear automatically.'
+        : 'Nothing needs grading.'
       : 'No graded submissions yet.';
 
   return (
@@ -192,6 +201,21 @@ export function GraderWorkspace({
                   <InfoTip label="Needs grading">{TIPS.needsGrading}</InfoTip>
                 </div>
 
+                {hasManualSteps && !archived && (
+                  <div className={styles.liveRow}>
+                    <label className={styles.liveToggle}>
+                      <input
+                        type="checkbox"
+                        checked={queue.live}
+                        onChange={(e) => queue.onLiveChange(e.target.checked)}
+                      />
+                      Live manual grading
+                      {queue.live && <span className={styles.liveDot} aria-hidden="true" />}
+                    </label>
+                    <InfoTip label="Live manual grading">{TIPS.liveGrading}</InfoTip>
+                  </div>
+                )}
+
                 <input
                   type="search"
                   className={styles.control}
@@ -217,8 +241,8 @@ export function GraderWorkspace({
                   />
                 )}
 
-                {!isSingleStep && (
-                  <div className={styles.controlRow}>
+                <div className={styles.controlRow}>
+                  {!isSingleStep && (
                     <DisabledReason reason={needsAssignmentFirst ? TIPS.chooseAssignmentFirst : null} block>
                       <select
                         className={styles.control}
@@ -237,23 +261,23 @@ export function GraderWorkspace({
                         ))}
                       </select>
                     </DisabledReason>
-                    <select
-                      className={styles.control}
-                      aria-label="Sort submissions"
-                      value={queue.sortBy}
-                      onChange={(e) => {
-                        const next = sortOptions.find((option) => option === e.target.value);
-                        if (next) queue.onSortByChange(next);
-                      }}
-                    >
-                      {sortOptions.map((option) => (
-                        <option key={option} value={option}>
-                          {SORT_LABELS[option]}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
+                  )}
+                  <select
+                    className={styles.control}
+                    aria-label="Sort submissions"
+                    value={queue.sortBy}
+                    onChange={(e) => {
+                      const next = sortOptions.find((option) => option === e.target.value);
+                      if (next) queue.onSortByChange(next);
+                    }}
+                  >
+                    {sortOptions.map((option) => (
+                      <option key={option} value={option}>
+                        {SORT_LABELS[option]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               <div className={styles.queueList}>
@@ -307,7 +331,9 @@ export function GraderWorkspace({
                                 />
                                 <span>
                                   {item.attemptCount} {item.attemptCount === 1 ? 'attempt' : 'attempts'} ·{' '}
-                                  {formatShortDate(item.latest.createdAt)}
+                                  {queue.liveUpdatedAt === null
+                                    ? formatShortDate(item.latest.createdAt)
+                                    : formatSubmittedAgo(item.latest.createdAt, queue.liveUpdatedAt)}
                                 </span>
                               </span>
                             </span>

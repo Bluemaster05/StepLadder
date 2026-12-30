@@ -1,6 +1,6 @@
 import { EventEmitter } from 'events';
 import { Logger } from '@nestjs/common';
-import { promises as fsp } from 'fs';
+import { promises as fsp, type StatsFs } from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import type { Writable } from 'stream';
@@ -17,6 +17,7 @@ import {
 import type Docker from 'dockerode';
 import type { ResolvedGraderConfig } from '../grader-configs/graderConfigStore';
 import { NetworkAccessEnum } from '../grader-configs/enums/networkAccess.enum';
+import { stub } from '../test-utils/stub';
 import { GradingError } from './gradingError';
 import { type JobFiles, prepareScriptArgs } from './prepareWorkspace';
 import { PREPARE_SCRIPT } from './prepareScript';
@@ -38,6 +39,7 @@ const h = vi.hoisted(() => {
     exec: vi.fn<(options: Docker.ExecCreateOptions) => Promise<FakeExec>>(),
     kill: vi.fn<() => Promise<void>>(),
     remove: vi.fn<(options: { force: boolean }) => Promise<void>>(),
+    inspect: vi.fn<() => Promise<{ State: { Running: boolean } }>>(),
   };
   const docker = {
     createContainer:
@@ -45,6 +47,14 @@ const h = vi.hoisted(() => {
         (options: Docker.ContainerCreateOptions) => Promise<typeof container>
       >(),
     info: vi.fn<() => Promise<{ Runtimes?: Record<string, unknown> }>>(),
+    listContainers:
+      vi.fn<(options: object) => Promise<{ Id: string; Created: number }[]>>(),
+    getContainer: vi.fn<
+      (id: string) => {
+        inspect: () => Promise<{ State: { FinishedAt: string } }>;
+        remove: (options: { force: boolean }) => Promise<void>;
+      }
+    >(),
     modem: {
       demuxStream:
         vi.fn<
@@ -97,10 +107,13 @@ import {
   DOCKER_LOAD_TIMEOUT_SECONDS,
   DOCKER_START_TIMEOUT_SECONDS,
   dockerStartupSeconds,
+  GRADING_CONTAINER_LABEL,
   GradingContainer,
   MAX_SAVED_ACTIVITY_LOG_BYTES,
   MAX_ZIP_ENTRIES,
+  MIN_FREE_HOST_DISK_MB,
   PREPARE_TIMEOUT_SECONDS,
+  removeStoppedContainers,
   warmGraderImages,
 } from './dockerRunner';
 import { platformImageFor } from './graderImages';
@@ -217,6 +230,7 @@ beforeEach(() => {
   h.docker.createContainer.mockResolvedValue(h.container);
   h.container.start.mockResolvedValue(undefined);
   h.container.remove.mockResolvedValue(undefined);
+  h.container.inspect.mockResolvedValue({ State: { Running: true } });
   h.container.kill.mockImplementation(() => {
     for (const stream of streams) {
       if (streamScripts.get(stream)?.endOnKill) {
@@ -359,6 +373,7 @@ describe('GradingContainer.start', () => {
       Cmd: [String(PREPARE_TIMEOUT_SECONDS + 30 + TIMEOUT_GRACE_SECONDS + 60)],
       Env: ['HOME=/tmp'],
       WorkingDir: '/workspace',
+      Labels: { [GRADING_CONTAINER_LABEL]: 'true' },
       HostConfig: {
         Binds: [
           '/tmp/submission-7:/grading-input:ro',
@@ -549,6 +564,11 @@ describe('GradingContainer.start with Docker allowed', () => {
     vi.unstubAllEnvs();
   });
 
+  const freeDiskMb = (mb: number) =>
+    vi
+      .spyOn(fsp, 'statfs')
+      .mockResolvedValue(stub<StatsFs>({ bavail: mb, bsize: MB }));
+
   // Runs first: the runner remembers once it has seen Sysbox
   it('fails before creating a container when the host has no Sysbox runtime', async () => {
     h.docker.info.mockResolvedValue({ Runtimes: { runc: {} } });
@@ -645,6 +665,16 @@ describe('GradingContainer.start with Docker allowed', () => {
     expect(h.container.remove).toHaveBeenCalledWith({ force: true });
   });
 
+  it('keeps the tarball when the container stopped while loading it', async () => {
+    scriptExecs({ exitCode: 0 }, { exitCode: null });
+    h.container.inspect.mockResolvedValue({ State: { Running: false } });
+
+    await expect(
+      GradingContainer.start(makeFiles(), dockerConfig(), RUN_IMAGE),
+    ).rejects.toBeInstanceOf(GradingError);
+    expect(removeDockerImageTarball).not.toHaveBeenCalled();
+  });
+
   it('gives the container time for Docker to start and every image to load', async () => {
     await GradingContainer.start(
       makeFiles(),
@@ -672,8 +702,38 @@ describe('GradingContainer.start with Docker allowed', () => {
     ]);
   });
 
+  it('stops a run that hides how much disk it uses, or when the host runs out', async () => {
+    vi.useFakeTimers();
+    freeDiskMb(50_000);
+    const hiding = await GradingContainer.start(
+      makeFiles(),
+      dockerConfig(),
+      RUN_IMAGE,
+    );
+    // du never finishes, e.g. because of millions of files
+    scriptExecs(...Array.from({ length: 8 }, () => ({ exitCode: 137 })));
+    await vi.advanceTimersByTimeAsync(DOCKER_DISK_CHECK_MS * 7);
+    expect(h.container.kill).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(DOCKER_DISK_CHECK_MS);
+    expect(h.container.kill).toHaveBeenCalledTimes(1);
+    await expect(hiding.run()).rejects.toThrow(/could not be measured/);
+    await hiding.remove();
+
+    const other = await GradingContainer.start(
+      makeFiles(),
+      dockerConfig(),
+      RUN_IMAGE,
+    );
+    freeDiskMb(MIN_FREE_HOST_DISK_MB - 1);
+    await vi.advanceTimersByTimeAsync(DOCKER_DISK_CHECK_MS);
+    expect(h.container.kill).toHaveBeenCalledTimes(2);
+    await expect(other.run()).rejects.toThrow(/almost out of disk/);
+    await other.remove();
+  });
+
   it('stops a run that uses more disk than allowed', async () => {
     vi.useFakeTimers();
+    freeDiskMb(50_000);
     vi.stubEnv('GRADER_DOCKER_DISK_MB', '10000');
     const grading = await GradingContainer.start(
       makeFiles(),
@@ -703,6 +763,21 @@ describe('GradingContainer.start with Docker allowed', () => {
     const execs = h.container.exec.mock.calls.length;
     await vi.advanceTimersByTimeAsync(DOCKER_DISK_CHECK_MS * 3);
     expect(h.container.exec).toHaveBeenCalledTimes(execs);
+    await grading.remove();
+  });
+
+  it('leaves the run alone when the disk is too busy to measure', async () => {
+    vi.useFakeTimers();
+    const grading = await GradingContainer.start(
+      makeFiles(),
+      dockerConfig(),
+      RUN_IMAGE,
+    );
+    scriptExecs({ ending: 'never' });
+    await vi.advanceTimersByTimeAsync(DOCKER_DISK_CHECK_MS + 61_000);
+    expect(h.container.kill).not.toHaveBeenCalled();
+    // And it measures again
+    expect(h.container.exec.mock.calls.length).toBeGreaterThan(3);
     await grading.remove();
   });
 
@@ -816,6 +891,8 @@ describe('GradingContainer.prepare', () => {
 
     expect(execOptions().Cmd).toEqual([
       'python3',
+      '-I',
+      '-S',
       '-c',
       PREPARE_SCRIPT,
       JSON.stringify(
@@ -837,7 +914,7 @@ describe('GradingContainer.prepare', () => {
 
     await grading.prepare();
 
-    const args: unknown = JSON.parse(execOptions().Cmd?.[3] ?? '');
+    const args: unknown = JSON.parse(execOptions().Cmd?.at(-1) ?? '');
     expect(args).toMatchObject({
       studentZip: null,
       textAnswer: {
@@ -973,6 +1050,31 @@ describe('GradingContainer.run', () => {
     expect(execOptions().WorkingDir).toBe('/workspace/teachers');
     // Never as root
     expect(execOptions().User).toBe('1000:1000');
+  });
+
+  it('kills what the grader left running, in the same exec, when asked to', async () => {
+    const grading = await GradingContainer.start(
+      makeFiles(),
+      makeConfig({ timeoutSeconds: 45, command: 'node grade.js' }),
+    );
+    scriptExecs({ exitCode: 3 });
+
+    const result = await grading.run(undefined, { stopLeftovers: true });
+
+    const [shell, flag, script, ...rest] = execOptions().Cmd ?? [];
+    expect([shell, flag]).toEqual(['sh', '-c']);
+    expect(script).toMatch(/kill -9 -1.*exit \$code/);
+    expect(rest).toEqual([
+      'sh',
+      'timeout',
+      '--kill-after=5',
+      '45',
+      'bash',
+      '-c',
+      'node grade.js',
+    ]);
+    expect(execOptions().User).toBe('1000:1000');
+    expect(result.exitCode).toBe(3);
   });
 
   it('runs in the workspace itself for working dir "."', async () => {
@@ -1386,7 +1488,16 @@ describe('GradingContainer.snapshotWorkspace', () => {
 
     expect(snapshot).toEqual(listing);
     expect(execOptions()).toMatchObject({
-      Cmd: ['python3', '-c', SNAPSHOT_SCRIPT, '/workspace', '20000'],
+      // Isolated, or root would import a json.py a student left in the workspace
+      Cmd: [
+        'python3',
+        '-I',
+        '-S',
+        '-c',
+        SNAPSHOT_SCRIPT,
+        '/workspace',
+        '20000',
+      ],
       User: 'root',
       WorkingDir: '/workspace',
     });
@@ -1756,6 +1867,75 @@ describe('GradingContainer.remove', () => {
       'Failed to remove grading container',
       removeError.stack,
     );
+  });
+});
+
+describe('removeStoppedContainers', () => {
+  const now = Date.parse('2026-12-27T12:00:00Z');
+  const minutesAgo = (n: number) => now - n * 60_000;
+  const container = (finishedAt: string) => ({
+    inspect: () => Promise.resolve({ State: { FinishedAt: finishedAt } }),
+    remove: vi
+      .fn<(options: { force: boolean }) => Promise<void>>()
+      .mockResolvedValue(undefined),
+  });
+  const setUp = (
+    containers: Record<string, ReturnType<typeof container>>,
+    created = minutesAgo(60),
+  ) => {
+    h.docker.listContainers.mockResolvedValue(
+      Object.keys(containers).map((Id) => ({ Id, Created: created / 1000 })),
+    );
+    h.docker.getContainer.mockImplementation((id: string) => containers[id]);
+  };
+
+  it('removes only containers that stopped a while ago', async () => {
+    const old = container(new Date(minutesAgo(11)).toISOString());
+    const recent = container(new Date(minutesAgo(1)).toISOString());
+    const neverStarted = container('0001-01-01T00:00:00Z');
+    setUp({ old, recent, neverStarted });
+
+    await expect(removeStoppedContainers(now)).resolves.toBe(2);
+    expect(old.remove).toHaveBeenCalledWith({ force: true });
+    expect(neverStarted.remove).toHaveBeenCalled();
+    expect(recent.remove).not.toHaveBeenCalled();
+    expect(h.docker.listContainers).toHaveBeenCalledWith({
+      all: true,
+      filters: {
+        label: [GRADING_CONTAINER_LABEL],
+        status: ['created', 'exited', 'dead'],
+      },
+    });
+  });
+
+  it('leaves a container that is only just being started', async () => {
+    const starting = container('0001-01-01T00:00:00Z');
+    setUp({ starting }, minutesAgo(1));
+
+    await expect(removeStoppedContainers(now)).resolves.toBe(0);
+    expect(starting.remove).not.toHaveBeenCalled();
+  });
+
+  it('says nothing about a container that went away meanwhile', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockReturnValue(undefined);
+    const gone = container(new Date(minutesAgo(30)).toISOString());
+    gone.remove.mockRejectedValue(
+      Object.assign(new Error('no such container'), { statusCode: 404 }),
+    );
+    setUp({ gone });
+
+    await expect(removeStoppedContainers(now)).resolves.toBe(0);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('goes on to the others when one cannot be removed', async () => {
+    const stuck = container(new Date(minutesAgo(30)).toISOString());
+    stuck.remove.mockRejectedValue(new Error('did not receive an exit event'));
+    const other = container(new Date(minutesAgo(30)).toISOString());
+    setUp({ stuck, other });
+
+    await expect(removeStoppedContainers(now)).resolves.toBe(1);
+    expect(other.remove).toHaveBeenCalled();
   });
 });
 

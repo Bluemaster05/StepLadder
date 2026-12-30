@@ -311,14 +311,6 @@ describe('SubmissionsController (e2e)', () => {
     expect(batch.body).toEqual([]);
   });
 
-  it('should not allow manual grading while autograding is in progress', async () => {
-    await teacherAgent
-      .patch(`/api/submissions/${fileSubmissionId}`)
-      .set('X-CSRF-Token', await getCsrfToken(teacherAgent))
-      .send({ grade: 10, feedback_html: '' })
-      .expect(409);
-  });
-
   it('should not re-run grading while the submission is still being graded', async () => {
     await teacherAgent
       .post(`/api/submissions/${fileSubmissionId}/regrade`)
@@ -452,6 +444,100 @@ describe('SubmissionsController (e2e)', () => {
       .field('step_id', limitedStepId)
       .field('content', 'unlimited attempt')
       .expect(201);
+  });
+
+  it('holds back grading and the next attempt when the step says so', async () => {
+    const em = orm.em.fork();
+    const assignment = await em.findOneOrFail(Assignment, {
+      title: 'Test Assignment',
+    });
+    const autograde = await em.findOneOrFail(GradingType, {
+      type: GradingTypeEnum.AUTOGRADE,
+    });
+    const plainText = await em.findOneOrFail(SubmissionType, {
+      type: SubmissionTypeEnum.PlainText,
+    });
+    const created = await teacherAgent
+      .post('/api/steps')
+      .set('X-CSRF-Token', await getCsrfToken(teacherAgent))
+      .field('assignment_id', assignment.id)
+      .field('title', 'Timed Step')
+      .field('points', '10')
+      .field('order', '6')
+      .field('grading_type_id', autograde.id)
+      .field('submission_type_id', plainText.id)
+      .field('resubmit_cooldown_minutes', '30')
+      .field('grading_delay_minutes', '10')
+      .attach('file', path.join(__dirname, 'testingZips/basic-grader.zip'))
+      .expect(201);
+    expect(created.body).toMatchObject({
+      resubmitCooldownMinutes: 30,
+      gradingDelayMinutes: 10,
+    });
+    const timedStepId = created.body.id as number;
+    // Students see both settings on the step
+    const seen = await agent.get(`/api/steps/${timedStepId}`).expect(200);
+    expect(seen.body).toMatchObject({
+      resubmitCooldownMinutes: 30,
+      gradingDelayMinutes: 10,
+    });
+
+    const submit = async () =>
+      agent
+        .post('/api/submissions')
+        .set('X-CSRF-Token', await getCsrfToken(agent))
+        .field('step_id', timedStepId)
+        .field('content', 'an answer');
+    const first = await submit();
+    expect(first.status).toBe(201);
+    const firstId = first.body.id as number;
+
+    const status = await agent
+      .get(`/api/submissions/${firstId}/status`)
+      .expect(200);
+    expect(status.body).toMatchObject({
+      status: GradingStatusEnum.QUEUED,
+      queueWaitMs: 0,
+      // Not in line until the delay is over
+      queuePosition: null,
+    });
+    const heldBackMs =
+      new Date(status.body.queuedAt as string).getTime() -
+      new Date(status.body.submittedAt as string).getTime();
+    expect(Math.round(heldBackMs / 60_000)).toBe(10);
+    const delayed = await app.get(GradingQueueService).queue.getDelayed();
+    expect(delayed.map((job) => job.data.submissionId)).toContain(firstId);
+
+    // Graded, but the cooldown still holds back the next attempt
+    await em.nativeUpdate(
+      Submission,
+      { id: firstId },
+      { status: GradingStatusEnum.GRADED, grade: 5 },
+    );
+    const tooSoon = await submit();
+    expect(tooSoon.status).toBe(409);
+    expect(tooSoon.body.message).toContain('30 minutes');
+
+    await em.nativeUpdate(
+      Submission,
+      { id: firstId },
+      { createdAt: new Date(Date.now() - 31 * 60_000) },
+    );
+    expect((await submit()).status).toBe(201);
+
+    // An empty value turns a setting off, and longer than a week is refused
+    const patch = async (field: string, value: string) =>
+      teacherAgent
+        .patch(`/api/steps/${timedStepId}`)
+        .set('X-CSRF-Token', await getCsrfToken(teacherAgent))
+        .field(field, value);
+    const cleared = await patch('resubmit_cooldown_minutes', '');
+    expect(cleared.body).toMatchObject({
+      resubmitCooldownMinutes: null,
+      gradingDelayMinutes: 10,
+    });
+    expect((await patch('grading_delay_minutes', '10081')).status).toBe(400);
+    expect((await patch('grading_delay_minutes', '0')).status).toBe(400);
   });
 
   it('should allow teacher to grade a submission (PATCH /api/submissions/:id)', async () => {

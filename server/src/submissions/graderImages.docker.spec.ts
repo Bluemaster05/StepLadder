@@ -7,6 +7,9 @@ import { SubmissionTypeEnum } from '../submission-type/enums/SubmissionType.enum
 import { buildZip, makeConfig } from '../test-utils/zipFixtures';
 import { ActivityStatusEnum } from './activityLog';
 import { GradingContainer } from './dockerRunner';
+import { platformImageFor } from './graderImages';
+import type { ResolvedGraderConfig } from '../grader-configs/graderConfigStore';
+import { runGrader, type RunOutcome } from './runGrader';
 import { prepareWorkspace } from './prepareWorkspace';
 
 /**
@@ -88,4 +91,93 @@ describe.skipIf(!enabled)('approved grader images (Docker)', () => {
     },
     15 * 60_000,
   );
+
+  // The grader and the student's program run as the same user, so what the program leaves
+  // behind has to be harmless once the platform's own steps take over
+  describe('a submission that attacks its grader', () => {
+    const grade = async (
+      student: string,
+      overrides: Partial<ResolvedGraderConfig>,
+      id: number,
+      /** Run once the grader has finished; what it prints is `found`. */
+      look: string,
+    ) => {
+      const grader = 'mkdir -p out\nbash student/main.sh\n';
+      const output = `echo '{"score": 1, "feedbackHtml": "ok"}' > out/out.json\n`;
+      await fs.writeFile(
+        path.join(storage, 'gradingfiles', 'attacked.zip'),
+        buildZip([{ name: 'run.sh', data: grader + output }]),
+      );
+      await fs.writeFile(
+        path.join(storage, 'submissions', 'attack.zip'),
+        buildZip([{ name: 'main.sh', data: student }]),
+      );
+      const image = 'node:20-bullseye';
+      const config = makeConfig({ image, ...overrides });
+      const files = await prepareWorkspace({
+        submissionId: 960_000 + id,
+        type: SubmissionTypeEnum.FileUpload,
+        content: 'attack.zip',
+        graderFileName: 'attacked.zip',
+        totalPoints: 1,
+        config,
+      });
+      const outcome: RunOutcome = {};
+      let found = '';
+      try {
+        const output = await runGrader({
+          config,
+          runImage: {
+            tag: platformImageFor(image).tag,
+            graderBaked: false,
+          },
+          files,
+          outcome,
+          activityLog: { dir: storage, fileName: `attack-${id}.log.gz` },
+          label: 'attack',
+          hooks: {
+            afterRun: async (container) => {
+              found = (await container.runCommand(look, 10, '/', 4096)).stdout;
+            },
+          },
+        });
+        return { output, outcome, found };
+      } finally {
+        await fs.rm(files.jobDir, { recursive: true, force: true });
+      }
+    };
+
+    it('leaves nothing running that could still change the results', async () => {
+      const { output, found } = await grade(
+        'setsid nohup bash -c "exec -a left-behind sleep 300" >/dev/null 2>&1 &\n',
+        {},
+        1,
+        'grep -l "left-[b]ehind" /proc/[0-9]*/cmdline',
+      );
+      expect(output).toEqual({ score: 1, feedbackHtml: 'ok' });
+      expect(found).toBe('');
+    }, 120_000);
+
+    it("can't get its own code run as root by the activity log's steps", async () => {
+      const { output, outcome, found } = await grade(
+        [
+          "cat > /workspace/json.py <<'END'",
+          'import os',
+          'os.system("id -u > /workspace/ran-as")',
+          'END',
+          // Python loads this one from the user's own folder, under HOME
+          'site=$(HOME=/tmp python3 -c "import site; print(site.getusersitepackages())")',
+          'mkdir -p "$site" && cp /workspace/json.py "$site/usercustomize.py"',
+          'rm -f /workspace/ran-as',
+          '',
+        ].join('\n'),
+        { recordActivity: true },
+        2,
+        'cat /workspace/ran-as',
+      );
+      expect(output.score).toBe(1);
+      expect(outcome.activity?.status).toBe(ActivityStatusEnum.RECORDED);
+      expect(found).toBe('');
+    }, 120_000);
+  });
 });

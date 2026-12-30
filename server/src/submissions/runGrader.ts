@@ -110,7 +110,7 @@ export async function runGrader(input: RunGraderInput): Promise<GraderOutput> {
       input.hooks?.afterPrepare?.(started),
     );
 
-    return await runInContainer(started, input);
+    return await runInContainer(started, { ...input, stopLeftovers: true });
   } finally {
     await container?.remove();
   }
@@ -118,14 +118,18 @@ export async function runGrader(input: RunGraderInput): Promise<GraderOutput> {
 
 /**
  * Runs the grader's command in a container whose workspace is already laid out, and reads
- * what it wrote. A playground shell session calls this on its own long-lived container.
+ * what it wrote. A playground shell session calls this on its own long-lived container, where
+ * the teacher's terminals must keep running.
  */
 export async function runInContainer(
   started: GradingContainer,
   input: Pick<
     RunGraderInput,
     'config' | 'outcome' | 'activityLog' | 'label' | 'hooks'
-  >,
+  > & {
+    /** Kill what the grader left running before its results are read. */
+    stopLeftovers?: boolean;
+  },
 ): Promise<GraderOutput> {
   const { config, outcome } = input;
   outcome.phase = GradingRunPhaseEnum.RUN;
@@ -135,7 +139,9 @@ export async function runInContainer(
     // Replaced once the log is saved; stays FAILED if the run never gets there
     outcome.activity = { status: ActivityStatusEnum.FAILED };
   }
-  const result = await started.run(input.hooks?.onOutput);
+  const result = await started.run(input.hooks?.onOutput, {
+    stopLeftovers: input.stopLeftovers,
+  });
   Object.assign(outcome, result);
   // Kept whatever happened next: a report is most useful when the run failed
   Object.assign(outcome, await readReport(started, config));

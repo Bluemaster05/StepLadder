@@ -2,7 +2,7 @@ import Docker from 'dockerode';
 import { Logger } from '@nestjs/common';
 import { stackOf } from '../logging/stackOf';
 import * as os from 'os';
-import { createWriteStream, type WriteStream } from 'fs';
+import { createWriteStream, promises as fs, type WriteStream } from 'fs';
 import { Writable } from 'stream';
 import type { ResolvedGraderConfig } from '../grader-configs/graderConfigStore';
 import { NetworkAccessEnum } from '../grader-configs/enums/networkAccess.enum';
@@ -26,6 +26,7 @@ import {
   prepareScriptArgs,
 } from './prepareWorkspace';
 import { PREPARE_SCRIPT } from './prepareScript';
+import { getStorageRoot } from '../common/functions/storagePaths';
 import { GRADER_IMAGE_DIR } from '../grader-images/graderImageRecipes';
 import { GradingError } from './gradingError';
 import {
@@ -92,13 +93,32 @@ export const GRADER_GID = 1000;
 
 // Runs that allow Docker (see graderDocker.ts): time to start the inner daemon, and to
 // load each of the config's images into it. Both on top of the grader's own time limit.
-export const DOCKER_START_TIMEOUT_SECONDS = 60;
+export const DOCKER_START_TIMEOUT_SECONDS = 120;
 export const DOCKER_LOAD_TIMEOUT_SECONDS = 300;
 // How often a Docker run's disk use is measured (see watchDisk)
 export const DOCKER_DISK_CHECK_MS = 5000;
+/** On every container started here, to find ones that couldn't be removed at the time. */
+export const GRADING_CONTAINER_LABEL = 'stepladder.grading-container';
+// How long a stopped container is left for its own run to remove
+const STOPPED_CONTAINER_GRACE_MS = 10 * 60_000;
 // Where a Docker run can write to disk rather than memory. -x keeps du on each one's own
 // filesystem, so the tmpfs folders and read-only mounts aren't counted twice.
-const DOCKER_DISK_PATHS = ['/', '/var/lib/docker', '/var/lib/containerd'];
+const DOCKER_DISK_PATHS = [
+  '/',
+  // Folders Sysbox keeps on host disk
+  '/var/lib/docker',
+  '/var/lib/containerd',
+  '/var/lib/buildkit',
+  '/var/lib/kubelet',
+  '/var/lib/k0s',
+  '/var/lib/rancher',
+];
+// Docker runs stop when the host has less disk left than this. What they use is measured
+// from inside, where a grader can hide it, and the database needs room to write.
+export const MIN_FREE_HOST_DISK_MB = 2048;
+// A run whose disk use can't be measured this often in a row is stopped. Each try takes up to
+// 30 seconds, so a busy disk has a few minutes to calm down
+const MAX_FAILED_DISK_CHECKS = 8;
 
 /**
  * The longest a Docker run spends before its grader starts: starting the daemon, then
@@ -120,6 +140,32 @@ const AUDIT_LOG = `${AUDIT_DIR}/activity.log`;
 export const MAX_ACTIVITY_LOG_MB = 64;
 // The gzipped copy kept in storage
 export const MAX_SAVED_ACTIVITY_LOG_BYTES = 20 * 1024 * 1024;
+
+/**
+ * Runs one of our own Python scripts as root. Isolated (-I) and without site packages (-S),
+ * or it would load whatever a student left in the workspace or /tmp under the name of a
+ * module it imports, and run that as root.
+ */
+const pythonScript = (script: string, ...args: string[]) => [
+  'python3',
+  '-I',
+  '-S',
+  '-c',
+  script,
+  ...args,
+];
+
+/**
+ * Runs a command, then kills everything else the same user has running, and exits with the
+ * command's exit code. -1 means every process the user may signal, except the shell itself.
+ */
+const killingLeftovers = (command: string[]) => [
+  'sh',
+  '-c',
+  '"$@"; code=$?; kill -9 -1 2>/dev/null; exit $code',
+  'sh',
+  ...command,
+];
 
 /** Receives a running command's output, chunk by chunk. */
 export type OutputListener = (
@@ -283,6 +329,20 @@ export interface CommandResult {
   stderrTruncated: boolean;
 }
 
+/**
+ * Disk left where Docker keeps its data, or on the storage folder's disk if that has less.
+ * The worker's own root is on Docker's disk, in a container or not.
+ */
+async function freeHostDiskMb(): Promise<number> {
+  const free = await Promise.all(
+    ['/', getStorageRoot()].map(async (folder) => {
+      const { bavail, bsize } = await fs.statfs(folder);
+      return (bavail * bsize) / BYTES_PER_MB;
+    }),
+  );
+  return Math.min(...free);
+}
+
 // Whether the host has the Sysbox runtime; only a positive answer is kept
 let sysboxSeen = false;
 
@@ -340,8 +400,7 @@ export function dropToGraderUser(command: string[]): string[] {
 export class GradingContainer {
   // Docker runs only (see watchDisk)
   private diskWatch: NodeJS.Timeout | undefined;
-  private diskLimitMb = 0;
-  private diskLimitHit = false;
+  private diskLimitHit: string | null = null;
 
   private constructor(
     private readonly container: Docker.Container,
@@ -439,7 +498,7 @@ export class GradingContainer {
       Cmd: [String(lifetimeSeconds)],
       Env: ['HOME=/tmp'],
       WorkingDir: CONTAINER_WORKSPACE,
-      Labels: options.labels,
+      Labels: { [GRADING_CONTAINER_LABEL]: 'true', ...options.labels },
       HostConfig: {
         Binds: binds,
         Tmpfs: tmpfs,
@@ -498,14 +557,14 @@ export class GradingContainer {
    * use docker without sudo. Throws a GradingError the student can read.
    */
   async startDocker(images: DockerImageTarball[]): Promise<void> {
-    const waits = DOCKER_START_TIMEOUT_SECONDS * 2;
     const start = [
       'command -v dockerd >/dev/null || { echo "dockerd not found" >&2; exit 3; }',
       `nohup dockerd --group ${GRADER_GID} >${DOCKERD_LOG} 2>&1 </dev/null &`,
-      'i=0',
-      'until docker info >/dev/null 2>&1; do',
-      '  i=$((i+1))',
-      `  if [ "$i" -ge ${waits} ]; then tail -n 20 ${DOCKERD_LOG} >&2; exit 4; fi`,
+      // By the clock, not by tries: on a busy server each try can take seconds, and the
+      // daemon's log has to be read before the exec below gives up
+      `until=$(($(date +%s) + ${DOCKER_START_TIMEOUT_SECONDS}))`,
+      'until timeout 10 docker info >/dev/null 2>&1; do',
+      `  if [ "$(date +%s)" -ge "$until" ]; then tail -n 20 ${DOCKERD_LOG} >&2; exit 4; fi`,
       '  sleep 0.5',
       'done',
     ].join('\n');
@@ -537,7 +596,8 @@ export class GradingContainer {
       );
       this.throwIfDiskLimitHit();
       if (loaded.exitCode !== 0) {
-        if (!loaded.killed) {
+        // If the container itself was stopped, the file isn't to blame
+        if (!loaded.killed && (await this.isRunning())) {
           // Most likely a bad or cut-off tarball: drop it so the next run downloads it
           // again, rather than every run failing on the same file
           await removeDockerImageTarball(tarball.hostPath).catch(
@@ -562,15 +622,25 @@ export class GradingContainer {
    * Keep a Docker run's disk use under `limitMb`. Its root filesystem and the inner
    * daemon's images and containers live on host disk, which memoryMb doesn't cap and no
    * filesystem quota can portably cap, so this measures them every few seconds and kills
-   * the container once they're over. The run then fails with diskLimitError.
+   * the container once they're over, or once the host itself is almost full. The run then
+   * fails with a message that says so.
    */
   watchDisk(limitMb: number): void {
-    this.diskLimitMb = limitMb;
     let busy = false;
+    let failed = 0;
+    const stop = async (reason: string) => {
+      this.diskLimitHit = reason;
+      this.stopDiskWatch();
+      await this.container.kill().catch(() => undefined);
+    };
     const check = async () => {
       if (busy || this.diskLimitHit) return;
       busy = true;
       try {
+        if ((await freeHostDiskMb()) < MIN_FREE_HOST_DISK_MB) {
+          await stop('The grading server is almost out of disk space');
+          return;
+        }
         const out = new CappedOutput(4 * 1024);
         const { exitCode } = await this.exec(
           ['timeout', '-s', 'KILL', '30', 'du', '-smxc', ...DOCKER_DISK_PATHS],
@@ -578,15 +648,20 @@ export class GradingContainer {
           new CappedOutput(4 * 1024),
           60,
           '/',
+          'root',
+          // A drive too busy to measure in time is no reason to stop the run
+          { killOnTimeout: false },
         );
         // du exits 1 for paths it couldn't read (or that don't exist) but still totals
-        if (exitCode !== 0 && exitCode !== 1) return;
         const total = /^(\d+)\s+total$/m.exec(out.text());
-        const usedMb = total ? Number(total[1]) : NaN;
-        if (Number.isFinite(usedMb) && usedMb > limitMb) {
-          this.diskLimitHit = true;
-          this.stopDiskWatch();
-          await this.container.kill().catch(() => undefined);
+        const measured = (exitCode === 0 || exitCode === 1) && total !== null;
+        failed = measured ? 0 : failed + 1;
+        if (failed >= MAX_FAILED_DISK_CHECKS) {
+          await stop('Disk usage for this run could not be measured');
+        } else if (measured && Number(total[1]) > limitMb) {
+          await stop(
+            `The run used more than ${limitMb} MB of disk (Docker images, containers and files outside /workspace and /tmp)`,
+          );
         }
       } catch {
         // The container is gone or busy; the next check (if any) tries again
@@ -606,9 +681,7 @@ export class GradingContainer {
 
   private throwIfDiskLimitHit(): void {
     if (this.diskLimitHit) {
-      throw new GradingError(
-        `The run used more than ${this.diskLimitMb} MB of disk (Docker images, containers and files outside /workspace and /tmp), so it was stopped`,
-      );
+      throw new GradingError(`${this.diskLimitHit}, so it was stopped`);
     }
   }
 
@@ -624,7 +697,7 @@ export class GradingContainer {
     );
     const stderr = new CappedOutput(16 * 1024);
     const { exitCode, killed } = await this.exec(
-      ['python3', '-c', PREPARE_SCRIPT, JSON.stringify(args)],
+      pythonScript(PREPARE_SCRIPT, JSON.stringify(args)),
       new CappedOutput(16 * 1024),
       stderr,
       PREPARE_TIMEOUT_SECONDS,
@@ -783,8 +856,15 @@ export class GradingContainer {
   /**
    * Run the grader's command, held to the config's time limit. onOutput sees its output as
    * it arrives.
+   *
+   * With stopLeftovers, whatever it leaves running is killed as it finishes. A student's
+   * program runs as the same user, so one left in the background could rewrite the results.
+   * One that does so before the grader exits still can.
    */
-  async run(onOutput?: OutputListener): Promise<ContainerResult> {
+  async run(
+    onOutput?: OutputListener,
+    { stopLeftovers = false } = {},
+  ): Promise<ContainerResult> {
     const stdout = new CappedOutput(
       MAX_STREAM_BYTES,
       onOutput && ((chunk) => onOutput('stdout', chunk)),
@@ -797,7 +877,7 @@ export class GradingContainer {
     const { timeoutSeconds } = this.config;
 
     // timeout signals the command's whole process group, then kills it if it lingers
-    const command: string[] = [
+    const timed = [
       'timeout',
       '--kill-after=5',
       String(timeoutSeconds),
@@ -805,6 +885,7 @@ export class GradingContainer {
       '-c',
       this.config.command,
     ];
+    const command = stopLeftovers ? killingLeftovers(timed) : timed;
     const traced = this.config.recordActivity;
     const { exitCode, killed } = await this.exec(
       // strace runs as root, following every process the command starts; it exits with
@@ -866,13 +947,11 @@ export class GradingContainer {
   async snapshotWorkspace(): Promise<WorkspaceSnapshot | null> {
     const out = new CappedOutput(16 * 1024 * 1024);
     const { exitCode } = await this.exec(
-      [
-        'python3',
-        '-c',
+      pythonScript(
         SNAPSHOT_SCRIPT,
         CONTAINER_WORKSPACE,
         String(MAX_SNAPSHOT_ENTRIES),
-      ],
+      ),
       out,
       new CappedOutput(4 * 1024),
       60,
@@ -982,6 +1061,7 @@ export class GradingContainer {
     };
   }
 
+  /** A container Docker can't remove now is left to removeStoppedContainers. */
   async remove(): Promise<void> {
     this.stopDiskWatch();
     await this.container.remove({ force: true }).catch((err: unknown) => {
@@ -991,7 +1071,8 @@ export class GradingContainer {
 
   /**
    * Run a command in the container, waiting at most `timeoutSeconds`. If it runs over,
-   * the whole container is killed, since an exec can't be stopped on its own.
+   * the whole container is killed, since an exec can't be stopped on its own. With
+   * killOnTimeout off it's left running and this only stops waiting for it.
    */
   private async exec(
     cmd: string[],
@@ -1001,6 +1082,7 @@ export class GradingContainer {
     workingDir = CONTAINER_WORKSPACE,
     // Platform steps (unpacking, reading results) run as root; the grader doesn't
     user = 'root',
+    { killOnTimeout = true } = {},
   ): Promise<ExecResult> {
     const exec = await this.container.exec({
       Cmd: cmd,
@@ -1033,6 +1115,9 @@ export class GradingContainer {
           );
         }),
       ]);
+      if (!finished && !killOnTimeout) {
+        return { exitCode: null, killed: false };
+      }
       if (!finished) {
         await this.container.kill().catch(() => {});
         // The stream ends once the container stops; don't lose the last output
@@ -1070,6 +1155,46 @@ export async function removeLabeledContainers(
       .catch((err: unknown) =>
         logger.error(`Failed to remove container ${info.Id}`, stackOf(err)),
       );
+  }
+  return removed;
+}
+
+function isNotFound(err: unknown): boolean {
+  return err instanceof Error && 'statusCode' in err && err.statusCode === 404;
+}
+
+/**
+ * Remove containers that stopped a while ago but are still there. On a busy server Docker
+ * can fail to remove one that's being killed, and a crashed process never gets to; each
+ * keeps its files on disk (a Docker run's can be gigabytes) until it's removed.
+ */
+export async function removeStoppedContainers(
+  now = Date.now(),
+): Promise<number> {
+  const stopped = await docker.listContainers({
+    all: true,
+    filters: {
+      label: [GRADING_CONTAINER_LABEL],
+      status: ['created', 'exited', 'dead'],
+    },
+  });
+  let removed = 0;
+  for (const { Id, Created } of stopped) {
+    const container = docker.getContainer(Id);
+    try {
+      const { State } = await container.inspect();
+      // FinishedAt is year 1 for a container that never started
+      const stoppedAt = Math.max(Date.parse(State.FinishedAt), Created * 1000);
+      if (now - stoppedAt < STOPPED_CONTAINER_GRACE_MS) continue;
+      await container.remove({ force: true });
+      removed++;
+    } catch (err) {
+      // Its own run removed it meanwhile
+      if (isNotFound(err)) continue;
+      logger.warn(
+        `Failed to remove stopped container ${Id}; trying again later: ${stackOf(err)}`,
+      );
+    }
   }
   return removed;
 }

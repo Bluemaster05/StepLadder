@@ -88,6 +88,9 @@ const h = vi.hoisted(() => {
       ) => Promise<GradingContainer>
     >();
   const warmGraderImages = vi.fn<() => Promise<void>>(() => Promise.resolve());
+  const removeStoppedContainers = vi.fn<() => Promise<number>>(() =>
+    Promise.resolve(0),
+  );
   // The platform image unless a test says otherwise; building images is covered elsewhere
   const imageForRun = vi.fn<
     () => Promise<{
@@ -104,6 +107,7 @@ const h = vi.hoisted(() => {
     FakeWorker,
     startContainer,
     warmGraderImages,
+    removeStoppedContainers,
     imageForRun,
     isImagePending,
   };
@@ -125,6 +129,7 @@ vi.mock('@mikro-orm/postgresql', async (importOriginal) => ({
 vi.mock('./dockerRunner', () => ({
   GradingContainer: { start: h.startContainer },
   warmGraderImages: h.warmGraderImages,
+  removeStoppedContainers: h.removeStoppedContainers,
 }));
 vi.mock('./prepareWorkspace', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./prepareWorkspace')>()),
@@ -350,6 +355,7 @@ class FakeEntityManager {
   fork = vi.fn(() => this);
   refresh = vi.fn((entity: object) => Promise.resolve(entity));
   flush = vi.fn(() => Promise.resolve());
+  transactional = <T>(work: (em: this) => Promise<T>) => work(this);
 
   find = vi.fn((entity: unknown, where: Where) => {
     if (entity !== Submission) return Promise.resolve([]);
@@ -632,6 +638,25 @@ describe('GradingWorker', () => {
         expect(h.startContainer).not.toHaveBeenCalled();
       });
 
+      it('leaves a grade given by hand just before the run starts', async () => {
+        em.refresh.mockImplementationOnce((entity) => {
+          Object.assign(submission, {
+            status: GradingStatusEnum.GRADED,
+            grade: 9,
+          });
+          return Promise.resolve(entity);
+        });
+        await expect(processor()(asJob(makeJob()))).rejects.toBeInstanceOf(
+          StaleGradingJobError,
+        );
+        expect(submission).toMatchObject({
+          status: GradingStatusEnum.GRADED,
+          grade: 9,
+        });
+        expect(run.status).toBe(GradingStatusEnum.QUEUED);
+        expect(h.startContainer).not.toHaveBeenCalled();
+      });
+
       it('skips a job whose content does not match the submission', async () => {
         await expect(
           processor()(asJob(makeJob({ content: 'other-file.zip' }))),
@@ -667,6 +692,15 @@ describe('GradingWorker', () => {
         expect(run.startedAt).toBeInstanceOf(Date);
         expect(submission.gradingStartedAt).toBe(run.startedAt);
         expect(createQueuedRun).not.toHaveBeenCalled();
+      });
+
+      it("uses the step's current grader when it was replaced while the job waited", async () => {
+        submission.solution.step.gradingFileName = 'replaced.zip';
+        await processor()(asJob(makeJob()));
+        expect(prepareWorkspace).toHaveBeenCalledWith(
+          expect.objectContaining({ graderFileName: 'replaced.zip' }),
+        );
+        expect(run.graderFileName).toBe('replaced.zip');
       });
 
       it('accepts a RUNNING submission (a stalled job picked up again)', async () => {

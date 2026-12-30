@@ -1,0 +1,12 @@
+# Only for load tests: copy it next to deploy/compose.yaml. Lets Postgres say which queries cost
+# the most and what waited for a lock. Nothing here changes how fast it is.
+services:
+  postgres:
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - track_io_timing=on
+      - -c
+      - log_lock_waits=on

@@ -40,6 +40,8 @@ const FIELD_LABELS: Record<string, string> = {
   build_command: 'Build command',
   unlocked_attempts: 'Unlocked attempts',
   max_upload_mb: 'Max upload size',
+  resubmit_cooldown_minutes: 'Resubmission cooldown',
+  grading_delay_minutes: 'Grading delay',
   similarity_check_enabled: 'Similarity checking',
   similarity_boilerplate_percent: 'Starter code cutoff',
   similarity_threshold_percent: 'Similarity threshold',
@@ -445,7 +447,8 @@ export function findNulByteErrors(
     visited.add(current);
 
     if (Array.isArray(current)) {
-      for (const item of current) {
+      // Not for...of, which would walk every gap of a list with a huge index in it
+      for (const item of Object.values(current)) {
         scan(item, field);
       }
       return;

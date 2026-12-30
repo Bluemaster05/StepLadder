@@ -6,6 +6,7 @@ import { CourseMembershipRole } from '../courses/enums/course-membership-role.en
 import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { StepsService } from '../steps/steps.service';
 import { Submission } from '../submissions/entities/submission.entity';
+import { withGraderSummary } from '../submissions/dto/submission-response.dto';
 import { GradingStatusEnum } from '../submissions/enums/gradingStatus.enum';
 import { fullNameSql } from '../users/entities/user.entity';
 import { hasRole, Role } from '../users/enums/role.enum';
@@ -94,6 +95,7 @@ const TITLE_JOINS = `
   join "course" c on c."id" = a."course_id"`;
 const SORT_JOINS: Record<GraderQueueSortEnum, string> = {
   [GraderQueueSortEnum.RECENT]: '',
+  [GraderQueueSortEnum.WAITING]: '',
   [GraderQueueSortEnum.ASSIGNMENT]: TITLE_JOINS,
   [GraderQueueSortEnum.STEP]: `${TITLE_JOINS}
   join "user" u on u."id" = sol."user_id"`,
@@ -205,7 +207,7 @@ export class GraderQueueService {
   private scope(
     user: JwtPayload,
     query: GraderQueueScopeQueryDto &
-      Pick<GraderQueueQueryDto, 'stepId' | 'search'>,
+      Pick<GraderQueueQueryDto, 'stepId' | 'search' | 'manualOnly'>,
   ): Scope {
     const access = this.accessWhere(user);
     const clauses = [access.sql];
@@ -217,6 +219,12 @@ export class GraderQueueService {
     if (query.courseId) add('c."id" = ?', query.courseId);
     if (query.assignmentId) add('a."id" = ?', query.assignmentId);
     if (query.stepId) add('st."id" = ?', query.stepId);
+    if (query.manualOnly) {
+      add(
+        `st."grading_type_id" in (select gt."id" from "grading_type" gt where gt."type" = ?)`,
+        GradingTypeEnum.CHECKOFF,
+      );
+    }
     // Archived courses are hidden from cross-course lists; their own pages still work
     if (!query.courseId && !query.assignmentId && !query.stepId) {
       add('c."archived_at" is null');
@@ -374,7 +382,7 @@ export class GraderQueueService {
       item: toItem(row),
       canOverrideGrade: hasRole(user, Role.TEACHER) && !row.course_archived_at,
       step,
-      attempts,
+      attempts: attempts.map(withGraderSummary),
       studentSteps: steps.map((s) => ({
         stepId: s.id,
         stepOrder: s.order,

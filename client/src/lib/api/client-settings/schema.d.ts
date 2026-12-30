@@ -585,6 +585,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/sign-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The allowed email domains (platform admins only) */
+        get: operations["SignUpDomainsController_settings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/sign-up/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Allow an email domain (platform admins only) */
+        post: operations["SignUpDomainsController_add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/sign-up/domains/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Stop allowing an email domain; existing accounts stay (platform admins only) */
+        delete: operations["SignUpDomainsController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/assignments": {
         parameters: {
             query?: never;
@@ -1270,6 +1321,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/submissions/{id}/start-grading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Grade a submission now instead of after its step's grading delay */
+        post: operations["SubmissionsController_startGrading"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/submissions/{id}": {
         parameters: {
             query?: never;
@@ -1285,7 +1353,10 @@ export interface paths {
         delete: operations["SubmissionsController_remove"];
         options?: never;
         head?: never;
-        /** Used to grade a submission */
+        /**
+         * Used to grade a submission
+         * @description Takes the place of autograding that is waiting, delayed or running.
+         */
         patch: operations["SubmissionsController_update"];
         trace?: never;
     };
@@ -1525,6 +1596,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assignments/{id}/live-grading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What is happening to students' submissions right now
+         * @description Meant for polling. Submissions scheduled, queued or running, ones finished in the last 5 minutes, and students waiting on a resubmission cooldown.
+         */
+        get: operations["LiveGradingController_forAssignment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/steps/{id}/students/{studentId}/grade-override": {
         parameters: {
             query?: never;
@@ -1574,6 +1665,23 @@ export interface paths {
         post?: never;
         /** Remove a student's extra attempts on a step */
         delete: operations["StudentOverridesController_clearExtraAttempts"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/steps/{id}/students/{studentId}/cooldown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** End a student's current resubmission cooldown on a step, so they can submit again now */
+        delete: operations["StudentOverridesController_resetCooldown"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3303,7 +3411,7 @@ export interface components {
              */
             email: string;
             /**
-             * @description The password of the new user (6 to 128 characters). Leave it out to email them a link to choose their own instead.
+             * @description The password of the new user (8 to 128 characters). Leave it out to email them a link to choose their own instead.
              * @example password123
              */
             password?: string;
@@ -3374,7 +3482,7 @@ export interface components {
              */
             email: string;
             /**
-             * @description The password of the new teacher (6 to 128 characters). Leave it out to email them a link to choose their own instead.
+             * @description The password of the new teacher (8 to 128 characters). Leave it out to email them a link to choose their own instead.
              * @example password123
              */
             password?: string;
@@ -3450,7 +3558,7 @@ export interface components {
         };
         UpdateUserPasswordDto: {
             /**
-             * @description The new password for the user (6 to 128 characters)
+             * @description The new password for the user (8 to 128 characters)
              * @example password123
              */
             password: string;
@@ -3807,7 +3915,7 @@ export interface components {
          * @description What happened to this email
          * @enum {string}
          */
-        CourseInviteStatus: "INVITED" | "ALREADY_INVITED" | "HAS_ACCOUNT" | "INVALID";
+        CourseInviteStatus: "INVITED" | "ALREADY_INVITED" | "HAS_ACCOUNT" | "INVALID" | "DOMAIN_NOT_ALLOWED";
         CourseInviteResultDto: {
             /**
              * @description The email as it was sent
@@ -3845,6 +3953,28 @@ export interface components {
              * @example 2023
              */
             year?: number | null;
+        };
+        SignUpDomainDto: {
+            id: number;
+            /** @example example.edu */
+            domain: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        SignUpSettingsDto: {
+            /** @description Whether this server holds sign-ups to the list and requires a verified email (in production) */
+            enforced: boolean;
+            /** @description Whether a mail server is set. Without one, nobody gets the link to verify their email */
+            mailConfigured: boolean;
+            /** @description In alphabetical order */
+            domains: components["schemas"]["SignUpDomainDto"][];
+        };
+        AddSignUpDomainDto: {
+            /**
+             * @description The part of an email after the "@"
+             * @example example.edu
+             */
+            domain: string;
         };
         CreateAssignmentDto: {
             /**
@@ -4599,6 +4729,10 @@ export interface components {
              * @example 50
              */
             max_upload_mb?: number;
+            /** @description Minutes a student waits after submitting before they can submit again. Null, empty or omitted means no wait. */
+            resubmit_cooldown_minutes?: number | null;
+            /** @description Autograded steps: minutes a submission waits before it joins the grading queue. Null, empty or omitted means no wait. */
+            grading_delay_minutes?: number | null;
             /**
              * @description Compare students' submissions on this step and flag ones that look alike (default true)
              * @example true
@@ -4718,6 +4852,16 @@ export interface components {
              * @example 50
              */
             maxUploadMb: number;
+            /**
+             * @description Minutes a student waits after submitting before they can submit again (null if none)
+             * @example 30
+             */
+            resubmitCooldownMinutes?: number | null;
+            /**
+             * @description Minutes an autograded submission waits before it joins the grading queue (null if none)
+             * @example 10
+             */
+            gradingDelayMinutes?: number | null;
             /** @description Grading reminders for the teacher and TAs, in gradingNotesFormat. Only sent to course staff. */
             gradingNotes?: string | null;
             /**
@@ -4818,6 +4962,10 @@ export interface components {
              * @example 50
              */
             max_upload_mb?: number;
+            /** @description Minutes a student waits after submitting before they can submit again. Null, empty or omitted means no wait. */
+            resubmit_cooldown_minutes?: number | null;
+            /** @description Autograded steps: minutes a submission waits before it joins the grading queue. Null, empty or omitted means no wait. */
+            grading_delay_minutes?: number | null;
             /**
              * @description Compare students' submissions on this step and flag ones that look alike (default true)
              * @example true
@@ -4939,6 +5087,11 @@ export interface components {
             gradeOverride?: components["schemas"]["GradeOverrideDto"] | null;
             /** @description Set when the teacher granted this student extra attempts */
             attemptOverride?: components["schemas"]["AttemptOverrideDto"] | null;
+            /**
+             * Format: date-time
+             * @description When the step's resubmission cooldown lets this user submit again. Null when they aren't waiting on it.
+             */
+            cooldownEndsAt: string | null;
             /** @description List of past attempts for this step */
             attempts: components["schemas"]["StepAttemptDto"][];
         };
@@ -5540,7 +5693,7 @@ export interface components {
             submittedAt: string;
             /**
              * Format: date-time
-             * @description When the current autograde job was queued. Differs from submittedAt after a re-run. Null for manually graded steps.
+             * @description When the current autograde job was queued. Differs from submittedAt after a re-run, and is in the future while the step delays grading. Null for manually graded steps.
              * @example 2026-09-29T12:00:00.000Z
              */
             queuedAt: string | null;
@@ -5573,7 +5726,7 @@ export interface components {
              */
             queueWaitMs: number | null;
             /**
-             * @description Place in the grading queue, across every course: 1 is next. Null unless status is QUEUED.
+             * @description Place in the grading queue, across every course: 1 is next. Null unless status is QUEUED and queuedAt has passed.
              * @example 3
              */
             queuePosition: number | null;
@@ -5974,6 +6127,64 @@ export interface components {
             /** @description All of the student's submissions on this step, this one included, oldest first */
             attempts: components["schemas"]["SubmissionAttemptDto"][];
         };
+        LiveSubmissionDto: {
+            studentId: number;
+            studentName: string;
+            studentEmail: string;
+            stepId: number;
+            stepOrder: number;
+            stepTitle: string | null;
+            submissionId: number;
+            status: components["schemas"]["GradingStatusEnum"];
+            /** Format: date-time */
+            submittedAt: string;
+            /**
+             * Format: date-time
+             * @description When it joined the grading queue. In the future while the step's grading delay holds it back.
+             */
+            queuedAt: string | null;
+            stepPoints: number;
+            /** Format: date-time */
+            startedAt: string | null;
+            /** Format: date-time */
+            finishedAt: string | null;
+            /** @description Place in the grading queue, across every course: 1 is next */
+            queuePosition: number | null;
+            grade: number | null;
+            errorReason: string | null;
+            /** @description Its latest grading run */
+            runId: number | null;
+        };
+        LiveCooldownDto: {
+            studentId: number;
+            studentName: string;
+            studentEmail: string;
+            stepId: number;
+            stepOrder: number;
+            stepTitle: string | null;
+            submissionId: number;
+            status: components["schemas"]["GradingStatusEnum"];
+            /** Format: date-time */
+            submittedAt: string;
+            /**
+             * Format: date-time
+             * @description When it joined the grading queue. In the future while the step's grading delay holds it back.
+             */
+            queuedAt: string | null;
+            /**
+             * Format: date-time
+             * @description When the student can submit again
+             */
+            endsAt: string;
+        };
+        LiveGradingDto: {
+            /** Format: date-time */
+            serverTime: string;
+            /** @description Students' submissions being autograded or waiting to be, and ones graded in the last few minutes */
+            submissions: components["schemas"]["LiveSubmissionDto"][];
+            /** @description Students who must wait before their next attempt */
+            cooldowns: components["schemas"]["LiveCooldownDto"][];
+        };
         SetGradeOverrideDto: {
             /**
              * @description The grade that counts, at most the points the step or assignment is worth
@@ -5998,7 +6209,7 @@ export interface components {
         /** @enum {string} */
         GraderQueueStateEnum: "needs-grading" | "graded";
         /** @enum {string} */
-        GraderQueueSortEnum: "recent" | "assignment" | "step";
+        GraderQueueSortEnum: "recent" | "waiting" | "assignment" | "step";
         /** @enum {string} */
         GradingTypeEnum: "CHECKOFF" | "AUTOGRADE" | "NONE";
         GraderQueueLatestDto: {
@@ -6166,7 +6377,7 @@ export interface components {
              */
             token: string;
             /**
-             * @description The new password (6 to 128 characters)
+             * @description The new password (8 to 128 characters)
              * @example password123
              */
             password: string;
@@ -6178,7 +6389,7 @@ export interface components {
              */
             currentPassword: string;
             /**
-             * @description The new password (6 to 128 characters)
+             * @description The new password (8 to 128 characters)
              * @example password456
              */
             password: string;
@@ -8658,7 +8869,7 @@ export interface operations {
                     "application/json": components["schemas"]["UserResponseDto"];
                 };
             };
-            /** @description Bad Request. The password is shorter than 6 characters. */
+            /** @description Bad Request. The password is shorter than 8 characters or too common. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -9938,6 +10149,115 @@ export interface operations {
                 };
             };
             /** @description Not Found. The specified course does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SignUpDomainsController_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignUpSettingsDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SignUpDomainsController_add: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddSignUpDomainDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignUpDomainDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SignUpDomainsController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -11997,6 +12317,58 @@ export interface operations {
             };
         };
     };
+    SubmissionsController_startGrading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The submission is not waiting on a grading delay. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     SubmissionsController_findOne: {
         parameters: {
             query?: never;
@@ -12138,7 +12510,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description Conflict. The submission cannot be updated because it has already been graded. */
+            /** @description Conflict. The course is archived. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -12658,6 +13030,43 @@ export interface operations {
             };
         };
     };
+    LiveGradingController_forAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveGradingDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     GradeOverridesController_setForStep: {
         parameters: {
             query?: never;
@@ -12910,6 +13319,42 @@ export interface operations {
             };
         };
     };
+    StudentOverridesController_resetCooldown: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                studentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     StudentOverridesController_setDueDate: {
         parameters: {
             query?: never;
@@ -13042,6 +13487,8 @@ export interface operations {
                 assignmentId?: number;
                 /** @description Only this step */
                 stepId?: number;
+                /** @description Only steps a teacher or TA grades by hand */
+                manualOnly?: boolean;
                 /** @description Default needs-grading */
                 state?: components["schemas"]["GraderQueueStateEnum"];
                 /** @description Default recent */
@@ -13173,6 +13620,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
+            /** @description Too Many Requests. Too many accounts from this address. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
         };
     };
     AuthController_login: {
@@ -13209,6 +13665,24 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Forbidden. In production, the email has to be verified first; a link was sent. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Too Many Requests. Too many wrong passwords. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13391,7 +13865,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description Too Many Requests. A link was sent in the last minute. */
+            /** @description Too Many Requests. A link was sent in the last minute, or five in the last hour. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -13455,6 +13929,15 @@ export interface operations {
                     "application/json": components["schemas"]["MessageResponseDto"];
                 };
             };
+            /** @description Too Many Requests. Too many links asked for. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
         };
     };
     AuthController_resetPassword: {
@@ -13510,7 +13993,7 @@ export interface operations {
                     "application/json": components["schemas"]["MessageResponseDto"];
                 };
             };
-            /** @description Bad Request. The current password is wrong, or the new one is not 6 to 128 characters. */
+            /** @description Bad Request. The current password is wrong, or the new one is not 8 to 128 characters or is too common. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -13521,6 +14004,15 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Too Many Requests. Too many wrong passwords. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13569,7 +14061,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description Too Many Requests. A link was sent in the last minute. */
+            /** @description Too Many Requests. A link was sent in the last minute, or there were too many tries. */
             429: {
                 headers: {
                     [name: string]: unknown;

@@ -71,6 +71,8 @@ export function describeInviteStatus(status: InviteResultItem["status"]): string
       return "Has an account: add them from the list above";
     case "INVALID":
       return "Not a valid email";
+    case "DOMAIN_NOT_ALLOWED":
+      return "Email domain is not allowed";
   }
 }
 

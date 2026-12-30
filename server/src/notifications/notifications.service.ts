@@ -158,6 +158,9 @@ export class NotificationsService {
     type: NotificationType,
     key: string,
   ): Promise<boolean> {
+    // Postgres logs an error for every insert that hits the unique key, and changing a grade
+    // after the email went is common, so only a race gets as far as that
+    if (await em.count(NotificationSent, { user, type, key })) return false;
     try {
       await em.insert(NotificationSent, {
         user,

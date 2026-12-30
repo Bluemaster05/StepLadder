@@ -57,6 +57,21 @@ export class EmailTokensService {
     return rawToken;
   }
 
+  /** Deletes the user's unused links that set a password or change the email. */
+  async cancelAccessLinks(userId: number): Promise<void> {
+    await this.em.nativeDelete(EmailToken, {
+      user: userId,
+      usedAt: null,
+      purpose: {
+        $in: [
+          EmailTokenPurpose.RESET_PASSWORD,
+          EmailTokenPurpose.SET_PASSWORD,
+          EmailTokenPurpose.CHANGE_EMAIL,
+        ],
+      },
+    });
+  }
+
   /** Whether a link with this purpose was sent to the user in the last minute. */
   async sentRecently(
     userId: number,
@@ -69,6 +84,21 @@ export class EmailTokensService {
       createdAt: { $gt: new Date(now.getTime() - EMAIL_TOKEN_COOLDOWN_MS) },
     });
     return count > 0;
+  }
+
+  /** Throws 400 for a link that `consume` would refuse now, without using it up. */
+  async check(
+    rawToken: string,
+    purposes: EmailTokenPurpose[],
+    now = new Date(),
+  ): Promise<void> {
+    const usable = await this.em.count(EmailToken, {
+      tokenHash: hashToken(rawToken),
+      purpose: { $in: purposes },
+      usedAt: null,
+      expiresAt: { $gt: now },
+    });
+    if (usable === 0) throw new BadRequestException(INVALID_LINK_MESSAGE);
   }
 
   /**

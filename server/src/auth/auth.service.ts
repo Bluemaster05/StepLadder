@@ -1,8 +1,8 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { UsersService } from '../users/users.service';
 import { JwtService } from '@nestjs/jwt';
-import * as argon2 from 'argon2';
 import { User } from '../users/entities/user.entity';
+import { hashPassword, verifyPassword } from '../common/functions/passwordHash';
 import { RefreshTokensService } from './refresh-tokens.service';
 
 @Injectable()
@@ -20,14 +20,18 @@ export class AuthService {
   async validateUser(email: string, password: string) {
     const user = await this.userService.findByEmail(email);
     if (user) {
-      const passwordValid = await argon2.verify(user.hashedPassword, password);
+      const passwordValid = await verifyPassword(user.hashedPassword, password);
       if (passwordValid) {
         return user;
       }
       throw new UnauthorizedException('Invalid credentials');
     }
-    this.dummyHash ??= argon2.hash('dummy_password');
-    await argon2.verify(await this.dummyHash, password);
+    // Not kept when it fails, or every unknown email would fail from then on
+    this.dummyHash ??= hashPassword('dummy_password').catch((err: unknown) => {
+      this.dummyHash = undefined;
+      throw err;
+    });
+    await verifyPassword(await this.dummyHash, password);
     throw new UnauthorizedException('Invalid credentials');
   }
 

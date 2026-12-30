@@ -26,6 +26,8 @@ export enum GraderQueueStateEnum {
 export enum GraderQueueSortEnum {
   /** Newest submission first */
   RECENT = 'recent',
+  /** Oldest submission first */
+  WAITING = 'waiting',
   /** By course and assignment, newest submission first in each */
   ASSIGNMENT = 'assignment',
   /** By course, assignment and step, then student name */
@@ -53,6 +55,15 @@ export class GraderQueueQueryDto extends GraderQueueScopeQueryDto {
   @IsPositiveId()
   @IsOptionalNotNull()
   stepId?: number;
+
+  @ApiPropertyOptional({
+    description: 'Only steps a teacher or TA grades by hand',
+    type: Boolean,
+  })
+  @Transform(toStrictBoolean)
+  @IsBoolean()
+  @IsOptionalNotNull()
+  manualOnly?: boolean;
 
   @ApiPropertyOptional({
     enum: GraderQueueStateEnum,

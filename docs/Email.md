@@ -47,6 +47,8 @@ Platform admins set the mail server at **Manage → Email** (`/teacher/email`). 
 
 Until a host is saved (or Microsoft Graph is set up), nothing is sent: each email is written to the API log instead, links included (outside production). Tests run this way.
 
+With a username and password set, the server must support encryption (STARTTLS or TLS), or sending fails: otherwise the password and every link would cross the network readable. Changing the SMTP host means entering the password again.
+
 The password and the Microsoft client secret are never sent back to the browser. They're stored encrypted (AES-256-GCM) with a key made from `JWT_SECRET`, so a copy of the database alone doesn't reveal it. If `JWT_SECRET` changes, the page says the saved one can't be read; type it in again.
 
 Links in emails point to `PUBLIC_APP_URL`, which stays in `.env` because the server needs it for other links too.
@@ -106,7 +108,9 @@ Links are stored in `email_token`, which holds only a SHA-256 hash of each token
 | Choose a first password | `/reset-password?token=&welcome=1` | 7 days |
 | Confirm new email | `/confirm-email?token=` | 24 hours |
 
-Sending a new link of the same kind cancels the older one. "Forgot password" answers the same way whether or not the email has an account, so it can't be used to find out who has one.
+In production, nobody can log in until their email is verified. Logging in with the right password sends a new link, up to five an hour.
+
+Sending a new link of the same kind cancels the older one. Changing the password or the email cancels every unused link that sets a password or changes the email. "Forgot password" answers the same way whether or not the email has an account, so it can't be used to find out who has one.
 
 ## Adding an email
 

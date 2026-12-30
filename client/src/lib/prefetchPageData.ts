@@ -13,6 +13,7 @@ import {
 } from '@/app/components/grading-runs/types';
 import { preloadRichText } from '@/app/components/rich-text/loaders';
 import { getMailSettings, getEmailTemplates } from './api/admin-email.api';
+import { getSignUpSettings } from './api/sign-up-domains.api';
 import { getJob, listJobRuns, listJobs } from './api/admin-jobs.api';
 import { getLoggingSettings, getRequestLog, listAppLogs, listRequestLogs } from './api/admin-logs.api';
 import {
@@ -60,6 +61,7 @@ import {
   listGradingRunGroups,
   listGradingRuns,
 } from './api/grading-runs.api';
+import { getLiveGrading } from './api/live-grading.api';
 import { getLab, listLabs } from './api/labs.api';
 import { getNotificationSettings, listNotifications } from './api/notifications.api';
 import { getSimilaritySummary, getSolutionSimilarity, listSimilarityGroups } from './api/similarity.api';
@@ -242,6 +244,14 @@ const PAGES: [path: string, load: LoadPage][] = [
     (id) => getStepAnalytics.prefetch(id('step')),
   ],
   [
+    '/:section/courses/:course/assignments/:assignment/live-grading',
+    (id) => {
+      void getCourseById(id('course'));
+      void getAssignmentById(id('assignment'));
+      getLiveGrading.prefetch(id('assignment'));
+    },
+  ],
+  [
     '/:section/courses/:course/assignments/:assignment/grading-runs',
     (id, params) => gradingRuns(params, { courseId: id('course'), assignmentId: id('assignment') }),
   ],
@@ -385,6 +395,12 @@ const PAGES: [path: string, load: LoadPage][] = [
     (_id, _params, part) => {
       getJob.prefetch(part('job'));
       listJobRuns.prefetch(part('job'), { page: 1, pageSize: 20 });
+    },
+  ],
+  [
+    '/teacher/sign-up',
+    () => {
+      getSignUpSettings.prefetch();
     },
   ],
   [

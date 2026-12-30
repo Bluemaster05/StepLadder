@@ -5,6 +5,8 @@
 
 /** Longest text kept from one argument value. */
 export const MAX_ARG_CHARS = 300;
+/** Longest tool name kept. Ours are far shorter, but a call can name anything. */
+export const MAX_TOOL_NAME_CHARS = 100;
 /** Most items kept from one argument list. */
 export const MAX_ARG_ITEMS = 30;
 /** How much of a tool's reply is kept. */
@@ -97,7 +99,11 @@ function asToolCall(message: unknown): ToolCallRequest | null {
   }
   const args: unknown =
     'arguments' in message.params ? message.params.arguments : undefined;
-  return { id: message.id, name: message.params.name, args };
+  return {
+    id: message.id,
+    name: message.params.name.slice(0, MAX_TOOL_NAME_CHARS),
+    args,
+  };
 }
 
 /** The tool calls in a request body: one message or a batch. */

@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   getGraderQueueItem,
   listGraderQueue,
@@ -7,7 +7,8 @@ import {
   type GraderQueueItemDto,
   type GraderQueueResponseDto,
 } from '@/lib/api/grader-queue.api';
-import { ok } from '@/test/api';
+import { updateSubmission } from '@/lib/api/submissions.api';
+import { failed, ok } from '@/test/api';
 import { prefetchable } from '@/lib/api/sharedRequest';
 import { useGraderQueue } from './useGraderQueue';
 
@@ -82,5 +83,119 @@ describe('useGraderQueue', () => {
     expect(result.current.totals.needsGrading).toBe(3);
     // It came with the list, so it isn't asked for again
     expect(getGraderQueueItem).not.toHaveBeenCalled();
+  });
+
+  describe('live mode', () => {
+    const listOf = (ids: number[]) =>
+      ok<GraderQueueResponseDto>({
+        items: ids.map(row),
+        nextCursor: null,
+        totals: { needsGrading: ids.length, graded: 0 },
+        first: detail(ids[0] ?? 1),
+      });
+    const poll = () => act(() => vi.advanceTimersByTimeAsync(5000));
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const startLive = async () => {
+      const view = renderHook(() => useGraderQueue({ courseId: 3 }));
+      await act(() => vi.advanceTimersByTimeAsync(500));
+      act(() => view.result.current.onLiveChange(true));
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      return view.result;
+    };
+
+    it('does not refresh the list until it is turned on', async () => {
+      renderHook(() => useGraderQueue({ courseId: 3 }));
+      await act(() => vi.advanceTimersByTimeAsync(20_000));
+      expect(listGraderQueue).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks for manual work only, and adds new rows without moving the open one or its draft', async () => {
+      const result = await startLive();
+      expect(listGraderQueue).toHaveBeenLastCalledWith(
+        expect.objectContaining({ manualOnly: true, state: 'needs-grading' })
+      );
+      act(() => result.current.onDraftChange(10, 'grade', '7'));
+
+      vi.mocked(listGraderQueue).mockResolvedValue(listOf([3, 1, 2]));
+      await poll();
+      expect(result.current.rows.map((r) => r.solutionId)).toEqual([3, 1, 2]);
+      expect(result.current.totals.needsGrading).toBe(3);
+      expect(result.current.selected?.solutionId).toBe(1);
+      expect(result.current.gradeDrafts[10].grade).toBe('7');
+    });
+
+    it('opens the first submission to come in when nothing was waiting', async () => {
+      vi.mocked(listGraderQueue).mockResolvedValue(ok({ ...listOf([]).data, first: null }));
+      const result = await startLive();
+      expect(result.current.selected).toBeNull();
+
+      vi.mocked(listGraderQueue).mockResolvedValue(listOf([4]));
+      await poll();
+      expect(result.current.selected?.solutionId).toBe(4);
+      expect(result.current.detail?.attempts[0].content).toBe('Answer 4');
+    });
+
+    it('keeps the open work open when someone else grades it', async () => {
+      const result = await startLive();
+      const graded = detail(1);
+      graded.item.latest.grade = 9;
+      graded.attempts[0].grade = 9;
+      vi.mocked(getGraderQueueItem).mockResolvedValue(ok(graded));
+      vi.mocked(listGraderQueue).mockResolvedValue(listOf([2]));
+      await poll();
+      expect(result.current.rows.map((r) => r.solutionId)).toEqual([2]);
+      expect(result.current.selected?.solutionId).toBe(1);
+      expect(result.current.detail?.attempts[0].grade).toBe(9);
+    });
+
+    it('moves on to the next student after a grade is saved', async () => {
+      const result = await startLive();
+      vi.mocked(updateSubmission).mockResolvedValue(ok({ id: 10, grade: 7, status: 'GRADED' }));
+      act(() => result.current.onDraftChange(10, 'grade', '7'));
+      await act(async () => result.current.onSaveGrade(10));
+      expect(result.current.selected?.solutionId).toBe(2);
+
+      vi.mocked(listGraderQueue).mockResolvedValue(listOf([3, 2]));
+      await poll();
+      await poll();
+      expect(result.current.rows.map((r) => r.solutionId)).toEqual([3, 2]);
+      expect(result.current.selected?.solutionId).toBe(2);
+      expect(result.current.totals).toEqual({ needsGrading: 2, graded: 0 });
+    });
+
+    it('keeps the rows when a refresh fails, and recovers', async () => {
+      const result = await startLive();
+      vi.mocked(listGraderQueue).mockResolvedValueOnce(failed('Down'));
+      await poll();
+      expect(result.current.rows).toHaveLength(2);
+      expect(result.current.error).toBeNull();
+      vi.mocked(listGraderQueue).mockResolvedValue(listOf([3, 1, 2]));
+      await poll();
+      expect(result.current.rows).toHaveLength(3);
+    });
+
+    it('refreshes every row that was loaded, not just the first page', async () => {
+      const ids = (from: number, count: number) => Array.from({ length: count }, (_, i) => from + i);
+      vi.mocked(listGraderQueue).mockImplementation(({ cursor, limit = 50 }) => {
+        const start = Number(cursor ?? 0);
+        const page = listOf(ids(start + 1, Math.min(limit, 120 - start)));
+        const end = start + page.data.items.length;
+        return Promise.resolve(ok({ ...page.data, nextCursor: end < 120 ? String(end) : null }));
+      });
+      const result = await startLive();
+      await act(async () => result.current.onLoadMore());
+      await act(async () => result.current.onLoadMore());
+      expect(result.current.rows).toHaveLength(120);
+      await poll();
+      expect(result.current.rows).toHaveLength(120);
+      expect(result.current.hasMore).toBe(false);
+    });
   });
 });

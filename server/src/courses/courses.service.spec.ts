@@ -13,6 +13,7 @@ import { CourseMembershipRole } from './enums/course-membership-role.enum';
 import { CourseRole } from './enums/course-role.enum';
 import { Semester } from './enums/semester.enum';
 import { UsersService } from '../users/users.service';
+import type { SignUpDomainsService } from '../sign-up/sign-up-domains.service';
 import { AccountEmailsService } from '../auth/account-emails.service';
 import { User } from '../users/entities/user.entity';
 import { Role } from '../users/enums/role.enum';
@@ -95,6 +96,9 @@ describe('CoursesService', () => {
       asEntityManager(em),
       stub<UsersService>({ findOne: usersFindOne }),
       stub<AccountEmailsService>({ sendCourseInvites }),
+      stub<SignUpDomainsService>({
+        refused: () => Promise.resolve(new Set<string>()),
+      }),
       stub<EventNotificationsService>({
         notifyCourseAdded,
         notifyCourseRoleChanged,

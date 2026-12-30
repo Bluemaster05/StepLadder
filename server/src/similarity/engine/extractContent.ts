@@ -99,7 +99,8 @@ export function richTextToPlain(content: string): string {
     doc = JSON.parse(content);
   } catch {
     // Older answers were saved as plain text or HTML
-    return content.replace(/<[^>]*>/g, ' ');
+    // Not [^>]: a long run of "<" would then take minutes
+    return content.replace(/<[^<>]*>/g, ' ');
   }
   let text = '';
   // A stack rather than recursion, since a student can send any nesting

@@ -38,6 +38,7 @@ import { AgentToolCall } from './agent-access/entities/agent-tool-call.entity';
 import { StorageSnapshot } from './storage/entities/storage-snapshot.entity';
 import { EmailToken } from './auth/entities/email-token.entity';
 import { MailSettings } from './mail/entities/mail-settings.entity';
+import { SignUpDomain } from './sign-up/entities/sign-up-domain.entity';
 import { NotificationPreference } from './notifications/entities/notification-preference.entity';
 import { Notification } from './notifications/entities/notification.entity';
 import { NotificationSent } from './notifications/entities/notification-sent.entity';
@@ -90,6 +91,7 @@ export default defineConfig({
     StorageSnapshot,
     EmailToken,
     MailSettings,
+    SignUpDomain,
     NotificationPreference,
     Notification,
     NotificationSent,

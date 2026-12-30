@@ -84,6 +84,11 @@ export function recommendCapacity(
         Math.round(usableCores / Math.max(1, graderCpuLimit * 0.75)),
       ),
     );
+    // Graders often wait for the drive, so one slot per core up to 8 worked best in the
+    // load tests (loadtest/reports/2026-12-28-ssd).
+    if (cpuCores > 4) {
+      cpuActiveSlots = Math.max(cpuActiveSlots, Math.min(8, cpuCores));
+    }
   }
 
   // RAM budget: how many active containers fit comfortably alongside host services

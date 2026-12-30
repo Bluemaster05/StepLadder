@@ -49,6 +49,14 @@ describe('seedProfileFromEnv', () => {
     expect(seedProfileFromEnv(' Large ')).toBe('large');
   });
 
+  it('only adds demo accounts outside production', () => {
+    expect(seedProfileFromEnv(undefined, 'production')).toBe('base');
+    expect(seedProfileFromEnv('base', 'production')).toBe('base');
+    expect(() => seedProfileFromEnv('medium', 'production')).toThrow(
+      /demo accounts/,
+    );
+  });
+
   it('rejects unknown profiles', () => {
     expect(() => seedProfileFromEnv('huge')).toThrow(/small, medium, large/);
   });

@@ -6,6 +6,8 @@ export const MAX_BODY_CHARS = 16 * 1024;
 // Larger text bodies aren't parsed as JSON for redaction, just capped
 export const MAX_JSON_TEXT_CHARS = 256 * 1024;
 const MAX_DEPTH = 8;
+// Of each list. Far more than fits in what's kept
+const MAX_ITEMS = 1000;
 
 // Keys whose values are secrets wherever they appear: headers, query, bodies
 const SENSITIVE_KEY =
@@ -25,7 +27,9 @@ export function redactValue(value: unknown, depth = 0): unknown {
   if (value === null || typeof value !== 'object') return value;
   if (depth >= MAX_DEPTH) return '[nested too deep]';
   if (Array.isArray(value)) {
-    return value.map((item) => redactValue(item, depth + 1));
+    return value
+      .slice(0, MAX_ITEMS)
+      .map((item) => redactValue(item, depth + 1));
   }
   if (value instanceof Date) return value;
   const json = toJsonValue(value);
@@ -51,11 +55,13 @@ export function redactHeaders(
   const result: Record<string, string> = {};
   for (const [key, value] of Object.entries(headers)) {
     if (value === undefined) continue;
+    const text = Array.isArray(value) ? value.join(', ') : String(value);
     result[key] = isSensitiveKey(key)
       ? REDACTED
-      : Array.isArray(value)
-        ? value.join(', ')
-        : String(value);
+      : // Links in emails carry their token in the page's address, which is what this holds
+        key.toLowerCase() === 'referer'
+        ? text.split(/[?#]/)[0]
+        : text;
   }
   return result;
 }
