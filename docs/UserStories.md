@@ -27,7 +27,7 @@
 16. As a teacher, I want to be able to edit steps so that I can make corrections or fixes. ✅
 17. As a teacher, I want to be able to make overides per student in case I make an update that means a student deserves more attempts on a step now. ✅
 18. As a teacher, I want to see stats per course so that I can see how my students are doing in the course. ✅
-19. As a teacher, I want to be able to see stats per assignment including things like bell curves to see how the class did on an assignment.
+19. As a teacher, I want to be able to see stats per assignment including things like bell curves to see how the class did on an assignment. ✅ (Course, assignment and step analytics with score histograms, box plots, timelines and CSV export — PR #116, docs/Analytics.md)
 20. As a teacher, I want to have the system flag submissions that are similar to others so I can see if students are cheating and sharing solutions. ✅
 21. As a teacher, I want to be able to be able to see who needs check-offs so that I can do them remotely when TAs aren't available. ✅
 22. As a teacher, I want to be able to export student data so that I can use it for external purposes. ✅ (**Export grades** on a course's roster downloads a CSV)
@@ -49,7 +49,7 @@
 
 ## Platform Admins
 
-1. As a platform admin, I want to be able to invite teachers to the platform so that I can add new teachers to the system.
+1. As a platform admin, I want to be able to invite teachers to the platform so that I can add new teachers to the system. ✅ (Create user on the Users page can email a link for the new account to choose its own password — docs/Email.md)
 2. As a platform admin, I want to be able to view all the platform statistics so that I can see how the platform is being used. ✅
-3. As a platform admin, I want to be able to change platform level settings so that I can manage the platform. 🔄 (grading limits, logging, playground shells, and coding agent access can be changed; no single settings page yet)
+3. As a platform admin, I want to be able to change platform level settings so that I can manage the platform. ✅ (grading limits, logging, email, sign-up domains, playground shells, and coding agent access)
 4. As a platform admin, I want to see how much storage the platform uses and clear old grader images so that the server doesn't run out of disk. ✅
