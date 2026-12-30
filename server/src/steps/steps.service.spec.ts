@@ -661,7 +661,9 @@ describe('StepsService', () => {
     });
 
     it('unlocks the first step, and a step that is no longer in the list', async () => {
-      em.find.mockResolvedValue(steps);
+      em.find.mockImplementation((entity: unknown) =>
+        Promise.resolve(entity === Step ? steps : []),
+      );
       await expect(
         service.isStepUnlocked(student, steps[0], sequential),
       ).resolves.toBe(true);

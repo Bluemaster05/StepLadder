@@ -102,6 +102,7 @@ import {
 import { MAX_VIEWED_BYTES } from '../common/functions/viewedFile';
 import { GradingRun } from '../grading-runs/entities/grading-run.entity';
 import { GraderFilesDto, UpdateGraderFileDto } from './dto/grader-files.dto';
+import { lockedStepIds } from './lockedSteps';
 
 /** A step as sent to the course's teacher and TAs: with what students aren't shown. */
 export type StaffStep = EntityDTO<Step> & {
@@ -111,6 +112,17 @@ export type StaffStep = EntityDTO<Step> & {
   similarityBoilerplatePercent: number | null;
   similarityThresholdPercent: number | null;
 };
+
+/** A step a student can see is there but can't open yet. */
+export type LockedStep = EntityDTO<Step>;
+
+export function withoutInstructions(step: Step): LockedStep {
+  return {
+    ...wrap(step).toObject(),
+    step_html: null,
+    step_rich_text: null,
+  };
+}
 
 /** Adds the fields the entity hides from serialized responses. */
 export function withStaffFields(step: Step): StaffStep {
@@ -342,7 +354,7 @@ export class StepsService {
   async findAll(
     user: JwtPayload,
     assignmentId: number,
-  ): Promise<Array<Step | StaffStep>> {
+  ): Promise<Array<Step | StaffStep | LockedStep>> {
     const assignment = await this.assignmentsService.findOne(
       assignmentId,
       user,
@@ -382,10 +394,14 @@ export class StepsService {
       })
       .orderBy({ order: QueryOrder.ASC });
 
-    return await this.em.populate(await qb.getResult(), [
+    const steps = await this.em.populate(await qb.getResult(), [
       'gradingType',
       'submissionType',
     ]);
+    const locked = await lockedStepIds(this.em, user.id, assignment);
+    return steps.map((step) =>
+      locked.has(step.id) ? withoutInstructions(step) : step,
+    );
   }
 
   async findOne(id: number, user: JwtPayload) {
@@ -419,16 +435,21 @@ export class StepsService {
     return await this.em.populate(step, ['gradingType', 'submissionType']);
   }
 
-  /** A step for a response: with grading notes when the user is course staff. */
+  /**
+   * A step for a response: with grading notes when the user is course staff, and without
+   * its instructions while it is locked for a student.
+   */
   async findOneForUser(
     id: number,
     user: JwtPayload,
-  ): Promise<Step | StaffStep> {
+  ): Promise<Step | StaffStep | LockedStep> {
     const step = await this.findOne(id, user);
     await this.em.populate(step, ['assignment.course']);
-    return (await this.assignmentsService.isCourseStaff(step.assignment, user))
-      ? withStaffFields(step)
-      : step;
+    if (await this.assignmentsService.isCourseStaff(step.assignment, user)) {
+      return withStaffFields(step);
+    }
+    const locked = await lockedStepIds(this.em, user.id, step.assignment);
+    return locked.has(step.id) ? withoutInstructions(step) : step;
   }
 
   async update(
@@ -919,42 +940,7 @@ export class StepsService {
     step: Step,
     assignment: Assignment,
   ): Promise<boolean> {
-    if (assignment.stepProgressionMode === StepProgressionModeEnum.FREE) {
-      return true;
-    }
-
-    const steps = await this.em.find(
-      Step,
-      { assignment: { id: assignment.id } },
-      { orderBy: { order: 'ASC' } },
-    );
-
-    const currentIndex = steps.findIndex((s) => s.id === step.id);
-    if (currentIndex <= 0) {
-      return true;
-    }
-
-    const previousSteps = steps.slice(0, currentIndex);
-    const prevStepIds = previousSteps.map((s) => s.id);
-    const prevSolutions = await this.em.find(
-      Solution,
-      {
-        step: { $in: prevStepIds },
-        user: { id: user.id },
-      },
-      { populate: ['submissions'] },
-    );
-
-    const solutionMap = new Map(prevSolutions.map((s) => [s.step.id, s]));
-
-    // Each earlier step needs its passing score or every attempt used (see meetsStepRequirement)
-    for (const prev of previousSteps) {
-      if (!isSolutionComplete(prev, solutionMap.get(prev.id))) {
-        return false;
-      }
-    }
-
-    return true;
+    return !(await lockedStepIds(this.em, user.id, assignment)).has(step.id);
   }
 
   async completeStep(stepId: number, user: JwtPayload) {

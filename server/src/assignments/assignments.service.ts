@@ -888,6 +888,8 @@ export class AssignmentsService {
         index === 0 ||
         steps
           .slice(0, index)
+          // Students don't see drafts, so those hold nothing back (see lockedStepIds)
+          .filter((prev) => !prev.isDraft)
           .every((prev) => isSolutionComplete(prev, solutionMap.get(prev.id)));
 
       const isCurrent = !allComplete && currentStepIndex === index;

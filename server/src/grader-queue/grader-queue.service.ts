@@ -6,6 +6,7 @@ import { CourseMembershipRole } from '../courses/enums/course-membership-role.en
 import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { StepsService } from '../steps/steps.service';
 import { Submission } from '../submissions/entities/submission.entity';
+import { withGraderSummary } from '../submissions/dto/submission-response.dto';
 import { GradingStatusEnum } from '../submissions/enums/gradingStatus.enum';
 import { fullNameSql } from '../users/entities/user.entity';
 import { hasRole, Role } from '../users/enums/role.enum';
@@ -374,7 +375,7 @@ export class GraderQueueService {
       item: toItem(row),
       canOverrideGrade: hasRole(user, Role.TEACHER) && !row.course_archived_at,
       step,
-      attempts,
+      attempts: attempts.map(withGraderSummary),
       studentSteps: steps.map((s) => ({
         stepId: s.id,
         stepOrder: s.order,

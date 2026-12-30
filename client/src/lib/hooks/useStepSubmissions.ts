@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 import type { AssignmentResponseDto } from '@/lib/api/assignments.api';
-import { getStepProgress } from '@/lib/api/steps.api';
+import { getStepProgress, getSteps } from '@/lib/api/steps.api';
 import { createSubmission } from '@/lib/api/submissions.api';
 import type { JSONContent } from '@/app/components/rich-text';
 import {
@@ -25,13 +25,15 @@ const submitKey = (stepId: number) => `submit-step-${stepId}`;
 /**
  * Per-step submission drafts and submit actions (rich text, plain text, file upload),
  * plus live grading status for attempts that are being autograded.
- * Shared by the teacher, TA and student assignment pages.
+ * Shared by the teacher, TA and student assignment pages. `onUnlocked` runs when a locked step
+ * opens, for whatever else of it the server held back.
  */
 export function useStepSubmissions(
   assignmentId: number,
   assignment: AssignmentResponseDto | null,
   steps: StepDisplayItem[],
-  setSteps: Dispatch<SetStateAction<StepDisplayItem[]>>
+  setSteps: Dispatch<SetStateAction<StepDisplayItem[]>>,
+  onUnlocked?: () => void
 ): StepSubmissionState {
   // Per-step file selection for testing/submitting
   const [codeFiles, setCodeFiles] = useState<Record<number, File | null>>({});
@@ -52,19 +54,29 @@ export function useStepSubmissions(
     const progRes = await getStepProgress(assignmentId);
     if (!progRes.success || !progRes.data) return;
     const entries = progRes.data.steps ?? [];
+    // Locked steps come without their instructions, so one that just opened needs them
+    const isUnlocking =
+      isSequential &&
+      steps.some((s) => !s.isUnlocked && entries.some((e) => e.stepId === s.id && e.isUnlocked));
+    const stepsRes = isUnlocking ? await getSteps(assignmentId) : null;
+    const fresh = stepsRes?.success ? stepsRes.data : [];
+    if (stepsRes?.success) onUnlocked?.();
+    if (stepsRes && !stepsRes.success) notifyError(stepsRes.error.message, { key: 'unlock-step' });
     setSteps((prev) =>
       prev.map((s) => {
         const entry = entries.find((p) => p.stepId === s.id);
         if (!entry) return s;
         return {
           ...s,
+          ...fresh.find((f) => f.id === s.id),
           isComplete: entry.isComplete,
-          isUnlocked: isSequential ? entry.isUnlocked : true,
+          // Without its instructions it stays locked, and the next refresh tries again
+          isUnlocked: isSequential ? entry.isUnlocked && (s.isUnlocked || fresh.length > 0) : true,
           ...stepProgressFields(entry),
         };
       })
     );
-  }, [assignmentId, isSequential, setSteps]);
+  }, [assignmentId, isSequential, steps, setSteps, onUnlocked]);
 
   const autogradingIds = useMemo(
     () =>

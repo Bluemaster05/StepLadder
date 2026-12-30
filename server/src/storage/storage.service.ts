@@ -118,6 +118,12 @@ function refreshing(row: StorageSnapshot, now = Date.now()): boolean {
   return !row.measuredAt || row.requestedAt > row.measuredAt;
 }
 
+/** How the purpose of an image that names its users starts. */
+const IMAGE_FOR_LEAD: Partial<Record<StorageImageKindEnum, string>> = {
+  [StorageImageKindEnum.SETUP]: 'Setup image for',
+  [StorageImageKindEnum.GRADER]: 'Grader image (zip unpacked and built) for',
+};
+
 /** What one image is in the cache for. */
 interface ImageInfo {
   record: DockerImageRecord;
@@ -344,7 +350,7 @@ export class StorageService {
       ownBytes: sum(own),
       images: ctx.images
         .filter((image) => image.owners.has(userId))
-        .map((image) => image.dto),
+        .map((image) => this.imageForUser(image.dto, userId)),
       labs: this.labs(ctx, (lab) => lab.ownerId === userId),
       courses,
       assignments: (ctx.files?.assignments ?? [])
@@ -460,7 +466,7 @@ export class StorageService {
       ) {
         kind = StorageImageKindEnum.SETUP;
         purpose = usedBy.some((u) => u.current)
-          ? `Setup image for ${this.describeUsers(usedBy)}`
+          ? `${IMAGE_FOR_LEAD.SETUP} ${this.describeUsers(usedBy)}`
           : `Setup image nothing uses now. The prune job removes it ${UNUSED_IMAGE_DAYS} days after its last use.`;
       } else if (
         row?.kind === GraderImageKindEnum.GRADER ||
@@ -468,7 +474,7 @@ export class StorageService {
       ) {
         kind = StorageImageKindEnum.GRADER;
         purpose = usedBy.some((u) => u.current)
-          ? `Grader image (zip unpacked and built) for ${this.describeUsers(usedBy)}`
+          ? `${IMAGE_FOR_LEAD.GRADER} ${this.describeUsers(usedBy)}`
           : `Grader image nothing uses now. The prune job removes it ${UNUSED_IMAGE_DAYS} days after its last use.`;
       } else if (platformFor) {
         kind = StorageImageKindEnum.PLATFORM;
@@ -533,6 +539,28 @@ export class StorageService {
         },
       };
     });
+  }
+
+  /**
+   * An image as one of its users sees it. Teachers share images, and the names of others'
+   * courses, configs and labs aren't theirs to see.
+   */
+  private imageForUser(
+    image: StorageImageDto,
+    userId: number,
+  ): StorageImageDto {
+    const usedBy = image.usedBy.filter(
+      (usage) => usage.ownerId === userId || usage.ownerId === null,
+    );
+    const lead = IMAGE_FOR_LEAD[image.kind];
+    return {
+      ...image,
+      usedBy,
+      purpose:
+        lead && image.usedBy.some((usage) => usage.current)
+          ? `${lead} ${this.describeUsers(usedBy)}`
+          : image.purpose,
+    };
   }
 
   /** "config Python (app default), 2 steps and lab CryoERP" */

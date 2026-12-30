@@ -3235,7 +3235,7 @@ export interface components {
              */
             email: string;
             /**
-             * @description The password of the new user (6 to 128 characters). Leave it out to email them a link to choose their own instead.
+             * @description The password of the new user (8 to 128 characters). Leave it out to email them a link to choose their own instead.
              * @example password123
              */
             password?: string;
@@ -3306,7 +3306,7 @@ export interface components {
              */
             email: string;
             /**
-             * @description The password of the new teacher (6 to 128 characters). Leave it out to email them a link to choose their own instead.
+             * @description The password of the new teacher (8 to 128 characters). Leave it out to email them a link to choose their own instead.
              * @example password123
              */
             password?: string;
@@ -3382,7 +3382,7 @@ export interface components {
         };
         UpdateUserPasswordDto: {
             /**
-             * @description The new password for the user (6 to 128 characters)
+             * @description The new password for the user (8 to 128 characters)
              * @example password123
              */
             password: string;
@@ -6063,7 +6063,7 @@ export interface components {
              */
             token: string;
             /**
-             * @description The new password (6 to 128 characters)
+             * @description The new password (8 to 128 characters)
              * @example password123
              */
             password: string;
@@ -6075,7 +6075,7 @@ export interface components {
              */
             currentPassword: string;
             /**
-             * @description The new password (6 to 128 characters)
+             * @description The new password (8 to 128 characters)
              * @example password456
              */
             password: string;
@@ -8555,7 +8555,7 @@ export interface operations {
                     "application/json": components["schemas"]["UserResponseDto"];
                 };
             };
-            /** @description Bad Request. The password is shorter than 6 characters. */
+            /** @description Bad Request. The password is shorter than 8 characters or too common. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -12944,6 +12944,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
+            /** @description Too Many Requests. Too many accounts from this address. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
         };
     };
     AuthController_login: {
@@ -12980,6 +12989,15 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Too Many Requests. Too many wrong passwords. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13162,7 +13180,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description Too Many Requests. A link was sent in the last minute. */
+            /** @description Too Many Requests. A link was sent in the last minute, or five in the last hour. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -13226,6 +13244,15 @@ export interface operations {
                     "application/json": components["schemas"]["MessageResponseDto"];
                 };
             };
+            /** @description Too Many Requests. Too many links asked for. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
         };
     };
     AuthController_resetPassword: {
@@ -13281,7 +13308,7 @@ export interface operations {
                     "application/json": components["schemas"]["MessageResponseDto"];
                 };
             };
-            /** @description Bad Request. The current password is wrong, or the new one is not 6 to 128 characters. */
+            /** @description Bad Request. The current password is wrong, or the new one is not 8 to 128 characters or is too common. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -13292,6 +13319,15 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Too Many Requests. Too many wrong passwords. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13340,7 +13376,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description Too Many Requests. A link was sent in the last minute. */
+            /** @description Too Many Requests. A link was sent in the last minute, or there were too many tries. */
             429: {
                 headers: {
                     [name: string]: unknown;

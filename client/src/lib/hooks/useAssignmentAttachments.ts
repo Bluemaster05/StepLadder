@@ -142,5 +142,5 @@ export function useAssignmentAttachments(assignmentId: number) {
     [items, loading, loadError, uploading, removingId, addingLinkAt]
   );
 
-  return { state: forPlace(null), forPlace, upload, addLink, remove };
+  return { state: forPlace(null), forPlace, upload, addLink, remove, reload: load };
 }

@@ -362,6 +362,12 @@ export class CoursesService {
         'Platform admins cannot be assigned to course memberships',
       );
     }
+    // The answer holds the account, so this would show a teacher anyone's
+    if (!hasRole(UserEntity, Role.STUDENT)) {
+      throw new ConflictException(
+        'Only student accounts can be added to a course',
+      );
+    }
 
     const existingMembership = await this.em.findOne(CourseMembership, {
       course: { id: courseId },
