@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { register, login } from "@/lib/api/auth.api";
 import type { RegisterFormState } from "@/app/components/auth/types";
+import { MIN_PASSWORD_LENGTH } from "@/lib/passwordRules";
 
 /**
  * Form state and submit for the register page. `initialEmail` fills in the email from a
@@ -31,8 +32,8 @@ export function useRegister(initialEmail = ""): RegisterFormState {
       return;
     }
 
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters long");
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters long`);
       return;
     }
 

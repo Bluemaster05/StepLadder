@@ -9,6 +9,7 @@ import { JwtStrategy } from './Jwt.strategy';
 import { RefreshTokensModule } from './refresh-tokens.module';
 import { AccountEmailsModule } from './account-emails.module';
 import { AccountService } from './account.service';
+import { AuthLimitsService } from './auth-limits.service';
 
 @Module({
   imports: [
@@ -24,7 +25,7 @@ import { AccountService } from './account.service';
       }),
     }),
   ],
-  providers: [AuthService, AccountService, JwtStrategy],
+  providers: [AuthService, AccountService, AuthLimitsService, JwtStrategy],
   controllers: [AuthController],
   exports: [AuthService, RefreshTokensModule],
 })

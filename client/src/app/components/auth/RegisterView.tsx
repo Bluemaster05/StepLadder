@@ -5,6 +5,7 @@ import Header from "../header/header";
 import AuthEdgeLines from "./AuthEdgeLines";
 import type { RegisterFormState } from "./types";
 import styles from "./auth.module.css";
+import { MIN_PASSWORD_LENGTH } from "@/lib/passwordRules";
 
 export interface RegisterViewProps {
   form: RegisterFormState;
@@ -102,7 +103,7 @@ export function RegisterView({ form }: RegisterViewProps) {
                 id="password"
                 type="password"
                 required
-                minLength={6}
+                minLength={MIN_PASSWORD_LENGTH}
                 maxLength={128}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -120,7 +121,7 @@ export function RegisterView({ form }: RegisterViewProps) {
                 id="confirmPassword"
                 type="password"
                 required
-                minLength={6}
+                minLength={MIN_PASSWORD_LENGTH}
                 maxLength={128}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}

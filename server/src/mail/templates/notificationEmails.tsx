@@ -3,6 +3,7 @@ import type { EmailTemplateData } from '../emailMessage';
 import {
   ActionButton,
   EmailLayout,
+  Greeting,
   insetStyle,
   linkStyle,
   mutedTextStyle,
@@ -34,7 +35,7 @@ export function dueReminder(
         heading={`${assignmentTitle} is due soon`}
         settingsLink={settingsLink}
       >
-        <Text style={textStyle}>Hi {firstName},</Text>
+        <Greeting name={firstName} />
         <Text style={textStyle}>
           <strong>{assignmentTitle}</strong> in {courseTitle} is due{' '}
           <strong>{due}</strong> and has incomplete steps.
@@ -66,7 +67,7 @@ export function gradePosted({
         heading="Your work was graded"
         settingsLink={settingsLink}
       >
-        <Text style={textStyle}>Hi {firstName},</Text>
+        <Greeting name={firstName} />
         <Text style={textStyle}>
           Your submission for <strong>{stepTitle}</strong> in {assignmentTitle}{' '}
           ({courseTitle}){' '}
@@ -106,7 +107,7 @@ export function assignmentGraded({
         heading={`${assignmentTitle} is fully graded`}
         settingsLink={settingsLink}
       >
-        <Text style={textStyle}>Hi {firstName},</Text>
+        <Greeting name={firstName} />
         <Text style={textStyle}>
           Every step of <strong>{assignmentTitle}</strong> in {courseTitle} has
           been graded. Your total grade is <strong>{total}</strong>.
@@ -139,7 +140,7 @@ export function gradingDigest({
         heading={`${total} ${plural} grading`}
         settingsLink={settingsLink}
       >
-        <Text style={textStyle}>Hi {firstName},</Text>
+        <Greeting name={firstName} />
         <Text style={textStyle}>Submissions awaiting review:</Text>
         <Section style={{ margin: '0 0 16px' }}>
           {courses.map((course) => (
@@ -176,7 +177,7 @@ export function jobFailed({
         heading={`${jobName} failed`}
         settingsLink={settingsLink}
       >
-        <Text style={textStyle}>Hi {firstName},</Text>
+        <Greeting name={firstName} />
         <Text style={textStyle}>
           The platform job <strong>{jobName}</strong> failed:
         </Text>

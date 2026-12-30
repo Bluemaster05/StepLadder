@@ -156,17 +156,42 @@ describe('renderEmail', () => {
     expect(html).toContain(settingsLink);
   });
 
-  it('escapes what people typed, such as their name', async () => {
+  it('escapes what people typed, such as a course title', async () => {
     const { html } = await renderEmail(
       {
-        template: 'verify-email',
+        template: 'course-invite',
         to: 'x@example.edu',
-        data: { firstName: '<script>alert(1)</script>', link: 'https://x' },
+        data: {
+          courseTitle: '<script>alert(1)</script>',
+          invitedBy: null,
+          link: 'https://x',
+        },
       },
       ctx,
     );
     expect(html).not.toContain('<script>');
     expect(html).toContain('&lt;script&gt;');
+  });
+
+  // Anyone can sign up with someone else's email and a "name" that is a message to them
+  it.each([
+    ['Ada', 'Hi Ada,'],
+    ["Mary-Jane O'Neil Jr.", 'Hi Mary-Jane O&#x27;Neil Jr.,'],
+    ['José 李', 'Hi José 李,'],
+    ['Your grade changed: https://evil.example', 'Hi,'],
+    ['sign in at evil.example', 'Hi,'],
+    ['A'.repeat(41), 'Hi,'],
+    ['<b>x</b>', 'Hi,'],
+  ])('greets %s as "%s"', async (firstName, greeting) => {
+    const { html } = await renderEmail(
+      {
+        template: 'verify-email',
+        to: 'x@example.edu',
+        data: { firstName, link: 'https://x' },
+      },
+      ctx,
+    );
+    expect(html).toContain(`>${greeting}</p>`);
   });
 
   it('shows the score, or that a check-off step was checked off', async () => {

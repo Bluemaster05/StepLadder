@@ -3,6 +3,7 @@
 import configStyles from "@/app/components/grader-configs/grader-configs.module.css";
 import type { ChangePasswordFormState } from "./types";
 import styles from "./settings.module.css";
+import { MIN_PASSWORD_LENGTH } from "@/lib/passwordRules";
 
 export interface ChangePasswordFormProps {
   form: ChangePasswordFormState;
@@ -48,7 +49,7 @@ export function ChangePasswordForm({ form }: ChangePasswordFormProps) {
               value={form.newPassword}
               onChange={(e) => form.setNewPassword(e.target.value)}
               autoComplete="new-password"
-              minLength={6}
+              minLength={MIN_PASSWORD_LENGTH}
               maxLength={128}
               required
             />

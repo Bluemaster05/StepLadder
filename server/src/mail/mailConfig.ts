@@ -48,6 +48,9 @@ export function createMailTransport(
     host: settings.host,
     port: settings.port,
     secure: settings.secure,
+    // STARTTLS is optional otherwise, and anyone on the way to the server could take the
+    // offer out of its greeting to read the password and every link sent
+    requireTLS: !!(settings.user && settings.pass),
     auth:
       settings.user && settings.pass
         ? { user: settings.user, pass: settings.pass }

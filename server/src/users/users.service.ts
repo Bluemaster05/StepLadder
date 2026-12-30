@@ -14,7 +14,6 @@ import {
 } from '@mikro-orm/postgresql';
 import { byName, fullNameSql, User } from './entities/user.entity';
 import { Course } from '../courses/entities/course.entity';
-import * as argon2 from 'argon2';
 import {
   ALLOWED_ROLE_SETS,
   hasRole,
@@ -27,10 +26,12 @@ import { UserListResponseDto, UsersQueryDto } from './dto/user-list.dto';
 import { RefreshTokensService } from '../auth/refresh-tokens.service';
 import { UserNameDto } from './dto/user-name.dto';
 import { normalizeEmail } from '../common/functions/normalizeEmail';
+import { hashPassword } from '../common/functions/passwordHash';
 import { containing } from '../common/functions/containing';
 import { claimCourseInvites } from '../courses/claimCourseInvites';
 import { CourseInvite } from '../courses/entities/course-invite.entity';
 import { AccountEmailsService } from '../auth/account-emails.service';
+import { ApiToken } from '../agent-access/entities/api-token.entity';
 import * as crypto from 'crypto';
 
 const DEFAULT_PAGE_SIZE = 25;
@@ -80,7 +81,7 @@ export class UsersService {
     const email = normalizeEmail(rawEmail);
     const allowedRoles = this.allowedRoles(roles);
     // No password: a random one nobody knows, until they choose theirs from the email
-    const hashedPassword = await argon2.hash(
+    const hashedPassword = await hashPassword(
       password ?? crypto.randomBytes(32).toString('base64url'),
     );
 
@@ -252,6 +253,9 @@ export class UsersService {
     user.email = email;
     user.emailVerifiedAt = null;
     await this.flushWithUniqueEmail(email);
+    // The old address may never have been theirs, and a link sent there to choose a
+    // password would still work
+    await this.cancelEmailLinks(id);
     await this.accountEmails.sendVerification(user);
     return user;
   }
@@ -284,7 +288,7 @@ export class UsersService {
     currentUser: JwtPayload,
     currentRefreshToken?: string,
   ) {
-    const hashedPassword = await argon2.hash(password);
+    const hashedPassword = await hashPassword(password);
     // One transaction, so a failed save can't leave them signed out on the old password
     return await this.em.transactional(async (em) => {
       const user = await em.findOne(User, { id });
@@ -296,8 +300,29 @@ export class UsersService {
         id,
         id === currentUser.id ? currentRefreshToken : undefined,
       );
+      await this.cancelEmailLinks(id);
+      // Someone changing their own password keeps their agents; an admin setting it may be
+      // taking the account back from someone
+      if (id !== currentUser.id) await this.revokeAgentTokens(em, id);
       return user;
     });
+  }
+
+  /**
+   * Stops emailed links that reset the password or move the account to another email.
+   * Whoever asked for one before the password or email changed could otherwise still use it.
+   */
+  async cancelEmailLinks(userId: number): Promise<void> {
+    await this.accountEmails.cancelAccessLinks(userId);
+  }
+
+  /** Revokes the access tokens of the user's coding agents. */
+  async revokeAgentTokens(em: EntityManager, userId: number): Promise<void> {
+    await em.nativeUpdate(
+      ApiToken,
+      { owner: userId, revokedAt: null },
+      { revokedAt: new Date() },
+    );
   }
 
   /** The roles in stored form; refuses any combination other than teacher plus admin. */

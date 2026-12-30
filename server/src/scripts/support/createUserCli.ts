@@ -4,6 +4,11 @@ import { MikroORM, RequestContext } from '@mikro-orm/core';
 import { AppModule } from '../../app.module';
 import { UsersService } from '../../users/users.service';
 import { Role } from '../../users/enums/role.enum';
+import {
+  isCommonPassword,
+  MIN_PASSWORD_LENGTH,
+} from '../../common/validation/newPassword';
+import { readPassword } from './readPassword';
 
 /** Creates one account from the command line; shared by the create:* scripts. */
 export async function createUserFromCli(
@@ -12,11 +17,21 @@ export async function createUserFromCli(
   usage: string,
 ) {
   // Not the password: spaces in it are part of it
-  const [email, password, firstName, lastName] = args.map((arg, i) =>
+  const [email, typedPassword, firstName, lastName] = args.map((arg, i) =>
     i === 1 ? arg : arg.trim(),
   );
-  if (!email || !password || !firstName || !lastName) {
-    console.error(`Usage: ${usage}`);
+  if (!email || !typedPassword || !firstName || !lastName) {
+    console.error(`Usage: ${usage}
+Give - as the password to be asked for it.`);
+    process.exitCode = 1;
+    return;
+  }
+  const password =
+    typedPassword === '-' ? await readPassword('Password: ') : typedPassword;
+  if (password.length < MIN_PASSWORD_LENGTH || isCommonPassword(password)) {
+    console.error(
+      `Choose a password of at least ${MIN_PASSWORD_LENGTH} characters that is hard to guess.`,
+    );
     process.exitCode = 1;
     return;
   }

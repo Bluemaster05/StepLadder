@@ -35,6 +35,12 @@ import { generateCsrfToken } from '../csrf.config';
 import { Role } from '../users/enums/role.enum';
 import { type JwtPayload } from '../common/types/JwtPayload.interface';
 import { AccountService } from './account.service';
+import { AuthLimitsService } from './auth-limits.service';
+import {
+  KNOWN_BROWSER_COOKIE,
+  KNOWN_BROWSER_TTL_MS,
+  knownBrowserCode,
+} from './knownBrowser';
 import {
   ChangeEmailDto,
   ChangePasswordDto,
@@ -51,6 +57,7 @@ export class AuthController {
     private readonly usersService: UsersService,
     private readonly refreshTokensService: RefreshTokensService,
     private readonly accountService: AccountService,
+    private readonly limits: AuthLimitsService,
   ) {}
 
   @Public()
@@ -76,7 +83,13 @@ export class AuthController {
       'Conflict. A user with the provided email or username already exists.',
     type: ErrorResponseDto,
   })
-  async registerStudent(@Body() registerDto: RegisterDto) {
+  @ApiResponse({
+    status: 429,
+    description: 'Too Many Requests. Too many accounts from this address.',
+    type: ErrorResponseDto,
+  })
+  async registerStudent(@Body() registerDto: RegisterDto, @Req() req: Request) {
+    this.limits.registration(req.ip);
     const user = await this.usersService.create({
       ...registerDto,
       roles: [Role.STUDENT],
@@ -103,13 +116,20 @@ export class AuthController {
     description: 'Unauthorized',
     type: ErrorResponseDto,
   })
+  @ApiResponse({
+    status: 429,
+    description: 'Too Many Requests. Too many wrong passwords.',
+    type: ErrorResponseDto,
+  })
   async login(
     @Body() loginDto: LoginDto,
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const user = await this.authService.validateUser(
+    const user = await this.limits.signIn(
+      { ip: req.ip, browser: readCookie(req, KNOWN_BROWSER_COOKIE) },
       loginDto.email,
-      loginDto.password,
+      () => this.authService.validateUser(loginDto.email, loginDto.password),
     );
     await this.usersService.claimCourseInvites(user);
     const token = this.authService.login(user);
@@ -128,6 +148,14 @@ export class AuthController {
       sameSite: 'strict',
       maxAge: this.refreshTokensService.getRefreshTokenTtlMs(),
       path: '/',
+    });
+    // Stays after signing out: only sign-in limits look at it
+    res.cookie(KNOWN_BROWSER_COOKIE, knownBrowserCode(user.email), {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      maxAge: KNOWN_BROWSER_TTL_MS,
+      path: '/api/auth/login',
     });
     return { message: 'Login successful' };
   }
@@ -297,7 +325,8 @@ export class AuthController {
   })
   @ApiResponse({
     status: 429,
-    description: 'Too Many Requests. A link was sent in the last minute.',
+    description:
+      'Too Many Requests. A link was sent in the last minute, or five in the last hour.',
     type: ErrorResponseDto,
   })
   async resendVerification(
@@ -331,9 +360,16 @@ export class AuthController {
       'Always answers the same way, so it cannot be used to find out who has an account.',
   })
   @ApiResponse({ status: 200, type: MessageResponseDto })
+  @ApiResponse({
+    status: 429,
+    description: 'Too Many Requests. Too many links asked for.',
+    type: ErrorResponseDto,
+  })
   async forgotPassword(
     @Body() dto: ForgotPasswordDto,
+    @Req() req: Request,
   ): Promise<MessageResponseDto> {
+    this.limits.resetEmail(req.ip);
     await this.accountService.requestPasswordReset(dto.email);
     return {
       message:
@@ -372,7 +408,7 @@ export class AuthController {
   @ApiResponse({
     status: 400,
     description:
-      'Bad Request. The current password is wrong, or the new one is not 6 to 128 characters.',
+      'Bad Request. The current password is wrong, or the new one is not 8 to 128 characters or is too common.',
     type: ErrorResponseDto,
   })
   @ApiResponse({
@@ -380,16 +416,23 @@ export class AuthController {
     description: 'Unauthorized',
     type: ErrorResponseDto,
   })
+  @ApiResponse({
+    status: 429,
+    description: 'Too Many Requests. Too many wrong passwords.',
+    type: ErrorResponseDto,
+  })
   async changePassword(
     @CurrentUser() user: JwtPayload,
     @Body() dto: ChangePasswordDto,
     @Req() req: Request,
   ): Promise<MessageResponseDto> {
-    await this.accountService.changePassword(
-      user,
-      dto.currentPassword,
-      dto.password,
-      readCookie(req, 'refresh_token'),
+    await this.limits.ownPassword(user.id, () =>
+      this.accountService.changePassword(
+        user,
+        dto.currentPassword,
+        dto.password,
+        readCookie(req, 'refresh_token'),
+      ),
     );
     return {
       message:
@@ -418,17 +461,20 @@ export class AuthController {
   })
   @ApiResponse({
     status: 429,
-    description: 'Too Many Requests. A link was sent in the last minute.',
+    description:
+      'Too Many Requests. A link was sent in the last minute, or there were too many tries.',
     type: ErrorResponseDto,
   })
   async requestEmailChange(
     @CurrentUser() user: JwtPayload,
     @Body() dto: ChangeEmailDto,
   ): Promise<MessageResponseDto> {
-    await this.accountService.requestEmailChange(
-      user.id,
-      dto.newEmail,
-      dto.password,
+    await this.limits.ownPassword(user.id, () =>
+      this.accountService.requestEmailChange(
+        user.id,
+        dto.newEmail,
+        dto.password,
+      ),
     );
     return {
       message: `We sent a link to ${dto.newEmail.trim()}. Your email changes once you open it.`,
