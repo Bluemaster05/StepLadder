@@ -1,4 +1,3 @@
-import { EventNotificationsService } from '../notifications/event-notifications.service';
 import {
   BadRequestException,
   Injectable,
@@ -15,6 +14,7 @@ import { Solution } from '../submissions/entities/solution.entity';
 import { StepCompletionService } from '../submissions/step-completion.service';
 import { User } from '../users/entities/user.entity';
 import { AssignmentDueDateOverride } from './entities/assignment-due-date-override.entity';
+import { EventNotificationsService } from '../notifications/event-notifications.service';
 
 /**
  * Sets and removes per-student attempt and due-date overrides.

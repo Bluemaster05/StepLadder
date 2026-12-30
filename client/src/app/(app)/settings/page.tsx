@@ -8,7 +8,7 @@ import { SettingsView } from "@/app/components/settings";
 import { toShellUser } from "@/app/components/app-shell/types";
 import { EditProfileModalContainer } from "../EditProfileModalContainer";
 
-/** The signed-in user's settings: account, accent color and email notifications. */
+/** The signed-in user's settings: account, accent color and notifications. */
 export default function SettingsPage() {
   const { profile, loading, loadError, onRetry, account, resend, changeEmail, notifications, onProfileSaved } =
     useSettingsPage();

@@ -6,6 +6,7 @@ import { useAppShellData } from "@/lib/hooks/useAppShellData";
 import { AppShell, VerifyEmailBanner } from "@/app/components/app-shell";
 import { LinkIntentProvider } from "@/app/components/app-link";
 import { EditProfileModalContainer } from "./EditProfileModalContainer";
+import { NotificationBellContainer } from "./NotificationBellContainer";
 import { SettleBeforePaint } from "./SettleBeforePaint";
 import { useApiFileLinks } from "@/lib/hooks/useApiFileLinks";
 import { prefetchPageData } from "@/lib/prefetchPageData";
@@ -56,6 +57,7 @@ export default function AppLayout({
         currentAssignmentInfo={currentAssignmentInfo}
         onLogout={onLogout}
         onEditProfile={onEditProfile}
+        notificationBell={<NotificationBellContainer />}
         banner={verifyEmailBanner && <VerifyEmailBanner {...verifyEmailBanner} />}
         appVersion={process.env.NEXT_PUBLIC_APP_VERSION ?? "dev"}
       >

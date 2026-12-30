@@ -13,7 +13,7 @@ const counted = (count: number, one: string, many: string) =>
 export const inAppMessages = {
   dueReminder: (assignment: string): InAppText => ({
     title: `${assignment} is due soon`,
-    body: 'You have incomplete steps.',
+    body: 'Incomplete steps remaining',
   }),
 
   gradePosted: (work: {
@@ -28,8 +28,8 @@ export const inAppMessages = {
         ? 'Checked off'
         : `Grade: ${work.grade}${work.points ? ` / ${work.points}` : ''}`;
     return {
-      title: `${work.step} in ${work.assignment} was graded`,
-      body: work.hasFeedback ? `${result}. New feedback added.` : result,
+      title: `Graded: ${work.step} in ${work.assignment}`,
+      body: work.hasFeedback ? `${result} · New feedback` : result,
     };
   },
 
@@ -43,7 +43,7 @@ export const inAppMessages = {
   }),
 
   gradeChanged: (work: string, grade: number, points: number): InAppText => ({
-    title: `Your grade for ${work} was updated`,
+    title: `Grade updated: ${work}`,
     body: `New grade: ${grade} / ${points}`,
   }),
 
@@ -56,7 +56,7 @@ export const inAppMessages = {
   }),
 
   dueDateRemoved: (assignment: string): InAppText => ({
-    title: `${assignment} no longer has a due date`,
+    title: `Due date removed for ${assignment}`,
   }),
 
   extraAttempts: (
@@ -64,15 +64,15 @@ export const inAppMessages = {
     assignment: string,
     count: number,
   ): InAppText => ({
-    title: `You have ${counted(count, 'extra attempt', 'extra attempts')}`,
+    title: `${counted(count, 'extra attempt', 'extra attempts')} granted`,
     body: `${step} in ${assignment}`,
   }),
 
   courseAdded: (course: string, role: CourseMembershipRole): InAppText => ({
     title:
       role === CourseMembershipRole.TEACHING_ASSISTANT
-        ? `You were added to ${course} as a TA`
-        : `You were added to ${course}`,
+        ? `Added to ${course} as a TA`
+        : `Added to ${course}`,
   }),
 
   courseRoleChanged: (
@@ -81,8 +81,8 @@ export const inAppMessages = {
   ): InAppText => ({
     title:
       role === CourseMembershipRole.TEACHING_ASSISTANT
-        ? `You are now a TA in ${course}`
-        : `You are now a student in ${course}`,
+        ? `You're now a TA in ${course}`
+        : `You're now a student in ${course}`,
   }),
 
   gradingDigest: (
@@ -91,7 +91,10 @@ export const inAppMessages = {
     const total = courses.reduce((sum, c) => sum + c.awaitingReview, 0);
     return {
       title: `${counted(total, 'submission needs', 'submissions need')} grading`,
-      body: courses.map((c) => `${c.title}: ${c.awaitingReview}`).join(', '),
+      // With one course, its name is already shown with the notification
+      ...(courses.length > 1 && {
+        body: courses.map((c) => `${c.title}: ${c.awaitingReview}`).join(', '),
+      }),
     };
   },
 
@@ -112,11 +115,11 @@ export const inAppMessages = {
 
   passwordResetRequested: (): InAppText => ({
     title: 'Password reset requested',
-    body: 'A reset link was sent to your email. If this was not you, no action is needed.',
+    body: "A reset link was sent to your email. If this wasn't you, no action is needed.",
   }),
 
   emailChangeRequested: (newEmail: string): InAppText => ({
     title: 'Email change requested',
-    body: `A confirmation link was sent to ${newEmail}. If this was not you, change your password.`,
+    body: `A confirmation link was sent to ${newEmail}. If this wasn't you, change your password.`,
   }),
 };

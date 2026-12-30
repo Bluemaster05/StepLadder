@@ -11,6 +11,8 @@ import { CourseMembership } from '../../courses/entities/course-membership.entit
 import { CourseInvite } from '../../courses/entities/course-invite.entity';
 import { normalizeEmail } from '../../common/functions/normalizeEmail';
 import { CourseMembershipRole } from '../../courses/enums/course-membership-role.enum';
+import { Notification } from '../../notifications/entities/notification.entity';
+import type { NotificationType } from '../../notifications/notificationTypes';
 import { Semester } from '../../courses/enums/semester.enum';
 import { BeforeOpenEnum } from '../../assignments/enums/beforeOpen.enum';
 import { Assignment } from '../../assignments/entities/assignment.entity';
@@ -129,6 +131,17 @@ export interface ManualAttemptOptions {
   gradedDaysAgo?: number;
 }
 
+export interface NotificationInput {
+  title: string;
+  body?: string;
+  course: Course;
+  daysAgo: number;
+  isRead?: boolean;
+  dueAt?: Date;
+  /** Called once the course and assignment have ids */
+  link: () => string;
+}
+
 /** A tiny TipTap document: one paragraph per string. */
 export function tiptap(...paragraphs: string[]): string {
   return JSON.stringify({
@@ -163,6 +176,11 @@ export class SeedBuilder {
     { zip: Buffer } | { text: string }
   >();
   private fileCounter = 0;
+  private readonly notifications: {
+    user: User;
+    type: NotificationType;
+    input: NotificationInput;
+  }[] = [];
 
   constructor(
     readonly em: EntityManager,
@@ -679,6 +697,10 @@ export class SeedBuilder {
     });
   }
 
+  notification(user: User, type: NotificationType, input: NotificationInput) {
+    this.notifications.push({ user, type, input });
+  }
+
   // --- Finishing -------------------------------------------------------------------
 
   /** Same rule as StepCompletionService, applied once everything is created. */
@@ -700,6 +722,21 @@ export class SeedBuilder {
   async flush() {
     this.evaluateCompletion();
     await this.em.flush();
+
+    // Oldest first, as the list is in the order of their ids
+    for (const { user, type, input } of this.notifications.sort(
+      (a, b) => b.input.daysAgo - a.input.daysAgo,
+    )) {
+      const { daysAgo, isRead, link, ...content } = input;
+      this.em.create(Notification, {
+        ...content,
+        user,
+        type,
+        link: link(),
+        createdAt: this.daysAgo(daysAgo),
+        readAt: isRead ? this.now : null,
+      });
+    }
 
     // Configs have ids now: give each run the snapshot a live run would have saved
     const limits = await getPlatformSettings(this.em);

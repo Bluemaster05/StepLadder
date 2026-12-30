@@ -54,8 +54,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeInfo[] = [
   {
     type: NotificationType.DUE_REMINDER,
     label: 'Due date reminders',
-    description:
-      'Reminder sent 24 hours before an unfinished assignment is due.',
+    description: '24 hours before an unfinished assignment is due.',
     hasEmail: true,
     defaultEnabled: true,
     appliesTo: isStudent,
@@ -64,7 +63,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeInfo[] = [
     type: NotificationType.GRADE_POSTED,
     label: 'Grades and feedback',
     description:
-      'Sent when an instructor or TA grades, checks off, or leaves feedback on your work.',
+      'When an instructor or TA grades, checks off, or leaves feedback on your work.',
     hasEmail: true,
     defaultEnabled: true,
     appliesTo: isStudent,
@@ -72,7 +71,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeInfo[] = [
   {
     type: NotificationType.ASSIGNMENT_GRADED,
     label: 'Assignment fully graded',
-    description: 'Sent once when every step of an assignment has been graded.',
+    description: 'When every step of an assignment has been graded.',
     hasEmail: true,
     defaultEnabled: true,
     appliesTo: isStudent,
@@ -80,7 +79,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeInfo[] = [
   {
     type: NotificationType.NEW_ASSIGNMENT,
     label: 'New assignments',
-    description: 'Sent when an assignment opens in one of your courses.',
+    description: 'When an assignment opens in one of your courses.',
     hasEmail: false,
     defaultEnabled: true,
     appliesTo: isStudent,
@@ -88,7 +87,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeInfo[] = [
   {
     type: NotificationType.DUE_DATE_CHANGED,
     label: 'Due date changes and extensions',
-    description: 'Sent when a due date changes or you get extra attempts.',
+    description: 'When a due date changes or extra attempts are granted.',
     hasEmail: false,
     defaultEnabled: true,
     appliesTo: isStudent,
@@ -96,7 +95,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeInfo[] = [
   {
     type: NotificationType.COURSE_ADDED,
     label: 'Course enrollment',
-    description: 'Sent when you are added to a course or your role changes.',
+    description: 'When you are added to a course or your role changes.',
     hasEmail: false,
     defaultEnabled: true,
     appliesTo: isStudent,
@@ -113,7 +112,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeInfo[] = [
     type: NotificationType.GRADING_FAILED,
     label: 'Autograder errors',
     description:
-      'Sent at most once per day for each step with failed submissions.',
+      'When a submission fails to autograde, at most once per day per step.',
     hasEmail: false,
     defaultEnabled: true,
     appliesTo: isGrader,
@@ -121,7 +120,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeInfo[] = [
   {
     type: NotificationType.JOB_FAILED,
     label: 'Failed platform jobs',
-    description: 'Alert sent when a scheduled platform job fails.',
+    description: 'When a scheduled platform job fails.',
     hasEmail: true,
     defaultEnabled: true,
     appliesTo: (a) => hasRole(a, Role.PLATFORM_ADMIN),
@@ -129,7 +128,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeInfo[] = [
   {
     type: NotificationType.USER_FEEDBACK,
     label: 'User feedback',
-    description: 'Sent when someone submits feedback about StepLadder.',
+    description: 'When someone submits feedback about StepLadder.',
     hasEmail: false,
     defaultEnabled: true,
     appliesTo: (a) => userFeedbackEnabled() && hasRole(a, Role.PLATFORM_ADMIN),
@@ -137,7 +136,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeInfo[] = [
   {
     type: NotificationType.ACCOUNT_SECURITY,
     label: 'Account security',
-    description: 'Sent when a password reset or email change is requested.',
+    description: 'When a password reset or email change is requested.',
     hasEmail: true,
     defaultEnabled: true,
     appliesTo: () => false,

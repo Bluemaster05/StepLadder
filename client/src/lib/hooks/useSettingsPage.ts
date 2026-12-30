@@ -13,6 +13,7 @@ import { formatUserName } from "@/lib/userName";
 import { announceProfileUpdated } from "@/lib/hooks/useGreetingName";
 import type {
   ChangeEmailFormState,
+  NotificationChannel,
   NotificationSettingsState,
   ResendVerificationState,
   SettingsAccount,
@@ -20,6 +21,9 @@ import type {
 import { actionErrors } from "@/lib/notifications";
 
 const actionError = actionErrors("settings");
+
+/** The setting behind each of a notification's switches */
+const CHANNEL_FIELDS = { inApp: "inAppEnabled", email: "emailEnabled" } as const;
 
 /**
  * The settings page: the user's profile and notification choices, changing their email,
@@ -40,7 +44,7 @@ export function useSettingsPage() {
   const [emailError, setEmailError] = useState<string | null>(null);
   const [emailSentMessage, setEmailSentMessage] = useState<string | null>(null);
 
-  const [savingType, setSavingType] = useState<NotificationType | null>(null);
+  const [saving, setSaving] = useState<NotificationSettingsState["saving"]>(null);
   // Changing it loads the page again
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -90,17 +94,19 @@ export function useSettingsPage() {
     }
   }, [newEmail, password]);
 
-  const onToggle = useCallback(async (type: NotificationType, enabled: boolean) => {
+  const onToggle = useCallback(async (type: NotificationType, channel: NotificationChannel, enabled: boolean) => {
+    const show = (value: boolean) =>
+      setPreferences((prefs) => prefs.map((p) => (p.type === type ? { ...p, [CHANNEL_FIELDS[channel]]: value } : p)));
     actionError.clear();
-    setSavingType(type);
+    setSaving({ type, channel });
     // Shown at once; put back if the save fails
-    setPreferences((prefs) => prefs.map((p) => (p.type === type ? { ...p, enabled } : p)));
-    const res = await updateNotificationPreferences([{ type, enabled }]);
-    setSavingType(null);
+    show(enabled);
+    const res = await updateNotificationPreferences([{ type, [CHANNEL_FIELDS[channel]]: enabled }]);
+    setSaving(null);
     if (res.success && res.data) {
       setPreferences(res.data.preferences);
     } else {
-      setPreferences((prefs) => prefs.map((p) => (p.type === type ? { ...p, enabled: !enabled } : p)));
+      show(!enabled);
       actionError.show(res.error?.message ?? "Could not save changes.");
     }
   }, []);
@@ -130,7 +136,7 @@ export function useSettingsPage() {
   };
   const notifications: NotificationSettingsState = {
     preferences,
-    savingType,
+    saving,
     onToggle,
   };
 

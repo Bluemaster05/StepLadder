@@ -1,4 +1,3 @@
-import type { EventNotificationsService } from '../notifications/event-notifications.service';
 import { onAlias, visibleToStudents } from './assignment-opening.rule';
 import {
   ConflictException,
@@ -25,6 +24,7 @@ import {
   type MockEntityManager,
 } from '../test-utils/mock-entity-manager';
 import { stub } from '../test-utils/stub';
+import type { EventNotificationsService } from '../notifications/event-notifications.service';
 
 vi.mock('@mikro-orm/postgresql', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@mikro-orm/postgresql')>();

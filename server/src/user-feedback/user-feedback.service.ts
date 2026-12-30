@@ -1,4 +1,3 @@
-import { EventNotificationsService } from '../notifications/event-notifications.service';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { EntityManager } from '@mikro-orm/postgresql';
 import { pageOf } from '../common/dto/page.dto';
@@ -11,6 +10,7 @@ import {
 } from './dto/user-feedback.dto';
 import { UserFeedback } from './entities/user-feedback.entity';
 import { FeedbackType } from './enums/feedbackType.enum';
+import { EventNotificationsService } from '../notifications/event-notifications.service';
 
 function toDto(feedback: UserFeedback): UserFeedbackDto {
   const { id, type, message, user, createdAt } = feedback;

@@ -98,7 +98,7 @@ export class NotificationsService {
     const refused = preferences.find((p) => !applies.has(p.type));
     if (refused) {
       throw new BadRequestException(
-        `The ${notificationTypeInfo(refused.type).label} notification is not for your account`,
+        `"${notificationTypeInfo(refused.type).label}" is not available for your account.`,
       );
     }
     const neverEmailed = preferences.find(
@@ -107,7 +107,7 @@ export class NotificationsService {
     );
     if (neverEmailed) {
       throw new BadRequestException(
-        `The ${notificationTypeInfo(neverEmailed.type).label} notification is not sent by email`,
+        `"${notificationTypeInfo(neverEmailed.type).label}" is not sent by email.`,
       );
     }
     // Only what was sent, so changing one channel can't undo a change to the other

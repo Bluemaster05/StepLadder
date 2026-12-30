@@ -1,4 +1,3 @@
-import type { EventNotificationsService } from '../notifications/event-notifications.service';
 import * as os from 'os';
 import * as path from 'path';
 import { promises as fsp } from 'fs';
@@ -51,6 +50,7 @@ import { createQueuedRun } from '../grading-runs/createQueuedRun';
 import { SimilarityQueueService } from '../similarity/similarity-queue.service';
 import { stub } from '../test-utils/stub';
 import type { GraderImageBuilder } from '../grader-images/graderImageBuilder';
+import type { EventNotificationsService } from '../notifications/event-notifications.service';
 
 type Processor = (job: Job<GradingJobData>, token?: string) => Promise<unknown>;
 type Listener = (...args: unknown[]) => void;

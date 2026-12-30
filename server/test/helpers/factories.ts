@@ -86,7 +86,7 @@ export async function seedAssignment(
       | 'beforeOpen'
       | 'isClosed'
       | 'allowLateSubmissions'
-    | 'announcedAt'
+      | 'announcedAt'
     >
   > = {},
 ) {

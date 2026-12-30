@@ -1,4 +1,3 @@
-import type { EventNotificationsService } from '../notifications/event-notifications.service';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import {
@@ -29,6 +28,7 @@ import { type AssignmentsService } from '../assignments/assignments.service';
 import { type GraderConfigsService } from '../grader-configs/grader-configs.service';
 import { type StepsService } from '../steps/steps.service';
 import { type GradingTypeService } from '../grading-type/grading-type.service';
+import type { EventNotificationsService } from '../notifications/event-notifications.service';
 
 const teacher: JwtPayload = {
   id: 2,

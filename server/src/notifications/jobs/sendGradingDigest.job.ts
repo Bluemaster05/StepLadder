@@ -35,7 +35,7 @@ export class SendGradingDigestJob implements JobDefinition {
   readonly key = 'send-grading-digest';
   readonly name = 'Send grading summary';
   readonly description =
-    'Notifies opted-in instructors and TAs of the daily count of submissions awaiting review.';
+    'Notifies opted-in instructors and TAs daily about submissions awaiting review.';
   readonly defaultEveryMinutes = 24 * 60;
   readonly defaultCron = '0 7 * * *';
   // The server's zone to start with; admins can change it on the Jobs page
@@ -124,7 +124,11 @@ export class SendGradingDigestJob implements JobDefinition {
         // With several courses, the dashboard lists the ones with work waiting
         ...(theirs.length === 1
           ? { courseId: theirs[0].id, link: pathFor(userId, theirs[0]) }
-          : { link: '/dashboard' }),
+          : {
+              link: theirs.some((c) => c.teacher.id === userId)
+                ? '/teacher/dashboard'
+                : '/student/dashboard',
+            }),
         onceKey: key,
       })),
     );

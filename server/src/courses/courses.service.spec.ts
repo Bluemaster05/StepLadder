@@ -1,4 +1,3 @@
-import type { EventNotificationsService } from '../notifications/event-notifications.service';
 import {
   ConflictException,
   ForbiddenException,
@@ -26,6 +25,7 @@ import { stub } from '../test-utils/stub';
 import { CourseInvite } from './entities/course-invite.entity';
 import { CourseVisit } from './entities/course-visit.entity';
 import { CourseInviteStatus } from './enums/course-invite-status.enum';
+import type { EventNotificationsService } from '../notifications/event-notifications.service';
 
 // The entities here are plain objects, not managed by an EntityManager, so assign() just copies
 vi.mock('@mikro-orm/postgresql', async (importOriginal) => {

@@ -7,6 +7,7 @@ import pageWidth from "@/app/components/page-width/page-width.module.css";
 import configStyles from "@/app/components/grader-configs/grader-configs.module.css";
 import { ACCENT_COLORS, type AccentColor } from "@/lib/accentColors";
 import { ChangePasswordForm } from "./ChangePasswordForm";
+import { NotificationSettings, NotificationSettingsSkeleton } from "./NotificationSettings";
 import type {
   ChangeEmailFormState,
   ChangePasswordFormState,
@@ -31,7 +32,7 @@ export interface SettingsViewProps {
   onEditName: () => void;
 }
 
-/** The signed-in user's settings: their account, accent color and which emails they get. */
+/** The signed-in user's settings: their account, accent color and which notifications they get. */
 export function SettingsView({
   loading,
   loadError,
@@ -83,7 +84,7 @@ export function SettingsView({
             ))}
           </div>
           <FieldPanelSkeleton fields={2} />
-          <FieldPanelSkeleton fields={4} />
+          <NotificationSettingsSkeleton />
         </SkeletonRegion>
       ) : (
         account && (
@@ -209,48 +210,7 @@ export function SettingsView({
               </p>
             </section>
 
-            <section
-              className={`${configStyles.panel} ${configStyles.section}`}
-              aria-labelledby="notifications-title"
-            >
-              <h2 id="notifications-title" className={configStyles.sectionTitle}>
-                Email notifications
-              </h2>
-              {!account.emailVerified && (
-                <p className={configStyles.notice}>
-                  Verify your email address to enable notifications.
-                </p>
-              )}
-              {notifications.preferences.length === 0 ? (
-                <p className={configStyles.notice}>No notification settings available for this account.</p>
-              ) : (
-                <ul className={styles.toggleList}>
-                  {notifications.preferences.map((pref) => {
-                    const id = `notify-${pref.type}`;
-                    return (
-                      <li key={pref.type} className={styles.toggleRow}>
-                        <input
-                          id={id}
-                          type="checkbox"
-                          role="switch"
-                          className={styles.switch}
-                          checked={pref.enabled}
-                          disabled={notifications.savingType === pref.type}
-                          onChange={(e) => notifications.onToggle(pref.type, e.target.checked)}
-                          aria-describedby={`${id}-description`}
-                        />
-                        <label htmlFor={id} className={styles.toggleText}>
-                          <span className={styles.toggleLabel}>{pref.label}</span>
-                          <span id={`${id}-description`} className={styles.toggleDescription}>
-                            {pref.description}
-                          </span>
-                        </label>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </section>
+            <NotificationSettings notifications={notifications} emailVerified={account.emailVerified} />
           </>
         )
       )}

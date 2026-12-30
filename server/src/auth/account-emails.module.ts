@@ -1,8 +1,8 @@
-import { NotificationsModule } from '../notifications/notifications.module';
 import { Module } from '@nestjs/common';
 import { MailModule } from '../mail/mail.module';
 import { AccountEmailsService } from './account-emails.service';
 import { EmailTokensService } from './email-tokens.service';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 /**
  * Account emails and their one-time links. Its own module, like RefreshTokensModule, so

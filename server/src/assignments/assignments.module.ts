@@ -1,10 +1,10 @@
-import { NotificationsModule } from '../notifications/notifications.module';
 import { Module } from '@nestjs/common';
 import { AssignmentsService } from './assignments.service';
 import { AssignmentsController } from './assignments.controller';
 import { CoursesModule } from '../courses/courses.module';
 import { AssignmentAttachmentsController } from './attachments/assignment-attachments.controller';
 import { AssignmentAttachmentsService } from './attachments/assignment-attachments.service';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
   imports: [CoursesModule, NotificationsModule],
