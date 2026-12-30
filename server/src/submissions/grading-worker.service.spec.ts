@@ -349,6 +349,7 @@ class FakeEntityManager {
   fork = vi.fn(() => this);
   refresh = vi.fn((entity: object) => Promise.resolve(entity));
   flush = vi.fn(() => Promise.resolve());
+  transactional = <T>(work: (em: this) => Promise<T>) => work(this);
 
   find = vi.fn((entity: unknown, where: Where) => {
     if (entity !== Submission) return Promise.resolve([]);
@@ -629,6 +630,25 @@ describe('GradingWorker', () => {
         expect(h.startContainer).not.toHaveBeenCalled();
       });
 
+      it('leaves a grade given by hand just before the run starts', async () => {
+        em.refresh.mockImplementationOnce((entity) => {
+          Object.assign(submission, {
+            status: GradingStatusEnum.GRADED,
+            grade: 9,
+          });
+          return Promise.resolve(entity);
+        });
+        await expect(processor()(asJob(makeJob()))).rejects.toBeInstanceOf(
+          StaleGradingJobError,
+        );
+        expect(submission).toMatchObject({
+          status: GradingStatusEnum.GRADED,
+          grade: 9,
+        });
+        expect(run.status).toBe(GradingStatusEnum.QUEUED);
+        expect(h.startContainer).not.toHaveBeenCalled();
+      });
+
       it('skips a job whose content does not match the submission', async () => {
         await expect(
           processor()(asJob(makeJob({ content: 'other-file.zip' }))),
@@ -664,6 +684,15 @@ describe('GradingWorker', () => {
         expect(run.startedAt).toBeInstanceOf(Date);
         expect(submission.gradingStartedAt).toBe(run.startedAt);
         expect(createQueuedRun).not.toHaveBeenCalled();
+      });
+
+      it("uses the step's current grader when it was replaced while the job waited", async () => {
+        submission.solution.step.gradingFileName = 'replaced.zip';
+        await processor()(asJob(makeJob()));
+        expect(prepareWorkspace).toHaveBeenCalledWith(
+          expect.objectContaining({ graderFileName: 'replaced.zip' }),
+        );
+        expect(run.graderFileName).toBe('replaced.zip');
       });
 
       it('accepts a RUNNING submission (a stalled job picked up again)', async () => {

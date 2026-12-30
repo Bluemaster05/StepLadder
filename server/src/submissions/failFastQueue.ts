@@ -27,6 +27,30 @@ export class FailFastQueue<T> extends Queue<T, unknown, string, T, unknown> {
     return super.addBulk(...args);
   }
 
+  /**
+   * Lets a delayed job run now. False when the job is no longer in the queue; one that has
+   * stopped waiting by itself is left as it is.
+   */
+  async startNow(jobId: string): Promise<boolean> {
+    await this.connected();
+    const job = await this.getJob(jobId);
+    if (!job) return false;
+    try {
+      if (await job.isDelayed()) await job.promote();
+    } catch (err) {
+      // Its delay may have ended just now
+      if (await job.isDelayed()) throw err;
+    }
+    return true;
+  }
+
+  /** Takes a job that hasn't started out of the queue. */
+  async drop(jobId: string): Promise<void> {
+    await this.connected();
+    const job = await this.getJob(jobId);
+    await job?.remove();
+  }
+
   override getWorkers() {
     return withRedisTimeout(super.getWorkers());
   }

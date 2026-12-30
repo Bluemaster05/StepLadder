@@ -44,7 +44,7 @@ export class GradingStatusResponseDto {
 
   @ApiProperty({
     description:
-      'When the current autograde job was queued. Differs from submittedAt after a re-run. Null for manually graded steps.',
+      'When the current autograde job was queued. Differs from submittedAt after a re-run, and is in the future while the step delays grading. Null for manually graded steps.',
     example: '2026-09-29T12:00:00.000Z',
     nullable: true,
     type: Date,
@@ -91,7 +91,7 @@ export class GradingStatusResponseDto {
 
   @ApiProperty({
     description:
-      'Place in the grading queue, across every course: 1 is next. Null unless status is QUEUED.',
+      'Place in the grading queue, across every course: 1 is next. Null unless status is QUEUED and queuedAt has passed.',
     example: 3,
     type: Number,
     nullable: true,

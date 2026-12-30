@@ -246,7 +246,8 @@ function AttemptsAndGrade({
 
   const timeline = gradingTimelines[latest.id] ?? timelineFromLatest(latestFromSubmission(latest));
   const showTimeline = isLatest && (timeline.queuedAt !== null || timeline.status === 'ERROR');
-  const isAutomatic = isScoredAutomatically(item);
+  // What a person graded can be changed by hand, on an autograded step too
+  const isAutomatic = isScoredAutomatically(item) && !latest.gradedBy;
   const viewedFeedback = feedbackOf(viewed).trim();
   const showAttemptFeedback =
     viewedFeedback !== '' && (!isLatest || (isAutomatic && isSubmissionGraded(latest)));

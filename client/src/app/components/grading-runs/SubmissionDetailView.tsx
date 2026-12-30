@@ -108,7 +108,12 @@ export function SubmissionDetailView({
       </div>
 
       <div className={styles.detailHeader}>
-        <RunStatusPill status={submission.status} queuePosition={submission.runs[0]?.queuePosition} />
+        <RunStatusPill
+          status={submission.status}
+          queuePosition={submission.runs[0]?.queuePosition}
+          queuedAt={submission.runs[0]?.queuedAt}
+          nowMs={now}
+        />
         <span>
           {submission.studentName
             ? `${submission.studentName} (${submission.studentEmail})`
@@ -200,7 +205,12 @@ export function SubmissionDetailView({
                             </span>
                           </td>
                           <td data-label="Status">
-                            <RunStatusPill status={run.status} queuePosition={run.queuePosition} />
+                            <RunStatusPill
+                              status={run.status}
+                              queuePosition={run.queuePosition}
+                              queuedAt={run.queuedAt}
+                              nowMs={now}
+                            />
                           </td>
                           <td data-label="Queued">
                             <span className={styles.cellMain}>{formatRelativeTime(run.queuedAt, now)}</span>

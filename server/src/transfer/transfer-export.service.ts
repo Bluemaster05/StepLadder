@@ -379,6 +379,8 @@ export class TransferExportService {
       minScore: step.min_score ?? null,
       completionCriterion: step.completionCriterion,
       gradePolicy: step.gradePolicy,
+      resubmitCooldownMinutes: step.resubmitCooldownMinutes ?? null,
+      gradingDelayMinutes: step.gradingDelayMinutes ?? null,
       similarityCheckEnabled: step.similarityCheckEnabled,
       similarityBoilerplatePercent: step.similarityBoilerplatePercent ?? null,
       similarityThresholdPercent: step.similarityThresholdPercent ?? null,

@@ -311,13 +311,13 @@ describe('Submission grading and check-off (e2e)', () => {
       expect(res.body.feedback_html).toBe('<p>Good</p><img src="x">');
     });
 
-    it('refuses to grade while autograding is running', async () => {
+    it('puts a grade given by hand before autograding that is running', async () => {
       const running = await submit(
         autogradeStep,
         classmateUser,
         GradingStatusEnum.RUNNING,
       );
-      await grade(teacher, running.id, { grade: 10 }, 409);
+      await grade(teacher, running.id, { grade: 10 }, 200);
     });
 
     it('validates the grade', async () => {

@@ -1,4 +1,5 @@
 export * from './types';
+export * from './stepTiming';
 export * from './AssignmentHeader';
 export * from './TeacherAssignmentControls';
 export * from './StepsListParts';

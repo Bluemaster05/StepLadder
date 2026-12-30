@@ -25,10 +25,11 @@ describe('queuePositions', () => {
     const positions = await queuePositions(em, 'grading_run', [7, 8]);
     expect(positions.get(7)).toBe(3);
     expect(positions.has(8)).toBe(false);
-    expect(execute).toHaveBeenCalledWith(
-      expect.stringContaining('in (?, ?)'),
-      [7, 8],
-    );
+    expect(execute).toHaveBeenCalledWith(expect.stringContaining('in (?, ?)'), [
+      expect.any(Date),
+      7,
+      8,
+    ]);
   });
 
   it('can look runs up by submission', async () => {
@@ -36,7 +37,7 @@ describe('queuePositions', () => {
     await queuePositions(em, 'grading_run', [5], 'submission_id');
     expect(execute).toHaveBeenCalledWith(
       expect.stringContaining('select "submission_id" as "key"'),
-      [5],
+      [expect.any(Date), 5],
     );
   });
 });

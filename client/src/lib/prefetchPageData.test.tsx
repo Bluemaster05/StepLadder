@@ -31,6 +31,7 @@ import ProgressOverviewPage from '@/app/(app)/ta/courses/[courseId]/assignments/
 import SimilarityPage from '@/app/(app)/teacher/courses/[courseId]/assignments/[assignmentId]/similarity/page';
 import AssignmentAnalyticsPage from '@/app/(app)/teacher/courses/[courseId]/assignments/[assignmentId]/analytics/page';
 import StepAnalyticsPage from '@/app/(app)/teacher/courses/[courseId]/assignments/[assignmentId]/analytics/steps/[stepId]/page';
+import LiveGradingPage from '@/app/(app)/teacher/courses/[courseId]/assignments/[assignmentId]/live-grading/page';
 import AssignmentRunsPage from '@/app/(app)/teacher/courses/[courseId]/assignments/[assignmentId]/grading-runs/page';
 import GraderPage from '@/app/(app)/teacher/grader/page';
 import CourseGraderPage from '@/app/(app)/courses/[id]/grader/page';
@@ -149,6 +150,7 @@ const ANSWERS: Record<string, unknown> = {
   '/api/similarity/assignments/3/groups': PAGE,
   '/api/similarity/assignments/3/summary': { steps: [], openCount: 0 },
   '/api/grader-queue': { items: [], nextCursor: null, totals: { needsGrading: 0, graded: 0 }, first: null },
+  '/api/assignments/3/live-grading': { serverTime: '2026-01-01T00:00:00Z', submissions: [], cooldowns: [] },
   '/api/grading-runs': { items: [], nextCursor: null },
   '/api/grading-runs/summary': {
     counts: { queued: 0, running: 0, graded: 0, error: 0, total: 0 },
@@ -305,6 +307,7 @@ describe('prefetchPageData', () => {
   it.each<[string, ComponentType]>([
     ['/admin/dashboard', AdminDashboardPage],
     ['/teacher/courses/1/assignments/3/grading-runs', AssignmentRunsPage],
+    ['/teacher/courses/1/assignments/3/live-grading', LiveGradingPage],
     ['/teacher/grader', GraderPage],
     ['/courses/1/grader', CourseGraderPage],
     ['/teacher/courses/1/assignments/3/grader', AssignmentGraderPage],

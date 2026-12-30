@@ -61,6 +61,7 @@ import {
   listGradingRunGroups,
   listGradingRuns,
 } from './api/grading-runs.api';
+import { getLiveGrading } from './api/live-grading.api';
 import { getLab, listLabs } from './api/labs.api';
 import { getNotificationSettings } from './api/notifications.api';
 import { getSimilaritySummary, getSolutionSimilarity, listSimilarityGroups } from './api/similarity.api';
@@ -241,6 +242,14 @@ const PAGES: [path: string, load: LoadPage][] = [
   [
     '/teacher/courses/:course/assignments/:assignment/analytics/steps/:step',
     (id) => getStepAnalytics.prefetch(id('step')),
+  ],
+  [
+    '/:section/courses/:course/assignments/:assignment/live-grading',
+    (id) => {
+      void getCourseById(id('course'));
+      void getAssignmentById(id('assignment'));
+      getLiveGrading.prefetch(id('assignment'));
+    },
   ],
   [
     '/:section/courses/:course/assignments/:assignment/grading-runs',

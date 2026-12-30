@@ -28,6 +28,7 @@ import { AssignmentsService } from '../assignments/assignments.service';
 import { assertCourseNotArchived } from '../courses/archivedCourse';
 import { Assignment } from '../assignments/entities/assignment.entity';
 import { Solution } from '../submissions/entities/solution.entity';
+import { cooldownEndsAt } from '../submissions/submission-timing.rule';
 import { gradedBySummary } from '../submissions/dto/submission-response.dto';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
 import {
@@ -307,6 +308,8 @@ export class StepsService {
       ...(createStepDto.max_upload_mb !== undefined && {
         maxUploadMb: createStepDto.max_upload_mb,
       }),
+      resubmitCooldownMinutes: createStepDto.resubmit_cooldown_minutes ?? null,
+      gradingDelayMinutes: createStepDto.grading_delay_minutes ?? null,
       graderConfig,
       gradingNotesFormat:
         createStepDto.grading_notes_format ?? ContentFormatEnum.RICH_TEXT,
@@ -518,6 +521,8 @@ export class StepsService {
       grader_config_id,
       build_command,
       max_upload_mb,
+      resubmit_cooldown_minutes,
+      grading_delay_minutes,
       step_html,
       step_rich_text,
       grading_notes,
@@ -568,6 +573,12 @@ export class StepsService {
         unlockedAttempts: unlocked_attempts,
       }),
       ...(max_upload_mb !== undefined && { maxUploadMb: max_upload_mb }),
+      ...(resubmit_cooldown_minutes !== undefined && {
+        resubmitCooldownMinutes: resubmit_cooldown_minutes,
+      }),
+      ...(grading_delay_minutes !== undefined && {
+        gradingDelayMinutes: grading_delay_minutes,
+      }),
       ...(build_command !== undefined && {
         buildCommand: build_command?.trim() || null,
       }),
@@ -698,6 +709,8 @@ export class StepsService {
           status: {
             $in: [GradingStatusEnum.QUEUED, GradingStatusEnum.RUNNING],
           },
+          // Delayed runs that aren't due yet will use the new grader
+          queuedAt: { $lte: new Date() },
         });
         if (unfinished > 0) {
           throw new ConflictException(
@@ -752,10 +765,12 @@ export class StepsService {
       user,
     );
 
+    const isStaff =
+      isAdminOnly(user) ||
+      (await this.assignmentsService.isCourseStaff(assignment, user));
     // Students get nothing about the steps until the assignment opens
-    const hidesSteps =
-      !isOpen(assignment) &&
-      !(await this.assignmentsService.isCourseStaff(assignment, user));
+    const hidesSteps = !isOpen(assignment) && !isStaff;
+    const now = new Date();
 
     // Get all steps for this assignment
     const steps = hidesSteps
@@ -902,6 +917,14 @@ export class StepsService {
         grade,
         gradeOverride: stepOverrideDto(solution, original),
         attemptOverride: attemptOverrideDto(step, solution),
+        cooldownEndsAt: isStaff
+          ? null
+          : (cooldownEndsAt(
+              step,
+              rawSubmissions.at(-1)?.createdAt,
+              now,
+              solution?.cooldownResetAt,
+            )?.toISOString() ?? null),
         attempts,
       });
     }

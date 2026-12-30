@@ -121,6 +121,22 @@ export class StepResponseDto {
   maxUploadMb!: number;
   @ApiPropertyOptional({
     description:
+      'Minutes a student waits after submitting before they can submit again (null if none)',
+    type: Number,
+    nullable: true,
+    example: 30,
+  })
+  resubmitCooldownMinutes?: number | null;
+  @ApiPropertyOptional({
+    description:
+      'Minutes an autograded submission waits before it joins the grading queue (null if none)',
+    type: Number,
+    nullable: true,
+    example: 10,
+  })
+  gradingDelayMinutes?: number | null;
+  @ApiPropertyOptional({
+    description:
       'Grading reminders for the teacher and TAs, in gradingNotesFormat. Only sent to course staff.',
     type: String,
     nullable: true,
