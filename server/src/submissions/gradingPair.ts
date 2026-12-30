@@ -15,7 +15,6 @@ import {
   type RunImage,
   SOCKET_NAME,
 } from './dockerRunner';
-import { GradingError } from './gradingError';
 import { writeImports } from './graderTools';
 import type { JobFiles } from './prepareWorkspace';
 import { submissionCommand } from './submissionScripts';
@@ -54,7 +53,8 @@ export interface GradingPairInput {
  *   and gets back only output, exit codes and files it asks for.
  *
  * All they share is a socket, on an in-memory volume of their own that the student user
- * can't open, and the network if the grader asked for that.
+ * can't open, and the network if the grader asked for that. A grader that uses Docker runs
+ * under Sysbox with a daemon of its own; the student container is the same either way.
  */
 export class GradingPair {
   private constructor(
@@ -68,12 +68,6 @@ export class GradingPair {
     if (input.studentImage.graderBaked) {
       throw new Error(
         'A student container cannot use an image with the grader',
-      );
-    }
-    if (config.allowDocker) {
-      // COPY-AUDIT: claude-opus
-      throw new GradingError(
-        'Graders that use Docker can’t run apart from the submission yet',
       );
     }
 
@@ -117,6 +111,9 @@ export class GradingPair {
             DEFAULT_ISOLATION_SETTINGS.studentMemoryMb,
           networkAccess: NetworkAccessEnum.NONE,
           recordActivity: false,
+          // Docker is the grader's alone: whoever controls a daemon controls its container
+          allowDocker: false,
+          dockerImages: null,
         },
         input.studentImage,
         {

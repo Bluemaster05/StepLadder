@@ -1212,6 +1212,7 @@ export class GradingContainer {
         CHECK_CODE_SCRIPT,
         containerWorkspacePath(this.config.studentDir),
         marker,
+        ...(this.config.allowDocker ? ['docker'] : []),
       ),
       stdout,
       stderr,

@@ -3,7 +3,8 @@
  * that leaves a marker file wherever it runs. A marker in the grader container means the
  * grader ran the student's code there itself, which would let a submission change its score.
  *
- * Runs in a pair's containers after they're prepared: python3 -c SCRIPT <folder> <marker>.
+ * Runs in a pair's containers after they're prepared: python3 -c SCRIPT <folder> <marker>
+ * [docker].
  * Prints JSON: how many files it changed, and the ones it can't add code to that could
  * still be run.
  */
@@ -11,6 +12,8 @@ export const CHECK_CODE_SCRIPT = String.raw`
 import json, os, re, stat, sys
 
 root, marker = sys.argv[1], sys.argv[2]
+# Whether the grader has Docker, so a Compose file can do more than sit there
+has_docker = sys.argv[3:] == ["docker"]
 MAX_LISTED = 20
 
 PYTHON = {".py", ".pyw"}
@@ -26,8 +29,12 @@ DATA = {
 # Named without an extension, or only an extension
 DATA_NAMES = {
     ".gitignore", ".gitattributes", ".gitkeep", ".editorconfig", ".ds_store", "license",
-    "readme", "authors", "notice", "package-info.java", "module-info.java",
+    "readme", "authors", "notice", "package-info.java", "module-info.java", ".dockerignore",
 }
+# Building one runs its commands in a container of their own, with only the files it is given
+DOCKERFILE = re.compile(r"(.+\.)?dockerfile|dockerfile\..+")
+# Starting one can mount any folder of the grader's, so it counts as code
+COMPOSE_FILE = re.compile(r"(docker-)?compose([.-].+)?\.ya?ml")
 # Installed or generated, rather than the student's own. Code is added, but nothing is listed
 OTHERS_WORK = {".git", "node_modules", "__pycache__", ".venv", "venv"}
 
@@ -100,6 +107,10 @@ def with_code(name, source):
 def is_data(path, name):
     lower = name.lower()
     if lower in DATA_NAMES or os.path.getsize(path) == 0:
+        return True
+    if has_docker and COMPOSE_FILE.fullmatch(lower):
+        return False
+    if DOCKERFILE.fullmatch(lower):
         return True
     return lower.endswith(".d.ts") or os.path.splitext(lower)[1] in DATA
 

@@ -199,7 +199,7 @@ const isolatedSchema = z
   .boolean()
   .optional()
   .describe(
-    "Run the student's code in a container of its own, as graders must be written for (default true, except with allowDocker, which can't be isolated yet)",
+    "Run the student's code in a container of its own, as graders must be written for (default true)",
   );
 
 const stageSchema = z.enum(['SETUP', 'BUILD', 'WORKSPACE', 'RUN']);
@@ -629,7 +629,7 @@ export class AgentMcpService {
             user,
             {
               sampleIds,
-              isolated: isolated ?? (await this.runsIsolated(labId, user)),
+              isolated: isolated ?? true,
             },
             agent.tokenName,
           );
@@ -937,7 +937,7 @@ export class AgentMcpService {
             stage ? SandboxStageEnum[stage] : SandboxStageEnum.WORKSPACE,
             {
               agentName: agent.tokenName,
-              isolated: isolated ?? (await this.runsIsolated(labId, user)),
+              isolated: isolated ?? true,
             },
           );
           return this.waitForShell(user, session.id, waitSeconds ?? 120, extra);
@@ -1111,11 +1111,6 @@ export class AgentMcpService {
         },
       })),
     };
-  }
-
-  /** Agents test isolated runs unless told otherwise. Graders with Docker can't have them yet. */
-  private async runsIsolated(labId: number, user: JwtPayload) {
-    return !(await this.labs.findOne(labId, user)).settings.allowDocker;
   }
 
   /** The result of the check these runs were for, once there is one. */

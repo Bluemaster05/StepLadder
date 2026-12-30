@@ -26,7 +26,7 @@ MCP tools: `get_grading_guide`, `list_labs`, `get_lab`, `create_lab`, `update_la
 `change_stage`, `reset_shell`, `get_shell_build_logs`, `end_shell`. The guides are also MCP
 resources (`stepladder://docs/<name>`) and plain URLs (`/api/agent-docs/<name>.md`,
 `/api/agent-docs/llms.txt`). `run_samples` and `start_shell` keep student code in a container of its
-own unless `isolated` is false (labs with "Allow Docker" can't). The `submission` guide says how to
+own unless `isolated` is false. The `submission` guide says how to
 write graders for that, and its examples run in `agentExamples.docker.spec.ts`. The client also has the index at `/llms.txt`, written on each
 build by `client/scripts/generate-llms-txt.mjs`.
 

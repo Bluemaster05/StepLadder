@@ -155,11 +155,18 @@ describe('GradingPair', () => {
     expect(h.start).not.toHaveBeenCalled();
   });
 
-  it('refuses configs that allow Docker', async () => {
-    await expect(
-      start({ config: makeConfig({ allowDocker: true }) }),
-    ).rejects.toThrow('use Docker');
-    expect(h.createVolume).not.toHaveBeenCalled();
+  it('gives Docker to the grader only', async () => {
+    await start({
+      config: makeConfig({ allowDocker: true, dockerImages: 'postgres:17' }),
+    });
+    expect(h.start.mock.calls[0][1]).toMatchObject({
+      allowDocker: true,
+      dockerImages: 'postgres:17',
+    });
+    expect(h.start.mock.calls[1][1]).toMatchObject({
+      allowDocker: false,
+      dockerImages: null,
+    });
   });
 
   it('removes the grader container and volume when the student one fails', async () => {

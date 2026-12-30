@@ -178,6 +178,13 @@ await server.stop();
 - Student code can reach any port the grader opens, and could take it first. Start a mock service
   before the student's code, and never serve answers or secrets from it.
 
+## Use Docker
+
+With `allowDocker`, the grader has a Docker daemon and student code doesn't. Start a database with
+`docker run -p 5432:5432 …`, wait for it, then run the student's program with `studentNetwork` `GRADER`:
+it finds the database on `localhost`. `config` covers this, and how to run a student's `Dockerfile`.
+**Never start a student's Compose file**: it can mount the grader's folders.
+
 ## Files
 
 `put` copies a grader's file into the submission. `get` copies a file the student's code **made** to

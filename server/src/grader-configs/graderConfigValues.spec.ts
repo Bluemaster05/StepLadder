@@ -74,12 +74,6 @@ describe('the student memory limit', () => {
   });
 });
 
-it('refuses isolation for graders that use Docker', () => {
-  expect(checkIsolation({ memoryMb: 256, allowDocker: true }, limits)).toEqual([
-    'Isolated runs don’t support “Allow Docker” yet',
-  ]);
-});
-
 describe('normalizeGraderSettings', () => {
   it('trims values, tidies paths and fills in optional ones', () => {
     expect(normalizeGraderSettings(settings)).toMatchObject({

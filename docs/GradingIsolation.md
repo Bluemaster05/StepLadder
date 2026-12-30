@@ -33,7 +33,20 @@ On grader configs and labs (the **Student code** tab), and only used by isolated
 | `studentNetwork` | `NONE` | `GRADER`: both containers share a network, so the grader can call a student's web server on `localhost` |
 | `studentMemoryMb` | 512 | The student container's limit. With `memoryMb`, at most the platform's maximum |
 
-Graders with "Allow Docker" can't be isolated yet.
+### With "Allow Docker"
+
+The grader container runs under Sysbox with a Docker daemon of its own, as before. The student
+container is an ordinary one without Docker, and only shares the socket and, if asked, the network.
+On a shared network, student code can reach ports the grader publishes, but not the daemon, which
+listens on a file in the grader's container.
+
+A grader can still give its folders away by starting a student's Compose file, or by running their
+code in a container with mounts. When the files are shared, the check lists Compose files for the
+teacher to confirm. `dockerGraders.docker.spec.ts` tests all of this in CI, since it needs Sysbox:
+
+```bash
+GRADER_SYSBOX_SMOKE=1 GRADER_DOCKER_ENABLED=true yarn test:run dockerGraders.docker.spec
+```
 
 ## The grader check
 

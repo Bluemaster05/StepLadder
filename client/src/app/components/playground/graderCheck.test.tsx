@@ -96,12 +96,16 @@ describe('the grader check panel', () => {
   it.each([
     ['no grader zip', lab({ hasGrader: false }), /upload a grader zip/i],
     ['no full-marks sample', lab({ samples: [sample(1, { expectedScore: null })] }), /expects full marks \(10\)/i],
-    ['Docker allowed', lab({}, { allowDocker: true }), /allow docker/i],
     ['too much memory', lab({}, { memoryMb: 600 }), /1112 MB .* 1024 MB/],
   ])('says what is in the way with %s', (_name, value, text) => {
     show(value);
     expect(screen.getByText(text)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /check/i })).toBeNull();
+  });
+
+  it('runs for a grader that uses Docker', () => {
+    show(lab({}, { allowDocker: true }));
+    expect(screen.getByRole('button', { name: 'Run check' })).toBeTruthy();
   });
 
   it("can't start twice, or while the settings can't be saved", () => {

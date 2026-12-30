@@ -208,14 +208,10 @@ export function draftProblems(draft: GraderConfigDraft, limits: GraderLimitsDto 
  * can still be saved; the server says the same when a run starts.
  */
 export function isolationProblems(
-  draft: Pick<GraderConfigDraft, 'allowDocker' | 'memoryMb' | 'studentMemoryMb'>,
+  draft: Pick<GraderConfigDraft, 'memoryMb' | 'studentMemoryMb'>,
   limits: Pick<GraderLimitsDto, 'maxGraderMemoryMb'> | null
 ): string[] {
   const problems: string[] = [];
-  if (draft.allowDocker) {
-    // COPY-AUDIT: claude-opus
-    problems.push("Isolated runs don't support Allow Docker yet.");
-  }
   const total = Number(draft.memoryMb) + Number(draft.studentMemoryMb);
   if (limits && total > limits.maxGraderMemoryMb) {
     // COPY-AUDIT: claude-opus

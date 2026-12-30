@@ -93,14 +93,10 @@ export function checkGraderSettings(
  * leave no room for a second container, and still has to be editable.
  */
 export function checkIsolation(
-  values: Pick<GraderSettings, 'memoryMb' | 'studentMemoryMb' | 'allowDocker'>,
+  values: Pick<GraderSettings, 'memoryMb' | 'studentMemoryMb'>,
   limits: Pick<GraderSettingsLimits, 'maxGraderMemoryMb'>,
 ): string[] {
   const errors: string[] = [];
-  if (values.allowDocker) {
-    // COPY-AUDIT: claude-opus
-    errors.push('Isolated runs don’t support “Allow Docker” yet');
-  }
   const studentMemoryMb =
     values.studentMemoryMb ?? DEFAULT_ISOLATION_SETTINGS.studentMemoryMb;
   if (values.memoryMb + studentMemoryMb > limits.maxGraderMemoryMb) {

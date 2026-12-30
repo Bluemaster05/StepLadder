@@ -278,6 +278,9 @@ describe.skipIf(!enabled)('findSharedCode (Docker)', () => {
         { name: 'README', data: 'read me' },
         { name: 'empty.c', data: '' },
         { name: 'node_modules/x/build.sh', data: 'echo x' },
+        // Without Docker neither can do anything
+        { name: 'Dockerfile', data: 'FROM x' },
+        { name: 'compose.yaml', data: 'services: {}' },
       ];
       const result = await check({ image: PYTHON, student, grader: 'true' });
       expect(result).toEqual({

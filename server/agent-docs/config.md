@@ -63,6 +63,23 @@ npx jest   # the app connects to localhost:5432
 - It only works on servers that run grading with Sysbox. Elsewhere, saving the setting
   fails with an error that says so.
 
+- The daemon is the grader's. Student code can't use it, but with `studentNetwork` `GRADER` it
+  can reach the ports the grader publishes on `localhost`, such as a database.
+- To run a student's `Dockerfile`, turn on `shareSubmission`, list its base image in `dockerImages`,
+  then build and run it. Its code stays in that inner container:
+
+  ```bash
+  docker build -t app student && docker run -d --memory 256m -p 8080:8080 app
+  ```
+
+- Never start a student's Compose file, and never give a container that runs student code a
+  mounted folder, `--privileged`, `--network host` or the Docker socket. Each one lets it change its
+  grade. Write the Compose file yourself and only build the student's image.
+- A student's `.sql` file can run shell commands through `psql` (`\!`). Run `psql` inside the
+  database's container (`docker exec -i db psql …`), never in the grader's.
+- Keep database passwords for tests throwaway, and don't put answers in a database that student
+  code can reach.
+
 ## Tips
 
 - Keep `command` short and put logic in a script in the grader, e.g. `bash teachers/run.sh`.

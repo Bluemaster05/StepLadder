@@ -13,9 +13,11 @@ on:
       - 'server/src/agent-access/agentExamples.docker.spec.ts'
       - 'server/src/agent-access/agentKit.ts'
       - 'server/src/grader-configs/graderImageCatalog.ts'
+      - 'server/src/grader-configs/graderDocker.ts'
       - 'server/src/grader-images/graderImageRecipes.ts'
       - 'server/src/sandbox/graderCheck*.ts'
       - 'server/src/submissions/activityLog.ts'
+      - 'server/src/submissions/dockerImageCache.ts'
       - 'server/src/submissions/dockerRunner.ts'
       - 'server/src/submissions/graderCheckScript.ts'
       - 'server/src/submissions/graderImages*.ts'
@@ -62,3 +64,34 @@ jobs:
         run: yarn test:run docker.spec
       - name: The compiled imports match their source
         run: yarn imports:build --check
+
+  docker:
+    name: Graders with Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: server
+    env:
+      # The oldest version the installer accepts (SYSBOX_MIN in deploy/lib.sh)
+      SYSBOX_VERSION: 0.7.2
+      SYSBOX_SHA256: 50cde0e1124c2f028792ca66ab6b3949730ec38768dca1ef93d669802275ddd9
+    steps:
+      - uses: actions/checkout@v7
+      # Its installer needs every container gone, so Redis starts afterwards
+      - name: Install Sysbox
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/sysbox.deb" "https://github.com/nestybox/sysbox/releases/download/v$SYSBOX_VERSION/sysbox-ce_$SYSBOX_VERSION.linux_amd64.deb"
+          echo "$SYSBOX_SHA256  $RUNNER_TEMP/sysbox.deb" | sha256sum --check
+          sudo apt-get update
+          sudo apt-get install -y "$RUNNER_TEMP/sysbox.deb"
+          docker info | grep sysbox-runc
+          docker run -d -p 6379:6379 redis:7
+      - uses: ./.github/actions/setup
+        with:
+          project: server
+      - name: Grade with Docker in the grader
+        env:
+          GRADER_SYSBOX_SMOKE: '1'
+          GRADER_DOCKER_ENABLED: 'true'
+        run: yarn test:run dockerGraders.docker.spec

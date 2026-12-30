@@ -81,7 +81,8 @@ Things to look out for:
   small file that uses the object and returns plain values solves that.
 - `NaN` and infinity can't come back as numbers.
 - After any change to the grader or its config, submissions wait until you run the check and save again.
-- Graders that use **Allow Docker** can't be converted yet.
+- With **Allow Docker**, the Docker daemon belongs to the grader. Never start a student's Compose file
+  with it, since that can open the grader's folders. Building their `Dockerfile` is fine.
 
 The check finds graders that still run student code. It can't tell whether your comparisons are
 right, so read the three rules once more before you save.
