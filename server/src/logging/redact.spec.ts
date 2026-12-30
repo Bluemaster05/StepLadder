@@ -27,6 +27,12 @@ describe('redactValue', () => {
     });
   });
 
+  it('keeps the start of long lists, however long they claim to be', () => {
+    const list: unknown[] = ['a'];
+    list.length = 4_000_000_000;
+    expect(redactValue(list)).toHaveLength(1000);
+  });
+
   it('uses toJSON, like the response serializer', () => {
     const entity = { toJSON: () => ({ id: 1, tokenHash: 'secret' }) };
     expect(redactValue(entity)).toEqual({ id: 1, tokenHash: REDACTED });
@@ -40,6 +46,12 @@ describe('redactValue', () => {
 });
 
 describe('redactHeaders', () => {
+  it("drops the token of an email link from the page's address", () => {
+    expect(
+      redactHeaders({ referer: 'https://x.edu/reset-password?token=abc#t' }),
+    ).toEqual({ referer: 'https://x.edu/reset-password' });
+  });
+
   it('hides auth headers and cookies and flattens lists', () => {
     expect(
       redactHeaders({

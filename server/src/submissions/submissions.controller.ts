@@ -30,7 +30,7 @@ import { type JwtPayload } from '../common/types/JwtPayload.interface';
 import { type Express, type Response } from 'express';
 import { createReadStream } from 'fs';
 import { isInlineType } from '../assignments/attachments/attachment-file.pipe';
-import { ZipUploadInterceptor } from '../common/uploads/zip-upload.interceptor';
+import { SubmissionUploadInterceptor } from './submission-upload.interceptor';
 import {
   ApiBody,
   ApiConsumes,
@@ -57,7 +57,7 @@ export class SubmissionsController {
   constructor(private readonly submissionsService: SubmissionsService) {}
 
   @Post()
-  @UseInterceptors(ZipUploadInterceptor)
+  @UseInterceptors(SubmissionUploadInterceptor)
   @CourseRoles(CourseMembershipRole.STUDENT)
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Create a new submission' })
@@ -292,11 +292,11 @@ export class SubmissionsController {
     type: ErrorResponseDto,
   })
   @CourseRoles(CourseMembershipRole.TEACHING_ASSISTANT)
-  regrade(
+  async regrade(
     @Param('id', ParseIntPipe) id: number,
     @CurrentUser() user: JwtPayload,
   ) {
-    return this.submissionsService.regrade(id, user);
+    return withGraderSummary(await this.submissionsService.regrade(id, user));
   }
 
   @Get(':id')
