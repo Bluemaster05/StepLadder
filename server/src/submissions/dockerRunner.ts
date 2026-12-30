@@ -18,6 +18,7 @@ import {
 import {
   CONTAINER_GRADER_ZIP,
   CONTAINER_JOB_INPUT,
+  CONTAINER_JOB_INPUT_PARENT,
   CONTAINER_STUDENT_ZIP,
   CONTAINER_STUDENT_FILE,
   CONTAINER_WORKSPACE,
@@ -464,6 +465,7 @@ export class GradingContainer {
     const tmpfs: Record<string, string> = {
       [CONTAINER_WORKSPACE]: scratch,
       '/tmp': scratch,
+      [CONTAINER_JOB_INPUT_PARENT]: 'rw,noexec,nosuid,size=64k,mode=0700',
     };
     // Only root's platform steps hold these; the grader runs as uid 1000 with none.
     // CHOWN hands the workspace to the grader; DAC_OVERRIDE lets root still read results
