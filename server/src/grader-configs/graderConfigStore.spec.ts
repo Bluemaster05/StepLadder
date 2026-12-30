@@ -5,6 +5,7 @@ import {
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
   getPlatformSettings,
+  limitsForThisServer,
   getSystemDefaultConfig,
   normalizeWorkspacePath,
   resolveConfigForStep,
@@ -130,7 +131,7 @@ describe('graderConfigStore', () => {
       await expect(getPlatformSettings(coreEm)).rejects.toThrow('db down');
     });
 
-    it('creates the settings row with default caps when missing', async () => {
+    it('creates the settings row with limits for this server when missing', async () => {
       em.findOne.mockResolvedValue(null);
 
       const created = await getPlatformSettings(coreEm);
@@ -138,6 +139,7 @@ describe('graderConfigStore', () => {
       expect(em.create).toHaveBeenCalledWith(PlatformSettings, {
         id: PLATFORM_SETTINGS_ID,
         ...DEFAULT_PLATFORM_LIMITS,
+        ...limitsForThisServer(),
       });
       expect(em.persist).toHaveBeenCalledWith(created);
       expect(em.flush).toHaveBeenCalledTimes(1);

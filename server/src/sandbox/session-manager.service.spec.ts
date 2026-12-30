@@ -1,4 +1,10 @@
-import { parseControl, reapReason } from './session-manager.service';
+import type { EntityManager } from '@mikro-orm/postgresql';
+import {
+  parseControl,
+  reapReason,
+  SessionManager,
+} from './session-manager.service';
+import type { GraderImageBuilder } from '../grader-images/graderImageBuilder';
 import {
   SANDBOX_IDLE_MINUTES,
   SANDBOX_MAX_MINUTES,
@@ -45,6 +51,45 @@ describe('reapReason', () => {
     expect(reapReason(session(SANDBOX_MAX_MINUTES, 30), now, null)).toBe(
       SandboxSessionEndReasonEnum.MAX_AGE,
     );
+  });
+});
+
+describe('SessionManager.end', () => {
+  it('records the end without waiting for the container to go', async () => {
+    const nativeUpdate = vi.fn().mockResolvedValue(1);
+    const fork = { nativeUpdate, count: vi.fn().mockResolvedValue(1) };
+    const manager = new SessionManager(
+      { fork: () => fork } as unknown as EntityManager,
+      {} as GraderImageBuilder,
+    );
+    let removed = () => {};
+    const remove = vi.fn(
+      () => new Promise<void>((resolve) => (removed = resolve)),
+    );
+    const live = {
+      container: { remove },
+      shells: new Set(),
+      jobDir: '/nowhere/lab-session-7',
+      graderCopy: '/nowhere/lab-session-7-grader.zip',
+      graderFileName: null,
+    };
+    (manager as unknown as { live: Map<number, unknown> }).live.set(7, live);
+
+    await manager.end(7, SandboxSessionEndReasonEnum.USER);
+    expect(nativeUpdate).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ id: 7 }),
+      expect.objectContaining({ endReason: SandboxSessionEndReasonEnum.USER }),
+    );
+    expect(remove).toHaveBeenCalled();
+
+    // Shutting down does wait, so no container is left behind
+    let down = false;
+    const shutdown = manager.onModuleDestroy().then(() => (down = true));
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(down).toBe(false);
+    removed();
+    await shutdown;
   });
 });
 

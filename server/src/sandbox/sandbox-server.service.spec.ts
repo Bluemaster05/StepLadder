@@ -108,6 +108,13 @@ describe('SandboxServer with SandboxClient and SandboxShellProxy', () => {
       );
     });
 
+    it("say it's busy, not stopped, when the sandbox answers too late", async () => {
+      vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(
+        new DOMException('The operation timed out', 'TimeoutError'),
+      );
+      await expect(client.call('end', 7, 1)).rejects.toThrow('sandbox is busy');
+    });
+
     it('need a ticket for that session and a known route', async () => {
       const post = (path: string, ticket?: string, body?: string) =>
         fetch(`http://127.0.0.1:${port}${path}`, {

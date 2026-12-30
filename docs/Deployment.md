@@ -4,6 +4,7 @@ StepLadder runs on one Linux server with Docker. The server needs Docker and Git
 database and the web server all come in containers. Everything is in [`deploy/`](../deploy).
 
 - [First install](#first-install)
+- [Choosing the limits](#choosing-the-limits)
 - [Before you open it to the internet](#before-you-open-it-to-the-internet)
 - [Updating](#updating)
 - [Changing the address](#changing-the-address)
@@ -77,6 +78,29 @@ Plan for 4 GB of memory or more and 40 GB of free disk. The grader images alone 
    have to open the link in their verification email before they can log in. Add subdomains
    (`students.example.edu`) separately. Accounts an admin makes can have any email. With
    `NODE_ENV` other than `production`, none of this applies.
+
+8. Check the **Platform limits** on the grader configs page. A new install starts with the ones
+   recommended for its CPU and memory. An install from before December 2026 starts at one grading
+   slot: use **Apply recommended**. See [Choosing the limits](#choosing-the-limits).
+
+## Choosing the limits
+
+The recommendation is a safe start. On an 8 CPU, 16 GB server these did as well or better in
+the December 2026 load tests, on [a hard drive](../loadtest/reports/2026-12-27-hdd/README.md) and on
+[an SSD](../loadtest/reports/2026-12-28-ssd/README.md):
+
+| Limit | Recommended | Tested best |
+| --- | --- | --- |
+| Grading slots | 6 | 6 |
+| Playground slots | 2 | 3 |
+| CPU per grader | 1.5 | 2 |
+| Open shells | 6 | 6 |
+
+- **Use an SSD.** It graded a rush about 5 times faster. Graders with "Allow Docker" write a whole image
+  per run, so on a hard drive more slots don't help.
+- With an SSD, the CPU is the limit. More than 6 slots on 8 CPUs grade little faster, and uploads get
+  slower while everybody hands in.
+- Lower the slots if graders use much more than the default 512 MB each.
 
 ## Before you open it to the internet
 

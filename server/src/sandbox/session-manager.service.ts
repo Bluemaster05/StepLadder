@@ -139,6 +139,8 @@ export class SessionStateError extends Error {}
 export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(SessionManager.name);
   private readonly live = new Map<number, LiveSession>();
+  /** Ended sessions whose containers are still being removed. */
+  private readonly closing = new Set<Promise<void>>();
   private reaper?: NodeJS.Timeout;
 
   constructor(
@@ -174,6 +176,7 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
     for (const id of [...this.live.keys()]) {
       await this.end(id, SandboxSessionEndReasonEnum.SERVER_RESTART);
     }
+    await Promise.all(this.closing);
   }
 
   /**
@@ -560,7 +563,10 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
     })();
   }
 
-  /** End the session: close its terminals, remove its container, record why. */
+  /**
+   * End the session: close its terminals and record why. Its container is removed in the
+   * background, since that can take over a minute on a busy server.
+   */
   async end(
     sessionId: number,
     reason: SandboxSessionEndReasonEnum,
@@ -569,8 +575,6 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
     this.live.delete(sessionId);
     if (live) {
       for (const shell of live.shells) shell.stream.end();
-      await live.container?.remove();
-      await cleanupSessionFiles(live.jobDir, live.graderCopy);
     }
     try {
       await this.entityManager.fork().nativeUpdate(
@@ -585,8 +589,20 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
     } catch (err) {
       this.logger.error(`Failed to end session ${sessionId}`, stackOf(err));
     }
-    if (live) await this.releaseGrader(live.graderFileName);
     this.logger.log(`Session ${sessionId} ended (${reason})`);
+    if (live) {
+      const closing = this.cleanUp(live).finally(() =>
+        this.closing.delete(closing),
+      );
+      this.closing.add(closing);
+    }
+  }
+
+  /** After the session's row says ENDED, which is what lets its grader zip go. */
+  private async cleanUp(live: LiveSession): Promise<void> {
+    await live.container?.remove();
+    await cleanupSessionFiles(live.jobDir, live.graderCopy);
+    await this.releaseGrader(live.graderFileName);
   }
 
   /** Delete a replaced grader zip once this session no longer holds it. */

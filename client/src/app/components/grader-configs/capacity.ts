@@ -98,10 +98,11 @@ export function recommendForSpecs(
   const perContainerMb = graderMem + CONTAINER_OVERHEAD_MB;
 
   const usableCores = Math.max(1, cpuCores - 1);
-  const cpuActiveSlots =
+  let cpuActiveSlots =
     cpuCores <= 2
       ? 2
       : Math.max(2, Math.min(24, Math.round(usableCores / Math.max(1, graderCpuLimit * 0.75))));
+  if (cpuCores > 4) cpuActiveSlots = Math.max(cpuActiveSlots, Math.min(8, cpuCores));
 
   const availableForContainersMb = Math.max(perContainerMb, memoryMb - reserveMb - buildHeadroomMb);
   const ramMaxTotal = Math.max(2, Math.floor(availableForContainersMb / perContainerMb));

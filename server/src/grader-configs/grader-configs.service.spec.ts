@@ -567,7 +567,7 @@ describe('GraderConfigsService', () => {
         source: 'docker',
       });
       expect(result.recommendedCapacity).toMatchObject({
-        gradingConcurrency: 4,
+        gradingConcurrency: 6,
         sandboxConcurrency: 2,
         graderCpuLimit: 1.5,
       });
