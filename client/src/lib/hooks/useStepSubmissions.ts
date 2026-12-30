@@ -51,6 +51,13 @@ export function useStepSubmissions(
 
   const isSequential = assignment?.stepProgressionMode === 'SEQUENTIAL';
 
+  // As text, so refreshProgress stays the same until a step opens: the poll below starts over,
+  // asking right away, whenever it changes
+  const lockedIds = steps
+    .filter((s) => !s.isUnlocked)
+    .map((s) => s.id)
+    .join(',');
+
   // Re-read step progress without a full reload, so expanded steps and drafts are kept
   const refreshProgress = useCallback(async () => {
     const progRes = await getStepProgress(assignmentId);
@@ -59,7 +66,7 @@ export function useStepSubmissions(
     // Locked steps come without their instructions, so one that just opened needs them
     const isUnlocking =
       isSequential &&
-      steps.some((s) => !s.isUnlocked && entries.some((e) => e.stepId === s.id && e.isUnlocked));
+      entries.some((e) => e.isUnlocked && lockedIds.split(',').includes(String(e.stepId)));
     const stepsRes = isUnlocking ? await getSteps(assignmentId) : null;
     const fresh = stepsRes?.success ? stepsRes.data : [];
     if (stepsRes?.success) onUnlocked?.();
@@ -78,7 +85,7 @@ export function useStepSubmissions(
         };
       })
     );
-  }, [assignmentId, isSequential, steps, setSteps, onUnlocked]);
+  }, [assignmentId, isSequential, lockedIds, setSteps, onUnlocked]);
 
   // An instructor may reset a cooldown while the student waits it out
   const isCoolingDown = steps.some((s) => s.cooldownEndsAt);
