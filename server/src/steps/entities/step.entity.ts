@@ -10,7 +10,10 @@ import {
 } from '@mikro-orm/decorators/legacy';
 import { Assignment } from '../../assignments/entities/assignment.entity';
 import { GraderConfig } from '../../grader-configs/entities/grader-config.entity';
-import type { GraderCheck } from '../../grader-configs/graderCheck';
+import type {
+  GraderCheck,
+  SingleContainerChoice,
+} from '../../grader-configs/graderCheck';
 import { GradingType } from '../../grading-type/entities/grading-type.entity';
 import { SubmissionType } from '../../submission-type/entities/submission-type.entity';
 import { Solution } from '../../submissions/entities/solution.entity';
@@ -90,6 +93,14 @@ export class Step {
    */
   @Property({ type: 'json', nullable: true, hidden: true })
   graderCheck?: GraderCheck | null;
+
+  /**
+   * Set when the teacher chose to run student code in the grader's container, for a grader
+   * that imports it. Submissions are then graded without a grader check, and student code can
+   * change its own score. Cleared when a checked grader is saved to the step.
+   */
+  @Property({ type: 'json', nullable: true, hidden: true })
+  singleContainer?: SingleContainerChoice | null;
 
   @Enum(() => StepCompletionCriterionEnum)
   completionCriterion: StepCompletionCriterionEnum =

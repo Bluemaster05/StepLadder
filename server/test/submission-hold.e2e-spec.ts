@@ -37,6 +37,7 @@ describe('Submissions to a grader that has not passed the grader check (e2e)', (
   let student2: Agent;
   let teacherUser: User;
   let taUser: User;
+  let studentId: number;
   let assignmentId: number;
   /** One attempt, so using it would finish the step and open the next one. */
   let unchecked: Step;
@@ -83,6 +84,7 @@ describe('Submissions to a grader that has not passed the grader check (e2e)', (
     teacherUser = await seedUser(em, Role.TEACHER);
     taUser = await seedUser(em, Role.STUDENT, 'ta');
     const studentUser = await seedUser(em, Role.STUDENT);
+    studentId = studentUser.id;
     const student2User = await seedUser(em, Role.STUDENT, 'student2');
     const course = await seedCourse(em, teacherUser);
     await enroll(em, course, taUser, CourseMembershipRole.TEACHING_ASSISTANT);
@@ -190,5 +192,90 @@ describe('Submissions to a grader that has not passed the grader check (e2e)', (
     await passGraderCheck(em.fork(), unchecked.id);
     await regrade(heldId, 201);
     expect(await status(heldId)).toMatchObject({ isOnHold: false });
+  });
+
+  describe('when the teacher runs student code in the grader’s container', () => {
+    let step: Step;
+    const choose = async (agent: Agent, on: boolean | string, code = 200) =>
+      agent
+        .patch(`/api/steps/${step.id}`)
+        .set('X-CSRF-Token', await csrf(agent))
+        .send({ single_container: on })
+        .expect(code);
+    const choice = async () =>
+      (await em.fork().findOneOrFail(Step, { id: step.id })).singleContainer;
+
+    beforeAll(async () => {
+      const fork = em.fork();
+      const course = await seedCourse(
+        fork,
+        await fork.findOneOrFail(User, { id: teacherUser.id }),
+      );
+      for (const [user, role] of [
+        [taUser, CourseMembershipRole.TEACHING_ASSISTANT],
+        [await em.fork().findOneOrFail(User, { id: studentId }), undefined],
+      ] as const) {
+        await enroll(
+          fork,
+          course,
+          await fork.findOneOrFail(User, { id: user.id }),
+          role,
+        );
+      }
+      const lookups = await seedLookupTypes(fork);
+      step = await seedStep(
+        fork,
+        await seedAssignment(fork, course),
+        {
+          gradingType: lookups.grading[GradingTypeEnum.AUTOGRADE],
+          submissionType: lookups.submission[SubmissionTypeEnum.PlainText],
+        },
+        { gradingFileName: 'grader.zip', graderCheck: null },
+      );
+    });
+
+    it('is off by default, and only the teacher can turn it on', async () => {
+      expect(await choice()).toBeNull();
+      await choose(ta, true, 403);
+      await choose(student, true, 403);
+      await choose(teacher, 'maybe', 400);
+      expect(await choice()).toBeNull();
+    });
+
+    it('grades without a check, and keeps who chose it', async () => {
+      const res = await choose(teacher, true);
+      expect(res.body).toMatchObject({
+        graderState: 'SINGLE_CONTAINER',
+        isSingleContainer: true,
+      });
+      const first = await choice();
+      expect(first?.userId).toBe(teacherUser.id);
+      await choose(teacher, true);
+      expect(await choice()).toEqual(first);
+
+      const { id } = await send(student, step);
+      expect(await status(id)).toMatchObject({ isOnHold: false });
+    });
+
+    it('tells the TA, but not the student', async () => {
+      const seenBy = async (agent: Agent) =>
+        (await agent.get(`/api/steps/${step.id}`).expect(200)).body as object;
+      expect(await seenBy(ta)).toMatchObject({ isSingleContainer: true });
+      const seen = await seenBy(student);
+      expect(seen).not.toHaveProperty('isSingleContainer');
+      expect(seen).not.toHaveProperty('singleContainer');
+      expect(seen).not.toHaveProperty('graderState');
+    });
+
+    it('puts new submissions on hold again once turned off', async () => {
+      const res = await choose(teacher, false);
+      expect(res.body).toMatchObject({
+        graderState: 'NOT_CHECKED',
+        isSingleContainer: false,
+      });
+      expect(await choice()).toBeNull();
+      const { id } = await send(teacher, step);
+      expect(await status(id)).toMatchObject({ isOnHold: true });
+    });
   });
 });

@@ -316,6 +316,7 @@ function CheckOutcome({ form }: { form: SaveToStepForm }) {
   if (form.targetMode === 'existing' && !form.step) return null;
   const keepsSettings = form.configMode === 'new' || form.updateConfig || form.config?.differences.length === 0;
   if (form.hasPassedCheck && keepsSettings) return null;
+  const isSingleContainer = form.targetMode === 'existing' && form.step?.graderState === 'SINGLE_CONTAINER';
   return (
     <div
       className={`${configStyles.callout} ${configStyles.calloutWarning} ${styles.saveToStepCallout}`}
@@ -323,13 +324,15 @@ function CheckOutcome({ form }: { form: SaveToStepForm }) {
     >
       {/* COPY-AUDIT: claude-opus */}
       <span className={configStyles.calloutTitle}>
-        Submissions will wait
+        {isSingleContainer ? 'Not tamper-resistant' : 'Submissions will wait'}
       </span>
       <span>
         {/* COPY-AUDIT: claude-opus */}
-        {form.hasPassedCheck
-          ? "The grader check passed with the lab's settings, not this config's."
-          : "This grader hasn't passed the grader check."}
+        {isSingleContainer
+          ? 'Student code runs with the grader and can change its own score.'
+          : form.hasPassedCheck
+            ? "The grader check passed with the lab's settings, not this config's."
+            : "This grader hasn't passed the grader check."}
       </span>
     </div>
   );
@@ -395,7 +398,8 @@ function ExistingConfigFields({ form }: { form: SaveToStepForm }) {
   // The step being saved to doesn't count as another step
   const savingToUser = form.targetMode === 'existing' && !!config && form.step?.configId === config.id;
   const others = config ? Math.max(0, config.stepCount - (savingToUser ? 1 : 0)) : 0;
-  const savingToChecked = savingToUser && form.step?.graderState !== 'NOT_CHECKED';
+  const savingToChecked = 
+    savingToUser && (form.step?.graderState === 'READY' || form.step?.graderState === 'WAITING');
   const othersChecked = config ? Math.max(0, config.checkedStepCount - (savingToChecked ? 1 : 0)) : 0;
   return (
     <div className={configStyles.checkboxNested}>
@@ -483,6 +487,8 @@ function SavedBody({
           {/* COPY-AUDIT: claude-opus */}
           {saved.graderState === 'READY'
             ? 'Student code runs in its own container.'
+            : saved.graderState === 'SINGLE_CONTAINER'
+              ? 'Student code runs with the grader and can change its own score.'
             : 'New submissions wait until its grader passes the check.'}
         </p>
       </div>

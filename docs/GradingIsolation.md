@@ -2,7 +2,8 @@
 
 Every submission is graded in a container of its own, where it can't reach the grader, its tests
 or the results. A step grades students only once its grader has passed the **grader check**. Until
-then its submissions wait: see [Submissions on hold](#submissions-on-hold).
+then its submissions wait: see [Submissions on hold](#submissions-on-hold). A teacher can give up
+this protection for one step: see [One container](#one-container-not-tamper-resistant).
 
 To write or convert a grader, see [WritingGraders.md](WritingGraders.md).
 
@@ -73,6 +74,7 @@ only course staff get:
 | `READY` | Nothing | Graded |
 | `NOT_CHECKED` | Needs conversion | Wait: the grader never passed |
 | `WAITING` | Submissions on hold | Wait: the grader, build command or settings changed since |
+| `SINGLE_CONTAINER` | Not tamper-resistant | Graded in one container, without a check |
 
 A step uploaded in the step editor, or imported from a course export, needs a check of its own.
 
@@ -90,6 +92,21 @@ Platform admins and viewers see the confirmations under **Grader configs**
 - The teacher gets a notification, at most once a day per step.
 - Saved grades stay as they are. Re-running them is refused until the grader passes.
 - It has no place in line, and isn't counted in the queue's length.
+
+### One container (not tamper-resistant)
+
+For a grader that has to import student code, the teacher can tick **Run student code in the grader's
+container** in the step editor (`single_container` on `/api/steps`).
+
+- **Student code can then change its own score, read the tests, or fake the report.** Nothing detects it.
+- It is off by default, set per step, and only the course's teacher can change it.
+  `Step.singleContainer` keeps who turned it on and when.
+- Submissions are graded without the grader check, and ones on hold start within a minute.
+- `submission` and its imports don't work there. The files are in the student folder, as before isolation.
+- The step shows **Not tamper-resistant** to its teacher and TAs, and its runs say **Isolated: No**.
+- Saving a checked grader to the step from the playground turns it off. Turning it off by hand puts new
+  submissions on hold unless the grader has a current check.
+- Course exports don't carry it, so an imported step needs a check or the teacher's choice again.
 
 Playground runs and shells also keep student code in its own container, unless you untick **Run
 student code in its own container** to compare with an old grader. A grading run's page says whether it was isolated. Terminals open in

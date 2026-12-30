@@ -4800,6 +4800,11 @@ export interface components {
              */
             build_command?: string | null;
             /**
+             * @description Autograded steps: run student code in the grader's container, so the grader can import it. Submissions are then graded without a grader check, and students can change their own scores. Default false.
+             * @example false
+             */
+            single_container?: boolean;
+            /**
              * @description Number of attempts required before unlocking next step (used when criterion is ATTEMPT_THRESHOLD)
              * @example 3
              */
@@ -4844,10 +4849,10 @@ export interface components {
             file?: string;
         };
         /**
-         * @description Whether the grader passed the grader check. Submissions wait until it has (see StepGraderStateEnum); null without a grader. Only sent to course staff.
+         * @description Whether the grader passed the grader check. Submissions wait until it has, unless student code runs in the grader's container (see StepGraderStateEnum); null without a grader. Only sent to course staff.
          * @enum {string}
          */
-        StepGraderStateEnum: "NOT_CHECKED" | "READY" | "WAITING";
+        StepGraderStateEnum: "NOT_CHECKED" | "READY" | "WAITING" | "SINGLE_CONTAINER";
         StepResponseDto: {
             /**
              * @description The unique identifier of the step
@@ -4954,8 +4959,10 @@ export interface components {
              * @enum {string}
              */
             gradingNotesFormat?: "RICH_TEXT" | "HTML" | "PLAIN_TEXT";
-            /** @description Whether the grader passed the grader check. Submissions wait until it has (see StepGraderStateEnum); null without a grader. Only sent to course staff. */
+            /** @description Whether the grader passed the grader check. Submissions wait until it has, unless student code runs in the grader's container (see StepGraderStateEnum); null without a grader. Only sent to course staff. */
             graderState?: components["schemas"]["StepGraderStateEnum"] | null;
+            /** @description Whether student code runs in the grader's container, where it can change its own score. Only sent to course staff. */
+            isSingleContainer?: boolean;
             /** @description Whether students' submissions are compared with each other. Only sent to course staff. */
             similarityCheckEnabled?: boolean;
             /** @description Share of the class above which shared work is starter code, in percent; null for the default. Only sent to course staff. */
@@ -5039,6 +5046,11 @@ export interface components {
              * @example npm ci
              */
             build_command?: string | null;
+            /**
+             * @description Autograded steps: run student code in the grader's container, so the grader can import it. Submissions are then graded without a grader check, and students can change their own scores. Default false.
+             * @example false
+             */
+            single_container?: boolean;
             /**
              * @description Number of attempts required before unlocking next step (used when criterion is ATTEMPT_THRESHOLD)
              * @example 3

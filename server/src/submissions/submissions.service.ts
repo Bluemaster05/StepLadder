@@ -85,7 +85,7 @@ import {
 } from '../common/zip/zipArchive';
 import { EventNotificationsService } from '../notifications/event-notifications.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { StepGraderStateEnum } from '../grader-configs/enums/stepGraderState.enum';
+import { canGrade } from '../grader-configs/graderCheck';
 import { graderStatesOf } from '../steps/stepGraderStates';
 import { endHold, holdAttempt } from './attemptHold';
 import { SimilarityQueueService } from '../similarity/similarity-queue.service';
@@ -166,7 +166,7 @@ export class SubmissionsService {
 
     const waitsForCheck =
       step.gradingType.type === GradingTypeEnum.AUTOGRADE &&
-      !(await this.checkedStepIds([step.id])).has(step.id);
+      !(await this.gradableStepIds([step.id])).has(step.id);
     const { solution, submission, run } = await this.saveSubmission(
       step,
       user,
@@ -496,20 +496,18 @@ export class SubmissionsService {
     };
   }
 
-  /** The steps, of these, whose grader passed the grader check as it is now. */
-  private async checkedStepIds(stepIds: number[]): Promise<Set<number>> {
+  /** The steps, of these, whose submissions are graded now rather than put on hold. */
+  private async gradableStepIds(stepIds: number[]): Promise<Set<number>> {
     const states = await graderStatesOf(this.em, [...new Set(stepIds)]);
     return new Set(
-      [...states]
-        .filter(([, state]) => state === StepGraderStateEnum.READY)
-        .map(([id]) => id),
+      [...states].filter(([, state]) => canGrade(state)).map(([id]) => id),
     );
   }
 
   /** Why a submission can't be re-run, or null when it can. Needs solution.step.gradingType and assignment.course. */
   private async rerunRefusal(
     submission: Submission,
-    checkedSteps: Set<number>,
+    gradableSteps: Set<number>,
   ): Promise<string | null> {
     const step = submission.solution.step;
     if (step.assignment?.course?.archivedAt) {
@@ -523,7 +521,7 @@ export class SubmissionsService {
       return `Only graded or failed submissions can be re-run (current status: ${submission.status})`;
     }
     // It would wait with its grade out of date
-    if (!checkedSteps.has(step.id)) return GRADER_NOT_CHECKED;
+    if (!gradableSteps.has(step.id)) return GRADER_NOT_CHECKED;
     // Grading it anyway would fail and replace the grade with an error
     if (await this.isUploadGone(submission)) return UPLOAD_GONE;
     return null;
@@ -572,7 +570,7 @@ export class SubmissionsService {
 
     const refusal = await this.rerunRefusal(
       submission,
-      await this.checkedStepIds([step.id]),
+      await this.gradableStepIds([step.id]),
     );
     if (refusal) throw new ConflictException(refusal);
 
@@ -645,13 +643,13 @@ export class SubmissionsService {
       'solution.step.assignment.course',
     ]);
     const reasons = new Map<number, string>();
-    const checkedSteps = await this.checkedStepIds(
+    const gradableSteps = await this.gradableStepIds(
       submissions.map(({ solution }) => solution.step.id),
     );
     const eligible: { submission: Submission; gradingFileName: string }[] = [];
     for (const submission of submissions) {
       const { step } = submission.solution;
-      const refusal = await this.rerunRefusal(submission, checkedSteps);
+      const refusal = await this.rerunRefusal(submission, gradableSteps);
       if (refusal) {
         reasons.set(submission.id, refusal);
       } else if (!step.gradingFileName) {

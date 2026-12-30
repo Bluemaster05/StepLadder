@@ -2,9 +2,11 @@
 
 An **isolated** run has two containers: the grader's, described below, and the student's, which only
 has the submission and the image from the setup command. The grader reaches it with `submission`
-(see `submission`). Students' submissions are always graded this way, and wait until the grader has
-passed `check_grader`. Only a playground run can have everything in one container (`isolated: false`),
-to compare with an old grader.
+(see `submission`). Students' submissions are graded this way, and wait until the grader has passed
+`check_grader`. The exception is a step whose teacher chose, in the web app, to run student code in the
+grader's container: students can change their own scores there, and `submission` doesn't work. You can't
+turn that on, so don't rely on it. A playground run with `isolated: false` does the same, to compare
+with an old grader.
 Every run goes through the same steps, in the playground and in real grading.
 
 ## 1. Image (setup and build)

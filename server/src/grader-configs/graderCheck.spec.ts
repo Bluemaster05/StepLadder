@@ -4,6 +4,7 @@ import { StepGraderStateEnum } from './enums/stepGraderState.enum';
 import { StudentNetworkEnum } from './enums/studentNetwork.enum';
 import {
   type GraderCheck,
+  canGrade,
   graderFingerprint,
   isUsableCheck,
   needsConfirmation,
@@ -133,5 +134,29 @@ describe('stepGraderState', () => {
       state(check({ notCovered: ['a.go'], notCoveredCount: 1 })),
     ]);
     expect(new Set(waiting)).toEqual(new Set([StepGraderStateEnum.WAITING]));
+  });
+
+  it('follows the teacher’s choice of one container, whatever the check says', async () => {
+    const singleContainer = { userId: 1, at: '2026-12-30T00:00:00.000Z' };
+    const sha = vi.fn(() => Promise.resolve('zip'));
+    for (const graderCheck of [null, check(), check({ passed: false })]) {
+      await expect(
+        stepGraderState(
+          { graderCheck, singleContainer },
+          settings,
+          limits,
+          sha,
+        ),
+      ).resolves.toBe(StepGraderStateEnum.SINGLE_CONTAINER);
+    }
+    expect(sha).not.toHaveBeenCalled();
+  });
+
+  it('only grades checked steps and ones in one container', () => {
+    expect(Object.values(StepGraderStateEnum).filter(canGrade)).toEqual([
+      StepGraderStateEnum.READY,
+      StepGraderStateEnum.SINGLE_CONTAINER,
+    ]);
+    expect(canGrade(undefined)).toBe(false);
   });
 });

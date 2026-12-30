@@ -56,7 +56,10 @@ import { StepContentTypeEnum } from './enums/stepContentType.enum';
 import { gradesOf, isSolutionComplete } from './step-completion.rule';
 import { GradingStatusEnum } from '../submissions/enums/gradingStatus.enum';
 import { GraderConfigsService } from '../grader-configs/grader-configs.service';
-import type { GraderCheck } from '../grader-configs/graderCheck';
+import type {
+  GraderCheck,
+  SingleContainerChoice,
+} from '../grader-configs/graderCheck';
 import { getPlatformSettings } from '../grader-configs/graderConfigStore';
 import { GraderImageBuildsService } from '../grader-images/grader-image-builds.service';
 import { gradingFileSha256 } from '../grader-images/graderImageRows';
@@ -116,6 +119,7 @@ export type StaffStep = EntityDTO<Step> & {
   similarityBoilerplatePercent: number | null;
   similarityThresholdPercent: number | null;
   graderState: StepGraderStateEnum | null;
+  isSingleContainer: boolean;
 };
 
 /** A step a student can see is there but can't open yet. */
@@ -127,6 +131,10 @@ export function withoutInstructions(step: Step): LockedStep {
     step_html: null,
     step_rich_text: null,
   };
+}
+
+function singleContainerChoice(user: JwtPayload): SingleContainerChoice {
+  return { userId: user.id, at: new Date().toISOString() };
 }
 
 /** Adds the fields the entity hides from serialized responses. */
@@ -142,6 +150,7 @@ function withStaffFields(
     similarityBoilerplatePercent: step.similarityBoilerplatePercent ?? null,
     similarityThresholdPercent: step.similarityThresholdPercent ?? null,
     graderState,
+    isSingleContainer: !!step.singleContainer,
   };
 }
 
@@ -335,6 +344,9 @@ export class StepsService {
       gradePolicy: createStepDto.grade_policy ?? StepGradePolicyEnum.HIGHEST,
       unlockedAttempts: createStepDto.unlocked_attempts ?? null,
       buildCommand: createStepDto.build_command?.trim() || null,
+      singleContainer: createStepDto.single_container
+        ? singleContainerChoice(user)
+        : null,
       ...(createStepDto.max_upload_mb !== undefined && {
         maxUploadMb: createStepDto.max_upload_mb,
       }),
@@ -552,6 +564,7 @@ export class StepsService {
       file: _file,
       grader_config_id,
       build_command,
+      single_container,
       max_upload_mb,
       resubmit_cooldown_minutes,
       grading_delay_minutes,
@@ -637,7 +650,16 @@ export class StepsService {
       });
     }
 
-    if (graderCheck) wrap(step).assign({ graderCheck });
+    if (single_container !== undefined) {
+      // Keeps who first chose it, since every save from the editor sends the setting
+      step.singleContainer = single_container
+        ? (step.singleContainer ?? singleContainerChoice(user))
+        : null;
+    }
+    // A checked grader reaches the submission through the second container
+    if (graderCheck) {
+      wrap(step).assign({ graderCheck, singleContainer: null });
+    }
 
     await this.em.flush();
     if (replacedFile) await this.removeUnusedGrader(replacedFile);

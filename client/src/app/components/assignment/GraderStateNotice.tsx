@@ -9,7 +9,7 @@ export interface GraderStateNoticeProps {
   playgroundHref?: string;
 }
 
-/** Why a step's submissions are on hold. */
+/** Why a step's submissions are on hold, or can change their own scores. */
 export function GraderStateNotice({ state, playgroundHref }: GraderStateNoticeProps) {
   if (!state || state === 'READY') return null;
   return (
@@ -20,7 +20,9 @@ export function GraderStateNotice({ state, playgroundHref }: GraderStateNoticePr
       <p className={styles.graderNoticeTitle}>{GRADER_STATE_LABELS[state]}</p>
       <p>
         {/* COPY-AUDIT: claude-opus */}
-        New submissions wait until this grader passes the grader check.
+        {state === 'SINGLE_CONTAINER'
+          ? 'Student code runs with the grader and can change its own score.'
+          : 'New submissions wait until this grader passes the grader check.'}
       </p>
       {playgroundHref && (
         <AppLink href={playgroundHref} className={styles.graderNoticeLink}>

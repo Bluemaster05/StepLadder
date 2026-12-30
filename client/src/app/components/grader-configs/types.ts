@@ -50,6 +50,8 @@ export const GRADER_STATE_LABELS: Record<StepGraderState, string> = {
   WAITING: 'Submissions on hold',
   // COPY-AUDIT: claude-opus
   READY: 'Isolated',
+  // COPY-AUDIT: claude-opus
+  SINGLE_CONTAINER: 'Not tamper-resistant',
 };
 
 /** What student code gets in isolated runs, for a config or run from before the settings existed. */

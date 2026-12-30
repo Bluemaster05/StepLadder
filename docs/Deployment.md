@@ -148,7 +148,9 @@ version keeps running.
 
 **When grading isolation arrives**: submissions only grade on steps whose grader has
 passed the grader check. Steps from before wait, without using an attempt, and show **Needs
-conversion** to their teachers. Try it on a staging server first, and have teachers convert the
+conversion** to their teachers. A grader that can't be
+converted can keep grading if its teacher turns on **Run student code in the grader's container** for
+the step, which lets students change their own scores. Try it on a staging server first, and have teachers convert the
 graders in use (see [WritingGraders.md](WritingGraders.md#converting-a-grader)). Going back means
 installing the version before it.
 

@@ -613,6 +613,9 @@ export interface StepEditorFormState {
   graderBuild: StepGraderBuildDto | null;
   /** How the saved step's grader stands with the grader check. */
   graderState: StepGraderState | null;
+  /** Student code runs in the grader's container, where it can change its own score. */
+  singleContainer: boolean;
+  setSingleContainer: (on: boolean) => void;
   /** The test suite, config or build command differs from the saved step's. */
   isGraderChanged: boolean;
 

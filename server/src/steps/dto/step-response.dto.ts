@@ -150,12 +150,17 @@ export class StepResponseDto {
   gradingNotesFormat?: ContentFormatEnum;
   @ApiPropertyOptional({
     description:
-      'Whether the grader passed the grader check. Submissions wait until it has (see StepGraderStateEnum); null without a grader. Only sent to course staff.',
+      "Whether the grader passed the grader check. Submissions wait until it has, unless student code runs in the grader's container (see StepGraderStateEnum); null without a grader. Only sent to course staff.",
     enum: StepGraderStateEnum,
     enumName: 'StepGraderStateEnum',
     nullable: true,
   })
   graderState?: StepGraderStateEnum | null;
+  @ApiPropertyOptional({
+    description:
+      "Whether student code runs in the grader's container, where it can change its own score. Only sent to course staff.",
+  })
+  isSingleContainer?: boolean;
   @ApiPropertyOptional({
     description:
       "Whether students' submissions are compared with each other. Only sent to course staff.",

@@ -87,6 +87,7 @@ export function useStepEditorForm({
   const [maxUploadMb, setMaxUploadMb] = useState(step?.maxUploadMb ?? DEFAULT_STEP_MAX_UPLOAD_MB);
   const [platformMaxUploadMb, setPlatformMaxUploadMb] = useState<number | null>(null);
   const [graderState, setGraderState] = useState(step?.graderState ?? null);
+  const [singleContainer, setSingleContainer] = useState(step?.isSingleContainer ?? false);
   const [savedConfigId, setSavedConfigId] = useState<number | null>(step?.graderConfig ?? null);
   const [graderBuild, setGraderBuild] = useState<StepGraderBuildDto | null>(null);
 
@@ -254,6 +255,7 @@ export function useStepEditorForm({
           ? { step_html: instructionsValue }
           : { step_rich_text: instructionsValue }),
         grader_config_id: isAutograde ? graderConfigId : undefined,
+        single_container: isAutograde ? singleContainer : undefined,
         grading_notes_format: gradingNotes.format,
         grading_notes: contentDraftValue(gradingNotes),
         is_draft: asDraft,
@@ -346,6 +348,7 @@ export function useStepEditorForm({
       order,
       points,
       resubmitCooldownMinutes,
+      singleContainer,
       stepId,
       submissionTypeId,
       thresholdPercent,
@@ -424,6 +427,8 @@ export function useStepEditorForm({
     platformMaxUploadMb,
     graderBuild,
     graderState,
+    singleContainer,
+    setSingleContainer: edited(setSingleContainer),
     isGraderChanged:
       autogradeFile !== null ||
       graderConfigId !== savedConfigId ||

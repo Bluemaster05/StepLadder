@@ -39,7 +39,7 @@ import { GradingRunPhaseEnum } from '../grading-runs/enums/gradingRunPhase.enum'
 import { GradingRunTriggerEnum } from '../grading-runs/enums/gradingRunTrigger.enum';
 import { createQueuedRun } from '../grading-runs/createQueuedRun';
 import { StepGraderStateEnum } from '../grader-configs/enums/stepGraderState.enum';
-import { stepGraderState } from '../grader-configs/graderCheck';
+import { canGrade, stepGraderState } from '../grader-configs/graderCheck';
 import {
   getPlatformSettings,
   getSystemDefaultConfig,
@@ -295,10 +295,11 @@ export class GradingWorker
                 submission,
                 instructorCodeName,
               );
-              if (graderState !== StepGraderStateEnum.READY) {
+              if (!canGrade(graderState)) {
                 await this.waitForCheck(em, job, submission, token);
                 throw new DelayedError();
               }
+              const isolated = graderState === StepGraderStateEnum.READY;
 
               // A setup or grader image that still needs building is built on the
               // grader-images queue; this job waits for it rather than building it here,
@@ -357,7 +358,7 @@ export class GradingWorker
                 wrap(run).assign({
                   configSnapshot: config,
                   image: config.image,
-                  isolated: true,
+                  isolated,
                 });
                 await em.flush();
 
@@ -373,13 +374,15 @@ export class GradingWorker
                   imageBuild: runImage.build,
                 });
                 await em.flush();
-                const studentImage = studentImageOf(
-                  await this.imageBuilder.layerImages(
-                    em,
-                    config,
-                    instructorCodeName,
-                  ),
-                );
+                const studentImage = isolated
+                  ? studentImageOf(
+                      await this.imageBuilder.layerImages(
+                        em,
+                        config,
+                        instructorCodeName,
+                      ),
+                    )
+                  : undefined;
                 outcome.phase = GradingRunPhaseEnum.PREPARE;
 
                 let files: JobFiles;
@@ -392,7 +395,7 @@ export class GradingWorker
                     graderFileName: instructorCodeName,
                     totalPoints,
                     config,
-                    isolated: true,
+                    isolated,
                   });
                 } catch (err) {
                   throw new GradingError(
@@ -507,7 +510,7 @@ export class GradingWorker
     }
   }
 
-  /** Whether the step's grader passed the grader check, or the submission has to wait. */
+  /** Whether, and in how many containers, the submission is graded, or has to wait. */
   private async graderState(
     em: EntityManager,
     submission: Submission,
@@ -525,9 +528,9 @@ export class GradingWorker
   }
 
   /**
-   * Put the job off until the step's grader has passed the check. It never runs in one
-   * container instead, where the student could change their score, and never fails: staff
-   * can still grade it by hand.
+   * Put the job off until the step's grader has passed the check. It only runs in one
+   * container, where the student could change their score, if the teacher chose that. It never
+   * fails: staff can still grade it by hand.
    */
   private async waitForCheck(
     em: EntityManager,

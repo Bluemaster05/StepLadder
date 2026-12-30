@@ -100,6 +100,8 @@ export function StepEditorModal({
     graderConfigOptions,
     graderBuild,
     graderState,
+    singleContainer,
+    setSingleContainer,
     isGraderChanged,
     buildCommand,
     setBuildCommand,
@@ -449,14 +451,38 @@ export function StepEditorModal({
                         </span>
                       </div>
 
-                      {graderState && (graderState !== 'READY' || isGraderChanged) && (
+                      <div className={styles.fieldGroup}>
+                        <label className={styles.checkboxLabel}>
+                          <input
+                            type="checkbox"
+                            className={styles.checkbox}
+                            checked={singleContainer}
+                            onChange={(e) => setSingleContainer(e.target.checked)}
+                          />
+                          {/* COPY-AUDIT: claude-opus */}
+                          <span>Run student code in the grader&apos;s container</span>
+                        </label>
+                        {/* COPY-AUDIT: claude-opus */}
+                        <span className={styles.hint}>
+                          For graders that import student code. Graders that use the submission command need this off.
+                        </span>
+                        {singleContainer && (
+                          <div className={styles.graderStateNote} role="note">
+                            {/* COPY-AUDIT: claude-opus */}
+                            Not tamper-resistant: students can change their own scores. Submissions are graded without
+                            the grader check.
+                          </div>
+                        )}
+                      </div>
+
+                      {!singleContainer && graderState && (graderState !== 'READY' || isGraderChanged) && (
                         <div className={styles.graderStateNote} role="note">
                           {/* COPY-AUDIT: claude-opus */}
                           {graderState === 'NOT_CHECKED'
                             ? 'Needs conversion: submissions wait until this grader passes the grader check.'
                             : graderState === 'WAITING'
                               ? 'Submissions on hold: they wait until this grader passes the grader check.'
-                              : 'Saving puts new submissions on hold until the changed grader passes the grader check.'}{' '}
+                              : 'Saving puts new submissions on hold until this grader passes the grader check.'}{' '}
                           <Link href={PLAYGROUND_PATH}>Open the playground</Link>
                         </div>
                       )}

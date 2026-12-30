@@ -71,7 +71,8 @@ the next run build a new image. To check every image can really grade, run
 on) are kept under `STORAGE_DIR/activity-logs` and deleted with their runs.
 
 Each run uses two containers: one for the grader and one for the submission. Submissions wait until
-their step's grader has passed the grader check. The two run at once, so a run needs the config's memory limit plus its student memory limit.
+their step's grader has passed the grader check. If the teacher turned on `single_container` for the step,
+there is one container, no check, and nothing stops a submission from changing its score. The two run at once, so a run needs the config's memory limit plus its student memory limit.
 See [docs/GradingIsolation.md](../docs/GradingIsolation.md). Graders reach the submission through the
 `submission` command and imports in `grader-tools/`. After changing the Java or .NET import's source,
 run `yarn imports:build` (needs Docker) and commit the result.

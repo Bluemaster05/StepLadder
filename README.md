@@ -84,7 +84,8 @@ passed = submission.call("solution.py", "power", 2, 5) == 32
 ```
 
 Each grader must pass the **grader check** in the playground. Until then its step shows "Needs
-conversion" and submissions wait, without using an attempt.
+conversion" and submissions wait, without using an attempt. A teacher can instead let one step run
+student code in the grader's container, where students can change their own scores.
 
 - [docs/WritingGraders.md](docs/WritingGraders.md): write a grader, or convert an old one
 - [TestProjects](TestProjects/README.md): complete graders in Python, TypeScript and Go, and one for a web service

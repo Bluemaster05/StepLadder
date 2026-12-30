@@ -27,7 +27,7 @@ export async function graderStatesOf(
   );
   for (const step of steps) {
     // Most steps, so the rest isn't looked up for them
-    if (!step.graderCheck) {
+    if (!step.graderCheck && !step.singleContainer) {
       states.set(step.id, StepGraderStateEnum.NOT_CHECKED);
       continue;
     }

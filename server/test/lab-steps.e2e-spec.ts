@@ -638,6 +638,28 @@ describe('Saving a lab to a step (e2e)', () => {
       expect(seen.body).not.toHaveProperty('graderCheck');
     });
 
+    it('turns off one container when it is saved to the step, and only then', async () => {
+      const lab = await labWithGrader();
+      const { stepId, configId } = await save(lab.id);
+      await teacher
+        .patch(`/api/steps/${stepId}`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .send({ single_container: true })
+        .expect(200);
+      const target = {
+        target: 'existing',
+        stepId,
+        config: 'existing',
+        configId,
+      };
+      // Not checked, so nothing else could grade it
+      expect((await save(lab.id, target)).graderState).toBe('SINGLE_CONTAINER');
+
+      await passCheck(lab.id);
+      expect((await save(lab.id, target)).graderState).toBe('READY');
+      expect((await stepRow(stepId)).singleContainer).toBeNull();
+    });
+
     it('says which steps a change to the config would hold', async () => {
       const lab = await labWithGrader();
       const unchecked = await save(lab.id);

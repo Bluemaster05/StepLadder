@@ -648,7 +648,7 @@ export class AgentMcpService {
       {
         title: 'Check the grader',
         description:
-          "Run the grader check on a sample that should get full marks (its expected score is the lab's total points). It passes when the sample gets them in an isolated run and no student code ran with the grader. Submissions to an assignment wait until its grader has passed. If needsConfirmation is true, ask the teacher to confirm in the web app; you can't. A pass means no known problems were found. Run it again after any change to the grader or settings.",
+          "Run the grader check on a sample that should get full marks (its expected score is the lab's total points). It passes when the sample gets them in an isolated run and no student code ran with the grader. Submissions to an assignment wait until its grader has passed, unless the teacher chose in the web app to run student code in the grader's container, where students can change their scores; you can't choose that. If needsConfirmation is true, ask the teacher to confirm in the web app; you can't. A pass means no known problems were found. Run it again after any change to the grader or settings.",
         inputSchema: {
           labId: z.number().int(),
           sampleId: z.number().int(),

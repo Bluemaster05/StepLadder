@@ -82,6 +82,9 @@ Things to look out for:
 - Python tuples come back as lists, and objects of a student's own class don't come back at all. A
   small file that uses the object and returns plain values solves that.
 - `NaN` and infinity can't come back as numbers.
+- If a grader can't be converted, edit the step and tick **Run student code in the grader's container**.
+  It then grades as it did before, but **students can change their own scores**, and the step is marked
+  **Not tamper-resistant**. The rules above don't protect such a step.
 - After any change to the grader or its config, submissions wait until you run the check and save again.
 - With **Allow Docker**, the Docker daemon belongs to the grader. Never start a student's Compose file
   with it, since that can open the grader's folders. Building their `Dockerfile` is fine.

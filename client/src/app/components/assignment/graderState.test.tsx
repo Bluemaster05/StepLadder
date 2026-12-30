@@ -17,6 +17,13 @@ describe('the grader notice on a step', () => {
     expect(screen.getByRole('link').getAttribute('href')).toBe('/p');
   });
 
+  it('warns that one container lets students change their scores, not that they wait', () => {
+    render(<GraderStateNotice state="SINGLE_CONTAINER" />);
+    expect(screen.getByText('Not tamper-resistant')).toBeTruthy();
+    expect(screen.getByText(/can change its own score/)).toBeTruthy();
+    expect(screen.queryByText(/submissions wait/i)).toBeNull();
+  });
+
   it.each([
     ['NOT_CHECKED', 'Needs conversion'],
     ['WAITING', 'Submissions on hold'],

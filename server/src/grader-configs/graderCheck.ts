@@ -65,18 +65,26 @@ export function isUsableCheck(check: GraderCheck): boolean {
   return check.passed && !needsConfirmation(check);
 }
 
+/** Who chose to run a step's student code in the grader's container, and when. */
+export interface SingleContainerChoice {
+  userId: number;
+  at: string;
+}
+
 /**
  * Whether a step's submissions can be graded, each in a container of its own. Without a
- * usable check for the grader and settings as they are now, they wait.
+ * usable check for the grader and settings as they are now, they wait, unless the teacher
+ * chose to run student code in the grader's container.
  */
 export async function stepGraderState(
-  step: Pick<Step, 'graderCheck' | 'buildCommand'>,
+  step: Pick<Step, 'graderCheck' | 'buildCommand' | 'singleContainer'>,
   /** The config the step grades with, before the platform's caps. */
   config: GraderSettings,
   limits: Pick<GraderSettingsLimits, 'maxGraderMemoryMb'>,
   /** The sha256 of the step's grader zip now. */
   graderSha256: () => Promise<string>,
 ): Promise<StepGraderStateEnum> {
+  if (step.singleContainer) return StepGraderStateEnum.SINGLE_CONTAINER;
   const check = step.graderCheck;
   if (!check) return StepGraderStateEnum.NOT_CHECKED;
   const current =
@@ -86,4 +94,12 @@ export async function stepGraderState(
     check.fingerprint ===
       graderFingerprint(await graderSha256(), step.buildCommand, config);
   return current ? StepGraderStateEnum.READY : StepGraderStateEnum.WAITING;
+}
+
+/** Whether submissions to a step in this state are graded. In the others, they wait. */
+export function canGrade(state: StepGraderStateEnum | undefined): boolean {
+  return (
+    state === StepGraderStateEnum.READY ||
+    state === StepGraderStateEnum.SINGLE_CONTAINER
+  );
 }

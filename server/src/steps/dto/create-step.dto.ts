@@ -197,6 +197,16 @@ export class CreateStepDto {
 
   @ApiPropertyOptional({
     description:
+      "Autograded steps: run student code in the grader's container, so the grader can import it. Submissions are then graded without a grader check, and students can change their own scores. Default false.",
+    example: false,
+  })
+  @Transform(toStrictBoolean)
+  @IsBoolean()
+  @IsOptionalNotNull()
+  single_container?: boolean;
+
+  @ApiPropertyOptional({
+    description:
       'Number of attempts required before unlocking next step (used when criterion is ATTEMPT_THRESHOLD)',
     example: 3,
   })

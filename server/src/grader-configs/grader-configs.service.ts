@@ -161,7 +161,7 @@ export class GraderConfigsService implements OnModuleDestroy {
       { config_id: number | null; n: number; checked: number }[]
     >(
       `select st."grader_config_id" as "config_id", count(*)::int as "n",
-        count(st."grader_check")::int as "checked"
+        count(st."grader_check") filter (where st."single_container" is null)::int as "checked"
       from "step" st
       join "grading_type" gt on gt."id" = st."grading_type_id"
       join "assignment" a on a."id" = st."assignment_id"

@@ -117,9 +117,11 @@ const h = vi.hoisted(() => {
       runImage: { tag: 'grader:test', graderBaked: true },
     }),
   );
-  const startAlone = vi.fn(() =>
-    Promise.reject(new Error('Started one container for both')),
-  );
+  const startAlone = vi.fn<
+    (
+      ...args: Parameters<typeof startContainer>
+    ) => ReturnType<typeof startContainer>
+  >(() => Promise.reject(new Error('Started one container for both')));
   interface PairInput {
     files: JobFiles;
     config: ResolvedGraderConfig;
@@ -165,7 +167,7 @@ vi.mock('@mikro-orm/postgresql', async (importOriginal) => ({
 }));
 
 vi.mock('./dockerRunner', () => ({
-  // Submissions never share the grader's container
+  // Only for steps whose teacher chose one container
   GradingContainer: { start: h.startAlone },
   warmGraderImages: h.warmGraderImages,
   removeStoppedContainers: h.removeStoppedContainers,
@@ -1032,6 +1034,28 @@ describe('GradingWorker', () => {
           expect(submission.isOnHold).toBe(false);
           expect(solution.attempts).toBe(2);
           expect(submission.grade).toBe(8);
+        });
+
+        it('grades in one container, without a check, when the teacher chose that', async () => {
+          const { solution } = submission;
+          solution.attempts = 0;
+          submission.isOnHold = true;
+          solution.step.graderCheck = null;
+          solution.step.singleContainer = { userId: 1, at: 'then' };
+          graderWrites(output(8));
+          h.startAlone.mockImplementationOnce(h.startContainer);
+
+          await processor()(asJob(makeJob({ checkWaitSince: 5 })), 'token');
+
+          expect(h.startAlone).toHaveBeenCalledTimes(1);
+          expect(h.startPair).not.toHaveBeenCalled();
+          expect(prepareWorkspace).toHaveBeenCalledWith(
+            expect.objectContaining({ isolated: false }),
+          );
+          expect(run.isolated).toBe(false);
+          expect(submission).toMatchObject({ grade: 8, isOnHold: false });
+          expect(solution.attempts).toBe(1);
+          expect(notifyGradingHeld).not.toHaveBeenCalled();
         });
 
         it('does not give back the attempt of a re-run', async () => {
