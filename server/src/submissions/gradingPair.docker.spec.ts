@@ -6,6 +6,7 @@ import {
   APPROVED_GRADER_IMAGES,
   type ApprovedGraderImage,
 } from '../grader-configs/graderImageCatalog';
+import { StudentNetworkEnum } from '../grader-configs/enums/studentNetwork.enum';
 import type { ResolvedGraderConfig } from '../grader-configs/graderConfigStore';
 import { buildZip, makeConfig, type ZipEntry } from '../test-utils/zipFixtures';
 import { ActivityStatusEnum } from './activityLog';
@@ -117,7 +118,7 @@ describe.skipIf(!enabled)('GradingPair (Docker)', () => {
       >;
 
     beforeAll(async () => {
-      ({ pair } = await startPair({ pair: { studentMemoryMb: 128 } }));
+      ({ pair } = await startPair({ config: { studentMemoryMb: 128 } }));
     }, 120_000);
 
     afterAll(async () => {
@@ -550,10 +551,14 @@ else: print("no answer")'`,
     [false, 'no answer\n'],
   ])(
     "reaches a student's server when the network is shared (%s)",
-    async (shareNetwork, expected) => {
+    async (shared, expected) => {
       const { pair } = await startPair({
         student: [{ name: 'server.py', data: SERVER }],
-        pair: { shareNetwork },
+        config: {
+          studentNetwork: shared
+            ? StudentNetworkEnum.GRADER
+            : StudentNetworkEnum.NONE,
+        },
       });
       try {
         expect((await inGrader(pair, REQUEST)).stdout).toBe(expected);
@@ -563,6 +568,32 @@ else: print("no answer")'`,
     },
     120_000,
   );
+
+  it('runs a whole grading job in a pair, and an unconverted grader gets nothing', async () => {
+    const grade = async (command: string) => {
+      const job = await makeJob({
+        student: [{ name: 'solution.py', data: 'print(6 * 7)' }],
+        grader: [
+          {
+            name: 'run.sh',
+            data: `score=0; [ "$(${command})" = 42 ] && score=10; echo "{\\"score\\": $score, \\"feedbackHtml\\": \\"\\"}" > out/out.json`,
+          },
+        ],
+      });
+      return runGrader({
+        ...job,
+        studentImage: job.runImage,
+        outcome: {},
+        label: 'whole job',
+      });
+    };
+    expect(await grade('submission run -- python3 solution.py')).toMatchObject({
+      score: 10,
+    });
+    expect(await grade('python3 student/solution.py')).toMatchObject({
+      score: 0,
+    });
+  }, 120_000);
 
   it('gives both sides a text answer', async () => {
     const { pair } = await startPair({
@@ -596,6 +627,79 @@ else: print("no answer")'`,
     }
   }, 120_000);
 
+  describe('files the student uploaded', () => {
+    const UNCHANGED =
+      /unchanged from the submission. To read uploaded files, turn on Share submission/;
+
+    it('are refused by submission get, and what the student’s code wrote is not', async () => {
+      const { pair } = await startPair({
+        student: [
+          { name: 'hello.txt', data: 'hello' },
+          { name: 'sub/deep.txt', data: 'deep' },
+        ],
+      });
+      const sh = (command: string) => inGrader(pair, command);
+      try {
+        for (const file of [
+          'hello.txt',
+          'sub/deep.txt',
+          './sub/../hello.txt',
+        ]) {
+          expect(await sh(`submission get '${file}' got`)).toMatchObject({
+            exitCode: 1,
+            stderr: expect.stringMatching(UNCHANGED),
+          });
+        }
+        expect((await sh('ls got')).exitCode).not.toBe(0);
+
+        // A program may write the very bytes that were uploaded, even over the same file
+        const written = await sh(
+          "submission run -- sh -c 'echo -n hello > out.txt; echo -n hello > hello.txt'; submission get out.txt a && submission get hello.txt b && cat a b",
+        );
+        expect(written.stdout).toBe('hellohello');
+        // Neither does a file the grader put there itself
+        const own = await sh(
+          'echo -n mine > m; submission put m m && submission get m back && cat back',
+        );
+        expect(own.stdout).toBe('mine');
+        // It's a new upload again after a reset
+        await pair.reset();
+        expect((await sh('submission get hello.txt got')).stderr).toMatch(
+          UNCHANGED,
+        );
+      } finally {
+        await pair.remove();
+      }
+    }, 120_000);
+
+    it('are the grader’s to read, and only read, when shared', async () => {
+      const { pair } = await startPair({
+        student: [{ name: 'sub/hello.txt', data: 'hello' }, { name: 'b.txt' }],
+        config: { shareSubmission: true },
+      });
+      try {
+        const result = await inGrader(
+          pair,
+          'cat student/sub/hello.txt; submission get sub/hello.txt got && cat got; ' +
+            '(echo x > student/sub/hello.txt) 2>/dev/null || echo " read-only"; ' +
+            '(echo x > student/new) 2>/dev/null || echo "no new files"; ' +
+            // The student's own copy stays writable
+            "submission run -- sh -c 'echo changed > sub/hello.txt; cat sub/hello.txt'; cat student/sub/hello.txt",
+        );
+        expect(result.stdout).toBe(
+          'hellohello read-only\nno new files\nchanged\nhello',
+        );
+        // Laying it out again has to get past the read-only files
+        await pair.reset();
+        expect((await inGrader(pair, 'cat student/sub/hello.txt')).stdout).toBe(
+          'hello',
+        );
+      } finally {
+        await pair.remove();
+      }
+    }, 120_000);
+  });
+
   it('blames a submission that cannot be unpacked, not the grader', async () => {
     const hostPath = path.join(root, 'broken.zip');
     await fs.writeFile(hostPath, 'not a zip');
@@ -605,7 +709,9 @@ else: print("no answer")'`,
   }, 120_000);
 
   it('starts over when reset, whatever is still running', async () => {
-    const { pair } = await startPair({ pair: { shareNetwork: true } });
+    const { pair } = await startPair({
+      config: { studentNetwork: StudentNetworkEnum.GRADER },
+    });
     try {
       await inGrader(
         pair,

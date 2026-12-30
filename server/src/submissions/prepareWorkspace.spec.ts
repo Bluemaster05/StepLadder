@@ -80,6 +80,8 @@ describe('prepareScriptArgs', () => {
       inputFrom: `${CONTAINER_JOB_INPUT}/input.json`,
       inputFilePath: 'teachers/assignment.json',
       resultFiles: ['out/out.json'],
+      studentReadOnly: false,
+      preparedMark: null,
     });
     expect(JSON.stringify(args)).not.toContain('/host');
   });

@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum } from 'class-validator';
+import { IsBoolean, IsEnum } from 'class-validator';
 import {
   IsOptionalNotNull,
   IsPositiveId,
@@ -25,6 +25,14 @@ export class StartSandboxSessionDto {
   @IsEnum(SandboxStageEnum)
   @IsOptionalNotNull()
   stage?: SandboxStageEnum;
+
+  @ApiPropertyOptional({
+    description:
+      "Run the submission in a container of its own. Terminals open in the grader's.",
+  })
+  @IsBoolean()
+  @IsOptionalNotNull()
+  isolated?: boolean;
 }
 
 export class ChangeSandboxStageDto {
@@ -77,6 +85,11 @@ export class SandboxSessionDto {
     description: 'The step the container is at, or is moving to while CHANGING',
   })
   stage!: SandboxStageEnum;
+
+  @ApiProperty({
+    description: 'The submission runs in a container of its own',
+  })
+  isolated!: boolean;
 
   @ApiProperty({
     description: 'The settings have a setup command (a setup step)',

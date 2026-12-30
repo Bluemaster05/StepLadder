@@ -18,6 +18,7 @@ import { LabSample } from '../src/labs/entities/lab-sample.entity';
 import { SandboxSession } from '../src/labs/entities/sandbox-session.entity';
 import {
   SANDBOX_IDLE_MINUTES,
+  SANDBOX_SESSION_LABEL,
   SandboxSessionEndReasonEnum,
   SandboxSessionStatusEnum,
   SandboxStageEnum,
@@ -87,6 +88,25 @@ const h = vi.hoisted(() => ({
   start: vi.fn(),
   removeLabeled: vi.fn(),
   runInContainer: vi.fn(),
+  startPair: vi.fn(),
+}));
+
+class FakePair {
+  static start = h.startPair;
+  student = new FakeContainer();
+  grader = new FakeContainer();
+  prepare = vi.fn(() => Promise.resolve());
+  reset = vi.fn(() => Promise.resolve());
+  remove = vi.fn(() => Promise.resolve());
+}
+
+vi.mock('../src/submissions/gradingPair', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  // Not until it's used, which is after the class above exists
+  get GradingPair() {
+    return FakePair;
+  },
+  removeUnusedGradingVolumes: () => Promise.resolve(0),
 }));
 
 vi.mock('../src/submissions/dockerRunner', async (importOriginal) => ({
@@ -279,6 +299,100 @@ describe('SessionManager (e2e)', () => {
       expect(await sessionRow(id)).toMatchObject({
         status: SandboxSessionStatusEnum.ENDED,
         endReason: SandboxSessionEndReasonEnum.SERVER_RESTART,
+      });
+    });
+  });
+
+  describe('isolated sessions', () => {
+    let pairs: FakePair[];
+
+    beforeEach(() => {
+      pairs = [];
+      h.startPair.mockReset().mockImplementation(() => {
+        const pair = new FakePair();
+        pairs.push(pair);
+        return Promise.resolve(pair);
+      });
+    });
+
+    const readyIsolated = async () => {
+      const id = await create({ isolated: true });
+      manager.start(id);
+      await until(id, { status: SandboxSessionStatusEnum.READY });
+      return id;
+    };
+
+    it('open terminals and run the grader in the grader container', async () => {
+      const id = await readyIsolated();
+      expect(h.start).not.toHaveBeenCalled();
+      expect(h.startPair.mock.calls[0][0]).toMatchObject({
+        graderImage: LAYERS.runImage,
+        studentImage: { tag: 'setup:1', graderBaked: false },
+        // Both are found again after a restart, and end by themselves
+        container: {
+          labels: { [SANDBOX_SESSION_LABEL]: String(id) },
+          lifetimeSeconds: expect.any(Number),
+        },
+      });
+      const [{ grader, prepare }] = pairs;
+      expect(prepare).toHaveBeenCalled();
+      expect(await sessionRow(id)).toMatchObject({ containerId: grader.id });
+      await attach(id);
+      expect(grader.openShell).toHaveBeenCalled();
+
+      await manager.changeStage(id, SandboxStageEnum.RUN);
+      await vi.waitFor(() =>
+        expect(h.runInContainer.mock.calls[0]?.[0]).toBe(grader),
+      );
+      const { lastRun } = await sessionRow(id);
+      expect(
+        await fork().findOneOrFail(LabRun, { id: lastRun?.id }),
+      ).toMatchObject({ isolated: true });
+    });
+
+    it('reset and end both containers together', async () => {
+      const id = await readyIsolated();
+      await manager.reset(id);
+      await vi.waitFor(() => expect(pairs[0].reset).toHaveBeenCalled());
+      await until(id, { status: SandboxSessionStatusEnum.READY });
+      expect(pairs).toHaveLength(1);
+      expect(pairs[0].grader.resetWorkspace).not.toHaveBeenCalled();
+
+      await manager.end(id, SandboxSessionEndReasonEnum.USER);
+      await vi.waitFor(() => expect(pairs[0].remove).toHaveBeenCalled());
+    });
+
+    it('show the image steps in one container, without the submission', async () => {
+      const id = await readyIsolated();
+      await manager.changeStage(id, SandboxStageEnum.BUILD);
+      await until(id, {
+        status: SandboxSessionStatusEnum.READY,
+        stage: SandboxStageEnum.BUILD,
+      });
+      expect(pairs[0].remove).toHaveBeenCalled();
+      expect(h.start.mock.calls[0][0]).toMatchObject({
+        studentZip: null,
+        studentFile: null,
+      });
+
+      // The same image as the run's, but one container isn't enough for it
+      await manager.changeStage(id, SandboxStageEnum.WORKSPACE);
+      await until(id, {
+        status: SandboxSessionStatusEnum.READY,
+        stage: SandboxStageEnum.WORKSPACE,
+      });
+      expect(containers[0].remove).toHaveBeenCalled();
+      expect(containers[0].resetWorkspace).not.toHaveBeenCalled();
+      expect(pairs).toHaveLength(2);
+    });
+
+    it('end with the reason when the pair cannot start', async () => {
+      h.startPair.mockRejectedValue(new GradingError('No room'));
+      const id = await create({ isolated: true });
+      manager.start(id);
+      await until(id, {
+        status: SandboxSessionStatusEnum.ENDED,
+        error: 'No room',
       });
     });
   });

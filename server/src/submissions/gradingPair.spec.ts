@@ -4,6 +4,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NetworkAccessEnum } from '../grader-configs/enums/networkAccess.enum';
+import { StudentNetworkEnum } from '../grader-configs/enums/studentNetwork.enum';
 import { makeConfig } from '../test-utils/zipFixtures';
 import type * as DockerRunner from './dockerRunner';
 import type { JobFiles } from './prepareWorkspace';
@@ -109,8 +110,8 @@ describe('GradingPair', () => {
         memoryMb: 2048,
         networkAccess: NetworkAccessEnum.FULL,
         recordActivity: true,
+        studentMemoryMb: 300,
       }),
-      studentMemoryMb: 300,
     });
 
     const [, config, , options] = h.start.mock.calls[1];
@@ -123,10 +124,28 @@ describe('GradingPair', () => {
   });
 
   it("joins the grader's network only when asked", async () => {
-    await start({ shareNetwork: true });
+    await start({
+      config: makeConfig({ studentNetwork: StudentNetworkEnum.GRADER }),
+    });
     expect(h.start.mock.calls[1][3]?.pair).toMatchObject({
       networkFrom: 'grader-id',
     });
+  });
+
+  it('gives the grader the submission when the config shares it', async () => {
+    await start({ config: makeConfig({ shareSubmission: true }) });
+    expect(h.start.mock.calls[0][0]).toMatchObject({
+      studentZip: '/data/student.zip',
+    });
+  });
+
+  it('labels both containers and gives them the same lifetime', async () => {
+    const container = { labels: { session: '7' }, lifetimeSeconds: 99 };
+    await start({ container });
+    expect(h.start.mock.calls).toHaveLength(2);
+    for (const [, , , options] of h.start.mock.calls) {
+      expect(options).toMatchObject(container);
+    }
   });
 
   it('refuses a student image that has the tests built in', async () => {

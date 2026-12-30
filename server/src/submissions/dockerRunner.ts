@@ -35,6 +35,11 @@ import {
   SUBMISSION_HELPER_SCRIPT,
 } from './submissionScripts';
 import { PREPARE_SCRIPT } from './prepareScript';
+import {
+  CHECK_CODE_SCRIPT,
+  type CheckCodeResult,
+  parseCheckCodeResult,
+} from './graderCheckScript';
 import { getStorageRoot } from '../common/functions/storagePaths';
 import { GRADER_IMAGE_DIR } from '../grader-images/graderImageRecipes';
 import { GradingError } from './gradingError';
@@ -151,6 +156,9 @@ export const GRADER_SOCKET_DIR = '/stepladder';
 const HELPER_PARENT_DIR = '/stepladder-helper';
 const HELPER_SOCKET_DIR = `${HELPER_PARENT_DIR}/socket`;
 export const SOCKET_NAME = 'submission.sock';
+// Made once the submission is unpacked, so the helper can tell files that have been there
+// since. Missing when the grader may have uploaded files
+const PREPARED_MARK = `${HELPER_PARENT_DIR}/prepared`;
 /** On the PATH in every approved image. */
 export const CONTAINER_SUBMISSION_COMMAND = '/usr/local/bin/submission';
 
@@ -445,6 +453,7 @@ function studentHelperCommand(
     uid: GRADER_UID,
     gid: GRADER_GID,
     defaultDir: containerWorkspacePath(config.studentDir),
+    preparedMark: PREPARED_MARK,
     lifetimeSeconds,
   };
   const [entrypoint, ...cmd] = pythonScript(
@@ -786,16 +795,30 @@ export class GradingContainer {
       MAX_ZIP_ENTRIES,
     ] as const;
     const owner = { uid: GRADER_UID, gid: GRADER_GID };
+    const shared = this.config.shareSubmission ?? false;
     const args =
       this.role === 'student'
-        ? studentPrepareScriptArgs(this.files, this.config, ...limits, owner)
-        : prepareScriptArgs(
-            this.files,
-            this.config,
-            ...limits,
-            owner,
-            this.graderBaked ? GRADER_IMAGE_DIR : null,
-          );
+        ? {
+            ...studentPrepareScriptArgs(
+              this.files,
+              this.config,
+              ...limits,
+              owner,
+            ),
+            // The grader has a text answer already, so it may fetch it too
+            preparedMark:
+              shared || this.files.hasTextAnswer ? null : PREPARED_MARK,
+          }
+        : {
+            ...prepareScriptArgs(
+              this.files,
+              this.config,
+              ...limits,
+              owner,
+              this.graderBaked ? GRADER_IMAGE_DIR : null,
+            ),
+            studentReadOnly: this.role === 'grader' && shared,
+          };
     const stderr = new CappedOutput(16 * 1024);
     const { exitCode, killed } = await this.exec(
       pythonScript(PREPARE_SCRIPT, JSON.stringify(args)),
@@ -1158,6 +1181,42 @@ export class GradingContainer {
     // GNU tar exits 1 when a file changed while it was read, which is fine here
     const ok = (tar.exitCode === 0 || tar.exitCode === 1) && !saved.fileError;
     return { ok, bytes: saved.bytes, truncated: saved.truncated };
+  }
+
+  /**
+   * Pairs only: add code to the submission's source files that leaves a file at `marker`
+   * when it runs (see graderCheckScript.ts). Before anything has run in the container.
+   */
+  async addCheckCode(marker: string): Promise<CheckCodeResult> {
+    const stdout = new CappedOutput(256 * 1024);
+    const stderr = new CappedOutput(8 * 1024);
+    const { exitCode } = await this.exec(
+      pythonScript(
+        CHECK_CODE_SCRIPT,
+        containerWorkspacePath(this.config.studentDir),
+        marker,
+      ),
+      stdout,
+      stderr,
+      PREPARE_TIMEOUT_SECONDS,
+      '/',
+    );
+    if (exitCode !== 0) {
+      throw new Error(`Could not add the check code: ${stderr.text()}`);
+    }
+    return parseCheckCodeResult(stdout.text());
+  }
+
+  /** Whether something is at this path, anywhere in the container. */
+  async pathExists(absolute: string): Promise<boolean> {
+    const { exitCode } = await this.exec(
+      ['test', '-e', absolute],
+      new CappedOutput(64),
+      new CappedOutput(64),
+      30,
+      '/',
+    );
+    return exitCode === 0;
   }
 
   private async hasActivityLog(): Promise<boolean> {

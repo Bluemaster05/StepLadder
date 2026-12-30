@@ -10,6 +10,8 @@ import { GradingStatusEnum } from '../submissions/enums/gradingStatus.enum';
 import { GradingError } from '../submissions/gradingError';
 import { LabSampleKindEnum } from '../labs/enums/labSampleKind.enum';
 import { NetworkAccessEnum } from '../grader-configs/enums/networkAccess.enum';
+import { graderFingerprint } from '../grader-configs/graderCheck';
+import { findSharedCode } from './graderCheck';
 import { runGrader } from '../submissions/runGrader';
 import { prepareJobFiles } from '../submissions/prepareWorkspace';
 import { GradingRunPhaseEnum } from '../grading-runs/enums/gradingRunPhase.enum';
@@ -31,6 +33,13 @@ vi.mock('../submissions/runGrader', async (importOriginal) => ({
 vi.mock('../submissions/prepareWorkspace', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../submissions/prepareWorkspace')>()),
   prepareJobFiles: vi.fn(),
+}));
+vi.mock('../grader-images/graderImageRows', () => ({
+  gradingFileSha256: vi.fn(() => Promise.resolve('zip-sha')),
+}));
+vi.mock('./graderCheck', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./graderCheck')>()),
+  findSharedCode: vi.fn(),
 }));
 vi.mock('../submissions/cleanupWorkspace', () => ({
   cleanupWorkspace: vi.fn(),
@@ -74,7 +83,7 @@ function makeRun(overrides: Record<string, unknown> = {}) {
     lab: {
       id: 3,
       name: 'Lab',
-      settings,
+      settings: settings as Record<string, unknown>,
       buildCommand: null,
       totalPoints: 10,
       graderFileName: 'lab-3_1.zip',
@@ -95,10 +104,14 @@ describe('LabRunWorker.process', () => {
     find: ReturnType<typeof vi.fn>;
     flush: ReturnType<typeof vi.fn>;
     nativeDelete: ReturnType<typeof vi.fn>;
+    nativeUpdate: ReturnType<typeof vi.fn>;
+    fork: () => unknown;
+    count: ReturnType<typeof vi.fn>;
   };
   let imageBuilder: {
     isImagePending: ReturnType<typeof vi.fn>;
     imageForRun: ReturnType<typeof vi.fn>;
+    layerImages: ReturnType<typeof vi.fn>;
   };
   let worker: LabRunWorker;
   const job = stub<Job<LabRunJobData>>({ data: { runId: 7 } });
@@ -111,11 +124,22 @@ describe('LabRunWorker.process', () => {
       find: vi.fn(() => Promise.resolve([])),
       flush: vi.fn(() => Promise.resolve(undefined)),
       nativeDelete: vi.fn(() => Promise.resolve(0)),
+      nativeUpdate: vi.fn(() => Promise.resolve(1)),
+      fork: () => em,
+      count: vi.fn(() => Promise.resolve(1)),
     };
     imageBuilder = {
       isImagePending: vi.fn(() => Promise.resolve(false)),
       imageForRun: vi.fn(() =>
         Promise.resolve({ tag: 'img', graderBaked: false, build: null }),
+      ),
+      layerImages: vi.fn(() =>
+        Promise.resolve({
+          platformTag: 'platform',
+          setupTag: null,
+          graderTag: 'grader',
+          runImage: { tag: 'grader', graderBaked: true },
+        }),
       ),
     };
     worker = new LabRunWorker(
@@ -193,6 +217,124 @@ describe('LabRunWorker.process', () => {
     run.status = GradingStatusEnum.GRADED;
     await worker.process(job, 'token');
     expect(runGrader).not.toHaveBeenCalled();
+  });
+
+  it('runs in one container unless asked', async () => {
+    vi.mocked(runGrader).mockResolvedValue({ score: 1, feedbackHtml: '' });
+    await worker.process(job, 'token');
+    expect(vi.mocked(runGrader).mock.calls[0][0].studentImage).toBeUndefined();
+    expect(em.nativeUpdate).not.toHaveBeenCalled();
+  });
+
+  it('gives an isolated run a student image without the grader', async () => {
+    Object.assign(run, { isolated: true });
+    vi.mocked(runGrader).mockResolvedValue({ score: 1, feedbackHtml: '' });
+    await worker.process(job, 'token');
+    expect(prepareJobFiles).toHaveBeenCalledWith(
+      expect.objectContaining({ isolated: true }),
+    );
+    expect(vi.mocked(runGrader).mock.calls[0][0].studentImage).toEqual({
+      tag: 'platform',
+      graderBaked: false,
+    });
+    // Only a check leaves a result on the lab
+    expect(em.nativeUpdate).not.toHaveBeenCalled();
+  });
+
+  describe('a grader check', () => {
+    const saved = () => em.nativeUpdate.mock.calls[0]?.[2]?.graderCheck;
+
+    beforeEach(() => {
+      Object.assign(run, { isolated: true, isCheck: true });
+      Object.assign(run.sample, { name: 'Full credit' });
+      run.lab.settings = { ...settings, shareSubmission: true };
+      vi.mocked(runGrader).mockResolvedValue({ score: 10, feedbackHtml: '' });
+      vi.mocked(findSharedCode).mockResolvedValue({
+        problem: null,
+        notCovered: [],
+        notCoveredCount: 0,
+      });
+    });
+
+    it('passes with full credit and no shared code run', async () => {
+      await worker.process(job, 'token');
+      expect(saved()).toMatchObject({
+        passed: true,
+        problems: [],
+        runId: 7,
+        sampleName: 'Full credit',
+        graderFileName: 'lab-3_1.zip',
+        confirmation: null,
+        fingerprint: graderFingerprint('zip-sha', null, {
+          ...settings,
+          shareSubmission: true,
+        }),
+      });
+      expect(run.status).toBe(GradingStatusEnum.GRADED);
+    });
+
+    it('takes extra credit as full credit', async () => {
+      vi.mocked(runGrader).mockResolvedValue({ score: 12, feedbackHtml: '' });
+      await worker.process(job, 'token');
+      expect(saved()).toMatchObject({ passed: true });
+    });
+
+    it('fails when the sample loses points, without looking further', async () => {
+      vi.mocked(runGrader).mockResolvedValue({ score: 9.5, feedbackHtml: '' });
+      await worker.process(job, 'token');
+      expect(saved()).toMatchObject({
+        passed: false,
+        problems: [expect.stringContaining('9.5 of 10 points')],
+      });
+      expect(findSharedCode).not.toHaveBeenCalled();
+    });
+
+    it('fails when the grader fails', async () => {
+      vi.mocked(runGrader).mockRejectedValue(
+        new GradingError('Grader exited with code 1'),
+      );
+      await worker.process(job, 'token');
+      expect(saved()).toMatchObject({
+        passed: false,
+        problems: ['Grader exited with code 1'],
+      });
+    });
+
+    it('fails when shared code runs, though the sample got full credit', async () => {
+      vi.mocked(findSharedCode).mockResolvedValue({
+        problem: 'It ran',
+        notCovered: ['main.go'],
+        notCoveredCount: 1,
+      });
+      await worker.process(job, 'token');
+      expect(saved()).toMatchObject({
+        passed: false,
+        problems: ['It ran'],
+        notCovered: ['main.go'],
+      });
+      expect(run).toMatchObject({ status: GradingStatusEnum.GRADED });
+    });
+
+    it('doesn’t pass when the second part can’t finish', async () => {
+      vi.mocked(findSharedCode).mockRejectedValue(new Error('Docker is down'));
+      await worker.process(job, 'token');
+      expect(saved()).toMatchObject({ passed: false });
+      expect(run).toMatchObject({ status: GradingStatusEnum.ERROR });
+    });
+
+    it('skips the second part when the grader gets nothing of the student’s', async () => {
+      run.lab.settings = settings;
+      vi.mocked(prepareJobFiles).mockResolvedValue({
+        jobDir: '/tmp/x',
+        graderZip: '/g.zip',
+        studentZip: '/s.zip',
+        studentFile: null,
+        hasTextAnswer: false,
+      });
+      await worker.process(job, 'token');
+      expect(findSharedCode).not.toHaveBeenCalled();
+      expect(saved()).toMatchObject({ passed: true });
+    });
   });
 
   it('keeps only the newest runs of the sample', async () => {

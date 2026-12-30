@@ -1,4 +1,5 @@
 import { NetworkAccessEnum } from './enums/networkAccess.enum';
+import { StudentNetworkEnum } from './enums/studentNetwork.enum';
 import { DEFAULT_GRADER_IMAGE } from './graderImageCatalog';
 
 export {
@@ -7,6 +8,13 @@ export {
   GRADER_IMAGE_CATALOG,
   type ApprovedGraderImage,
 } from './graderImageCatalog';
+
+/** The isolation settings of a config that doesn't have any saved. */
+export const DEFAULT_ISOLATION_SETTINGS = {
+  shareSubmission: false,
+  studentNetwork: StudentNetworkEnum.NONE,
+  studentMemoryMb: 512,
+} as const;
 
 /**
  * The app-wide default config's initial values: exactly how grading worked before
@@ -33,6 +41,7 @@ export const BUILT_IN_GRADER_CONFIG = {
   recordFileOpens: false,
   allowDocker: false,
   dockerImages: null,
+  ...DEFAULT_ISOLATION_SETTINGS,
 } as const;
 
 /** Initial platform-wide caps; platform admins can change them. */

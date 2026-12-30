@@ -23,6 +23,9 @@ relative to `/workspace` and can't leave it.
 | `recordFileOpens` | Also record every file opened. Much slower; for debugging. |
 | `allowDocker` | Give each run its own Docker daemon, so the grader can use `docker` and `docker compose` (see "Docker in runs"). Can't be combined with `recordActivity`. |
 | `dockerImages` | Images loaded into that daemon before the grader starts, one per line (at most 5), by tag (`postgres:17`, not a digest), from a public registry or one the server's admin allows. Ignored, and cleared, when `allowDocker` is off. |
+| `shareSubmission` | Isolated runs only: give the grader a read-only copy of the student's files. It must never import or run them. |
+| `studentNetwork` | Isolated runs only: `NONE` (default), or `GRADER` to put the student's code on the grader's network. |
+| `studentMemoryMb` | Isolated runs only: memory limit of the student's container (default 512). With `memoryMb`, up to the platform's cap. |
 
 On the lab itself (not in `settings`):
 

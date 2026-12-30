@@ -23,6 +23,7 @@ import {
   trimString,
 } from '../../common/validation/validationDecorators';
 import { NetworkAccessEnum } from '../enums/networkAccess.enum';
+import { StudentNetworkEnum } from '../enums/studentNetwork.enum';
 import { APPROVED_GRADER_IMAGES } from '../graderConfigDefaults';
 
 export const MAX_SETUP_COMMAND_LENGTH = 4000;
@@ -219,6 +220,35 @@ export class CreateGraderConfigDto {
   @MaxLength(2000)
   @IsOptional()
   dockerImages?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      "Isolated runs only. Give the grader container a read-only copy of the student's files, for graders that only read them (images, PDFs, source checks). The grader must never import or run them.",
+  })
+  @IsBoolean()
+  @IsOptionalNotNull()
+  shareSubmission?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      "Isolated runs only. What the student's code can reach: nothing, or the grader container's network (the same localhost, and the internet if the grader has it).",
+    enum: StudentNetworkEnum,
+    enumName: 'StudentNetworkEnum',
+  })
+  @IsEnum(StudentNetworkEnum)
+  @IsOptionalNotNull()
+  studentNetwork?: StudentNetworkEnum;
+
+  @ApiPropertyOptional({
+    description:
+      'Isolated runs only. Memory limit in MB of the student container. With memoryMb, up to the platform maximum.',
+  })
+  @Transform(toStrictNumber)
+  @IsInt()
+  @Min(64)
+  @Max(MAX_PG_INT)
+  @IsOptionalNotNull()
+  studentMemoryMb?: number;
 }
 
 export class UpdateGraderConfigDto extends PartialType(CreateGraderConfigDto, {
@@ -266,6 +296,10 @@ export class GraderConfigResponseDto {
   @ApiProperty() recordFileOpens!: boolean;
   @ApiProperty() allowDocker!: boolean;
   @ApiProperty({ type: String, nullable: true }) dockerImages!: string | null;
+  @ApiProperty() shareSubmission!: boolean;
+  @ApiProperty({ enum: StudentNetworkEnum, enumName: 'StudentNetworkEnum' })
+  studentNetwork!: StudentNetworkEnum;
+  @ApiProperty() studentMemoryMb!: number;
   @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: string;
 }
 

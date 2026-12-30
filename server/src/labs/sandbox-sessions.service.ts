@@ -11,6 +11,7 @@ import { EntityManager } from '@mikro-orm/postgresql';
 import type { JwtPayload } from '../common/types/JwtPayload.interface';
 import { User } from '../users/entities/user.entity';
 import { getPlatformSettings } from '../grader-configs/graderConfigStore';
+import { checkIsolation } from '../grader-configs/graderConfigValues';
 import { stackOf } from '../logging/stackOf';
 import { Lab } from './entities/lab.entity';
 import { LabSample } from './entities/lab-sample.entity';
@@ -123,8 +124,15 @@ export class SandboxSessionsService {
     user: JwtPayload,
     sampleId: number,
     stage: SandboxStageEnum = SandboxStageEnum.WORKSPACE,
-    /** The access token's name, when a coding agent starts it. */
-    agentName: string | null = null,
+    {
+      agentName = null,
+      isolated = false,
+    }: {
+      /** The access token's name, when a coding agent starts it. */
+      agentName?: string | null;
+      /** Run the submission in a container of its own. */
+      isolated?: boolean;
+    } = {},
   ): Promise<SandboxSessionDto> {
     const lab = await this.ownedLab(labId, user);
     const sample = await this.em.findOne(LabSample, {
@@ -140,6 +148,10 @@ export class SandboxSessionsService {
       );
     }
     const settings = await getPlatformSettings(this.em);
+    if (isolated) {
+      const problems = checkIsolation(lab.settings, settings);
+      if (problems.length > 0) throw new BadRequestException(problems);
+    }
     if (!settings.sandboxShellEnabled) {
       throw new ForbiddenException('An admin has turned playground shells off');
     }
@@ -169,6 +181,7 @@ export class SandboxSessionsService {
         // Holds this zip if the grader is replaced before the session starts
         graderFileName: lab.graderFileName,
         agentName,
+        isolated,
       });
       await em.persist(created).flush();
       return created;
@@ -331,6 +344,7 @@ function toDto(session: SandboxSession): SandboxSessionDto {
     endReason: session.endReason ?? null,
     error: session.error ?? null,
     stage: session.stage,
+    isolated: session.isolated,
     hasSetupStep: !!session.setupImageTag,
     hasBuildStep: !!session.buildImageTag,
     configSnapshot: session.configSnapshot ?? null,

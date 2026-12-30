@@ -69,6 +69,11 @@ export interface LayerImages {
   runImage: RunImage;
 }
 
+/** The image for an isolated run's student container: everything but the grader. */
+export function studentImageOf(layers: LayerImages): RunImage {
+  return { tag: layers.setupTag ?? layers.platformTag, graderBaked: false };
+}
+
 /** Keeps the start of a build's output, up to a limit. */
 class BuildLog {
   private text = '';

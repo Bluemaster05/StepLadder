@@ -8,6 +8,7 @@ import {
 } from '@mikro-orm/decorators/legacy';
 import { User } from '../../users/entities/user.entity';
 import { GraderConfig } from '../../grader-configs/entities/grader-config.entity';
+import type { GraderCheck } from '../../grader-configs/graderCheck';
 import type { NormalizedGraderSettings } from '../../grader-configs/graderConfigValues';
 
 /**
@@ -24,6 +25,7 @@ export class Lab {
     | 'graderFileName'
     | 'graderOriginalName'
     | 'sourceConfig'
+    | 'graderCheck'
     | 'lastOpenedAt';
 
   @PrimaryKey()
@@ -57,6 +59,10 @@ export class Lab {
   /** The saved config this lab was started from, for "Update config". */
   @ManyToOne(() => GraderConfig, { nullable: true, deleteRule: 'set null' })
   sourceConfig?: Rel<GraderConfig> | null;
+
+  /** The latest finished grader check. It only counts while its fingerprint still fits. */
+  @Property({ type: 'json', nullable: true })
+  graderCheck?: GraderCheck | null;
 
   /** When its owner last opened it in the app; a coding agent using it doesn't count. */
   @Property({ type: 'datetime', nullable: true })

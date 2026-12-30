@@ -40,7 +40,8 @@ class Frames:
 
 /**
  * The student container's only long-lived process. Args, as JSON: socketPath, uid, gid,
- * defaultDir, lifetimeSeconds.
+ * defaultDir, lifetimeSeconds, preparedMark (a file made once the submission was unpacked,
+ * if the grader isn't to have uploaded files).
  *
  * It must never read, write or run anything of the student's as root: every command, and the
  * file copies too, run as the student user, so the kernel does the checking.
@@ -95,11 +96,20 @@ def kill_everything():
         time.sleep(0.005)
 
 
+def prepared_at():
+    try:
+        return os.stat(settings["preparedMark"]).st_ctime_ns
+    except FileNotFoundError:
+        return 0
+
+
 def spawn(request):
     argv = request["argv"]
     if request.get("python"):
         # Our own file copies: not whichever python3 the setup command put on the PATH
         argv = [sys.executable, "-I", "-S", "-c"] + argv
+        if request.get("refuseUploads"):
+            argv.append(str(prepared_at()))
     env = dict(os.environ, PYTHONUNBUFFERED="1")
     env.update(request.get("env") or {})
     return subprocess.Popen(
@@ -396,7 +406,11 @@ except OSError as err:
     sys.exit("Could not write %s: %s" % (path, err.strerror or err))
 `;
 
-/** Prints a file, if it is a regular one. Runs as the student. Args: path, size limit. */
+/**
+ * Prints a file, if it is a regular one. Runs as the student. Args: path, size limit, and
+ * when the submission was unpacked: a file that hasn't changed since is the student's upload.
+ * It goes by time, not content, since a program may write just what the student uploaded.
+ */
 const GET_SCRIPT = String.raw`
 import errno, os, shutil, stat, sys
 
@@ -411,6 +425,9 @@ except OSError as err:
 info = os.fstat(fd)
 if not stat.S_ISREG(info.st_mode):
     sys.exit("%s is not a regular file" % path)
+if info.st_ctime_ns <= int(sys.argv[3]):
+    sys.exit("%s is unchanged from the submission. To read uploaded files, turn on"
+             " Share submission in the grader config" % path)
 if info.st_size > limit:
     sys.exit("%s is larger than %d bytes" % (path, limit))
 with open(fd, "rb") as source:
@@ -590,11 +607,12 @@ def run(options, command):
     fail(answer["problem"])
 
 
-def copy(argv, source, write_stdout, max_output):
+def copy(argv, source, write_stdout, max_output, refuse_uploads=False):
     """Run one of the file scripts as the student. Returns only if it worked."""
     answer = talk(
         {
             "python": True,
+            "refuseUploads": refuse_uploads,
             "argv": argv,
             "timeout": ${COPY_TIMEOUT_SECONDS},
             "maxOutput": max_output,
@@ -645,6 +663,7 @@ def get(options):
             None,
             lambda data: write_all(target, data),
             options.max_size + 1,
+            refuse_uploads=True,
         )
         if answer["stdoutTruncated"] or os.fstat(target).st_size > options.max_size:
             fail("%s is larger than %d bytes" % (options.path, options.max_size), 1)

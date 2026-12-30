@@ -7,8 +7,10 @@ on:
     paths:
       - '.github/workflows/grader-images.yml'
       - 'server/src/grader-configs/graderImageCatalog.ts'
+      - 'server/src/sandbox/graderCheck*.ts'
       - 'server/src/submissions/activityLog.ts'
       - 'server/src/submissions/dockerRunner.ts'
+      - 'server/src/submissions/graderCheckScript.ts'
       - 'server/src/submissions/graderImages*.ts'
       - 'server/src/submissions/gradingPair*.ts'
       - 'server/src/submissions/imageBuildLock.ts'
@@ -47,4 +49,4 @@ jobs:
       - name: Grade in every approved image
         env:
           GRADER_IMAGE_SMOKE: '1'
-        run: yarn test:run src/submissions/graderImages.docker.spec.ts src/submissions/gradingPair.docker.spec.ts
+        run: yarn test:run src/submissions/graderImages.docker.spec.ts src/submissions/gradingPair.docker.spec.ts src/sandbox/graderCheck.docker.spec.ts

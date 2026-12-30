@@ -171,6 +171,9 @@ export class GraderConfigsService implements OnModuleDestroy {
       recordFileOpens: config.recordFileOpens,
       allowDocker: config.allowDocker,
       dockerImages: config.dockerImages ?? null,
+      shareSubmission: config.shareSubmission,
+      studentNetwork: config.studentNetwork,
+      studentMemoryMb: config.studentMemoryMb,
       updatedAt: config.updatedAt.toISOString(),
     };
   }
@@ -322,6 +325,9 @@ export class GraderConfigsService implements OnModuleDestroy {
       recordFileOpens: config.recordFileOpens,
       allowDocker: config.allowDocker,
       dockerImages: config.dockerImages ?? null,
+      shareSubmission: config.shareSubmission,
+      studentNetwork: config.studentNetwork,
+      studentMemoryMb: config.studentMemoryMb,
     };
     return values;
   }

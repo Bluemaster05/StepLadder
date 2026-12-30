@@ -672,6 +672,7 @@ export class GradingRunsService {
       activityBytes: run.activityBytes ?? null,
       activitySummary: run.activitySummary ?? null,
       // TAs don't see grader configs
+      isolated: run.isolated,
       configSnapshot:
         hasRole(user, Role.PLATFORM_ADMIN) || row.course_teacher_id === user.id
           ? (run.configSnapshot ?? null)

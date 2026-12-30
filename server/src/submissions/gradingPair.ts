@@ -3,9 +3,12 @@ import { randomUUID } from 'crypto';
 import { promises as fs } from 'fs';
 import * as path from 'path';
 import { NetworkAccessEnum } from '../grader-configs/enums/networkAccess.enum';
+import { StudentNetworkEnum } from '../grader-configs/enums/studentNetwork.enum';
+import { DEFAULT_ISOLATION_SETTINGS } from '../grader-configs/graderConfigDefaults';
 import type { ResolvedGraderConfig } from '../grader-configs/graderConfigStore';
 import { stackOf } from '../logging/stackOf';
 import {
+  type ContainerOptions,
   getDocker,
   GRADER_SOCKET_DIR,
   GradingContainer,
@@ -20,7 +23,6 @@ const logger = new Logger('GradingPair');
 
 /** On every volume made here, to find ones that couldn't be removed at the time. */
 export const GRADING_VOLUME_LABEL = 'stepladder.grading-volume';
-export const DEFAULT_STUDENT_MEMORY_MB = 512;
 // A pair's volume exists for a moment before its containers do, so new ones are left alone
 const UNUSED_VOLUME_GRACE_MS = 10 * 60_000;
 const COMMAND_FILE_NAME = 'submission';
@@ -36,20 +38,16 @@ export interface GradingPairInput {
    * built into it.
    */
   studentImage: RunImage;
-  studentMemoryMb?: number;
-  /**
-   * Put the student's programs on the grader's network, for graders that make requests to a
-   * student's server. Otherwise they have none.
-   */
-  shareNetwork?: boolean;
+  /** Both containers get these. */
+  container?: Pick<ContainerOptions, 'labels' | 'lifetimeSeconds'>;
 }
 
 /**
  * One grading run in two containers, so nothing a student's program does can reach the
  * grader, its tests or its results.
  *
- * - `grader` has the tests and writes the results. It isn't given the submission (except a
- *   text answer, which is only data).
+ * - `grader` has the tests and writes the results. It isn't given the submission, except a
+ *   text answer, which is only data, or when the config shares the submission.
  * - `student` has the submission. The grader runs things there with the `submission` command,
  *   and gets back only output, exit codes and files it asks for.
  *
@@ -91,25 +89,36 @@ export class GradingPair {
     try {
       // First, since the student container may join its network
       grader = await GradingContainer.start(
-        { ...files, studentZip: null, studentFile: null },
+        config.shareSubmission
+          ? files
+          : { ...files, studentZip: null, studentFile: null },
         config,
         input.graderImage,
-        { pair: { role: 'grader', socketVolume: volume, commandFile } },
+        {
+          ...input.container,
+          pair: { role: 'grader', socketVolume: volume, commandFile },
+        },
       );
       student = await GradingContainer.start(
         files,
         {
           ...config,
-          memoryMb: input.studentMemoryMb ?? DEFAULT_STUDENT_MEMORY_MB,
+          memoryMb:
+            config.studentMemoryMb ??
+            DEFAULT_ISOLATION_SETTINGS.studentMemoryMb,
           networkAccess: NetworkAccessEnum.NONE,
           recordActivity: false,
         },
         input.studentImage,
         {
+          ...input.container,
           pair: {
             role: 'student',
             socketVolume: volume,
-            networkFrom: input.shareNetwork ? grader.id : null,
+            networkFrom:
+              config.studentNetwork === StudentNetworkEnum.GRADER
+                ? grader.id
+                : null,
           },
         },
       );

@@ -116,6 +116,8 @@ export function prepareScriptArgs(
     resultFiles: [config.outputFilePath, config.reportFilePath].filter(
       (file): file is string => !!file,
     ),
+    studentReadOnly: false,
+    preparedMark: null as string | null,
   };
 }
 
@@ -164,8 +166,9 @@ export interface JobFilesInput {
   totalPoints: number;
   config: ResolvedGraderConfig;
   /**
-   * The run uses a GradingPair, so the grader isn't given the student's files and its input
-   * mustn't point to one. A text answer is only data, so it still is.
+   * The run uses a GradingPair, so unless the config shares the submission, the grader isn't
+   * given the student's files and its input mustn't point to one. A text answer is only data,
+   * so it still is.
    */
   isolated?: boolean;
 }
@@ -254,7 +257,7 @@ export async function prepareJobFiles(job: JobFilesInput): Promise<JobFiles> {
         ? containerWorkspacePath(config.reportFilePath)
         : null,
       studentFile:
-        studentFile && !job.isolated
+        studentFile && (!job.isolated || config.shareSubmission)
           ? containerWorkspacePath(
               path.posix.join(config.studentDir, studentFile.name),
             )
