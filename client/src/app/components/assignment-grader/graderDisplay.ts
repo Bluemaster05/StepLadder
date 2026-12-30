@@ -4,6 +4,7 @@ import { formatStepNumber, type StepStatusDisplay } from '@/app/components/assig
 import {
   formatQueuePosition,
   GRADING_STATUS_LABELS,
+  gradingStatusLabel,
   isAutogradeActive,
   type GradingTimeline,
 } from '@/app/components/grading-status';
@@ -83,7 +84,7 @@ export function graderItemStatus(
   }
   if (isAutogradeActive(timeline.status)) {
     return {
-      label: formatQueuePosition(timeline.queuePosition) ?? GRADING_STATUS_LABELS[timeline.status],
+      label: formatQueuePosition(timeline.queuePosition) ?? gradingStatusLabel(timeline, Date.now()),
       variant: 'active',
     };
   }

@@ -240,15 +240,19 @@ describe('SubmissionsService', () => {
         asEntityManager(em),
         expect.objectContaining({ content: '3_7_123.zip' }),
         GradingRunTriggerEnum.SUBMISSION,
-        { graderFileName: 'grader.zip' },
+        { graderFileName: 'grader.zip', queuedAt: expect.any(Date) },
       );
-      expect(queueAdd).toHaveBeenCalledWith('grading', {
-        type: SubmissionTypeEnum.FileUpload,
-        content: '3_7_123.zip',
-        instructorCodeName: 'grader.zip',
-        submissionId: undefined,
-        runId: 99,
-      });
+      expect(queueAdd).toHaveBeenCalledWith(
+        'grading',
+        {
+          type: SubmissionTypeEnum.FileUpload,
+          content: '3_7_123.zip',
+          instructorCodeName: 'grader.zip',
+          submissionId: undefined,
+          runId: 99,
+        },
+        { delay: 0 },
+      );
       expect(run.jobId).toBe('job-1');
       expect(reload).toHaveBeenCalled();
     });
@@ -422,6 +426,75 @@ describe('SubmissionsService', () => {
       },
     );
 
+    describe('when the step has a cooldown', () => {
+      const minutesAgo = (minutes: number) =>
+        new Date(Date.now() - minutes * 60_000);
+
+      // The latest submission is looked up by the solution alone; the pending one by status
+      const lastSubmitted = (createdAt: Date) =>
+        em.findOne.mockImplementation((_entity: unknown, where: object) =>
+          Promise.resolve(
+            'status' in where
+              ? null
+              : Object.assign(new Submission(), { createdAt }),
+          ),
+        );
+
+      beforeEach(() => {
+        stepsFindOne.mockResolvedValue(
+          makeStep({ resubmitCooldownMinutes: 30, submissionType: textType }),
+        );
+        findSolution.mockResolvedValue(makeSolution({ attempts: 1 }));
+      });
+
+      it('refuses another attempt until it ends, without using an attempt', async () => {
+        lastSubmitted(minutesAgo(10));
+        await expect(
+          service.create({ step_id: 3, content: 'x' }, student),
+        ).rejects.toThrow('20 minutes');
+        expect(em.create).not.toHaveBeenCalled();
+      });
+
+      it('takes the attempt once it has ended', async () => {
+        lastSubmitted(minutesAgo(31));
+        await service.create({ step_id: 3, content: 'x' }, student);
+        expect(queueAdd).toHaveBeenCalled();
+      });
+
+      it('does not hold back the first attempt', async () => {
+        findSolution.mockResolvedValue(null);
+        await service.create({ step_id: 3, content: 'x' }, student);
+        expect(queueAdd).toHaveBeenCalled();
+      });
+
+      it('lets platform admins skip it', async () => {
+        lastSubmitted(minutesAgo(1));
+        await service.create({ step_id: 3, content: 'x' }, admin);
+        expect(queueAdd).toHaveBeenCalled();
+      });
+    });
+
+    it('holds the job back when the step delays grading', async () => {
+      stepsFindOne.mockResolvedValue(
+        makeStep({ gradingDelayMinutes: 10, submissionType: textType }),
+      );
+      const due = new Date(Date.now() + 10 * 60_000);
+      vi.mocked(createQueuedRun).mockResolvedValue(
+        Object.assign(new GradingRun(), { id: 99, queuedAt: due }),
+      );
+
+      await service.create({ step_id: 3, content: 'x' }, student);
+
+      const created = em.create.mock.calls.find(([e]) => e === Submission);
+      const { gradingQueuedAt } = created?.[1] as { gradingQueuedAt: Date };
+      expect(gradingQueuedAt.getTime()).toBeGreaterThanOrEqual(
+        due.getTime() - 1000,
+      );
+      const { delay } = queueAdd.mock.calls[0][2] as { delay: number };
+      expect(delay).toBeGreaterThan(9 * 60_000);
+      expect(delay).toBeLessThanOrEqual(10 * 60_000);
+    });
+
     it('allows submitting within granted extra attempts and blocks once exhausted', async () => {
       stepsFindOne.mockResolvedValue(
         makeStep({ max_attempts: 2, submissionType: textType }),
@@ -562,6 +635,7 @@ describe('SubmissionsService', () => {
       expect(queueAdd).toHaveBeenCalledWith(
         'grading',
         expect.objectContaining({ submissionId: 5, runId: 99 }),
+        { delay: 0 },
       );
     });
 

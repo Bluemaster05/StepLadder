@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { CourseRoles } from '../auth/course-roles.decorator';
+import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
 import { CurrentUser } from '../common/decorators/currentUser.decorator';
 import { ErrorResponseDto } from '../common/dto/error-response.dto';
 import { type JwtPayload } from '../common/types/JwtPayload.interface';
@@ -18,7 +19,7 @@ import {
 } from './dto/student-override.dto';
 import { StudentOverridesService } from './student-overrides.service';
 
-/** Only the course's teacher: CourseRoles without a role leaves TAs out. */
+/** Only the course's teacher, unless a route names more: CourseRoles without a role leaves TAs out. */
 @Controller()
 @CourseRoles()
 @ApiParam({ name: 'id', type: Number })
@@ -59,6 +60,20 @@ export class StudentOverridesController {
     @Param('studentId', ParseIntPipe) studentId: number,
   ): Promise<void> {
     return this.studentOverrides.clearExtraAttempts(id, studentId);
+  }
+
+  @Delete('steps/:id/students/:studentId/cooldown')
+  @CourseRoles(CourseMembershipRole.TEACHING_ASSISTANT)
+  @HttpCode(204)
+  @ApiOperation({
+    summary:
+      "End a student's current resubmission cooldown on a step, so they can submit again now",
+  })
+  resetCooldown(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('studentId', ParseIntPipe) studentId: number,
+  ): Promise<void> {
+    return this.studentOverrides.resetCooldown(id, studentId);
   }
 
   @Put('assignments/:id/students/:studentId/due-date-override')

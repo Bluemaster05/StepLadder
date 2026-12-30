@@ -148,6 +148,15 @@ export class StepProgressEntryDto {
   attemptOverride?: AttemptOverrideDto | null;
 
   @ApiProperty({
+    description:
+      "When the step's resubmission cooldown lets this user submit again. Null when they aren't waiting on it.",
+    type: String,
+    format: 'date-time',
+    nullable: true,
+  })
+  cooldownEndsAt!: string | null;
+
+  @ApiProperty({
     description: 'List of past attempts for this step',
     type: [StepAttemptDto],
   })
