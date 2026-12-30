@@ -13,6 +13,7 @@ import { randomUUID } from 'crypto';
 import type { Request, Response } from 'express';
 import { promises as fs } from 'fs';
 import multer, { MulterError } from 'multer';
+import * as path from 'path';
 import { Observable, finalize } from 'rxjs';
 import { getPlatformSettings } from '../../grader-configs/graderConfigStore';
 import { getUploadTempDir } from '../functions/storagePaths';
@@ -124,20 +125,18 @@ export class ZipUploadInterceptor implements NestInterceptor {
     const req = http.getRequest<Request>();
     const res = http.getResponse<Response>();
 
+    const tempDir = getUploadTempDir();
+    const tempName = `${randomUUID()}.upload`;
     const done = this.takeTurn(req);
     try {
-      await this.receive(req, res);
+      await this.receive(req, res, tempDir, tempName);
     } finally {
       done();
     }
 
-    const tempPath = req.file?.path;
     return next.handle().pipe(
-      finalize(() => {
-        if (tempPath) {
-          void fs.rm(tempPath, { force: true });
-        }
-      }),
+      // Gone already when the form had no file, or the handler moved it
+      finalize(() => void fs.rm(path.join(tempDir, tempName), { force: true })),
     );
   }
 
@@ -162,9 +161,13 @@ export class ZipUploadInterceptor implements NestInterceptor {
   }
 
   /** Reads the form: fields into req.body, and the file into the temp folder. */
-  private async receive(req: Request, res: Response): Promise<void> {
+  private async receive(
+    req: Request,
+    res: Response,
+    tempDir: string,
+    tempName: string,
+  ): Promise<void> {
     const { maxUploadMb } = await getPlatformSettings(this.em);
-    const tempDir = getUploadTempDir();
     await fs.mkdir(tempDir, { recursive: true });
 
     let reserved = 0;
@@ -196,7 +199,7 @@ export class ZipUploadInterceptor implements NestInterceptor {
       defParamCharset: 'utf8',
       storage: multer.diskStorage({
         destination: tempDir,
-        filename: (_req, _file, cb) => cb(null, `${randomUUID()}.upload`),
+        filename: (_req, _file, cb) => cb(null, tempName),
       }),
       fileFilter: (_req, _file, cb) => {
         beforeFile().then(
