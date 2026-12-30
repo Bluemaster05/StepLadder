@@ -6106,7 +6106,7 @@ export interface components {
         /** @enum {string} */
         GraderQueueStateEnum: "needs-grading" | "graded";
         /** @enum {string} */
-        GraderQueueSortEnum: "recent" | "assignment" | "step";
+        GraderQueueSortEnum: "recent" | "waiting" | "assignment" | "step";
         /** @enum {string} */
         GradingTypeEnum: "CHECKOFF" | "AUTOGRADE" | "NONE";
         GraderQueueLatestDto: {
@@ -13258,6 +13258,8 @@ export interface operations {
                 assignmentId?: number;
                 /** @description Only this step */
                 stepId?: number;
+                /** @description Only steps a teacher or TA grades by hand */
+                manualOnly?: boolean;
                 /** @description Default needs-grading */
                 state?: components["schemas"]["GraderQueueStateEnum"];
                 /** @description Default recent */

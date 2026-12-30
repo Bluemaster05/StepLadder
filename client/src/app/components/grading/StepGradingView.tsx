@@ -56,6 +56,7 @@ export function StepGradingView({
         label: `Back to ${assignment?.title ?? "assignment"}`,
       }}
       isSingleStep
+      hasManualSteps={!step || step.gradingType?.type === "CHECKOFF"}
     />
   );
 }

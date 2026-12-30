@@ -12,7 +12,7 @@ import type { GradingTimeline } from "@/app/components/grading-status/types";
 import { formatUserName } from "@/lib/userName";
 
 export type GraderFilterTab = "needs-grading" | "graded";
-export type GraderSortOption = "recent" | "step" | "assignment";
+export type GraderSortOption = "recent" | "waiting" | "step" | "assignment";
 
 export interface GradeDraft {
   grade: string;
@@ -37,6 +37,12 @@ export interface GraderFilterOption {
 
 /** The grader's list, the row that is open, and what can be done to it. */
 export interface GraderQueue {
+  /** Only work graded by hand, with new submissions added as they come in */
+  live: boolean;
+  onLiveChange: (live: boolean) => void;
+  /** When live mode last refreshed the list; null when it is off */
+  liveUpdatedAt: number | null;
+
   filterTab: GraderFilterTab;
   onFilterTabChange: (tab: GraderFilterTab) => void;
   sortBy: GraderSortOption;

@@ -39,6 +39,7 @@ export function AssignmentGraderView({ course, assignment, steps, headerLoading,
     <GraderWorkspace
       {...shared}
       headerLoading={headerLoading}
+      hasManualSteps={headerLoading || steps.some((step) => step.gradingType?.type === 'CHECKOFF')}
       courseLabel={label}
       courseTitle={title || course?.title || ''}
       meta={meta}
