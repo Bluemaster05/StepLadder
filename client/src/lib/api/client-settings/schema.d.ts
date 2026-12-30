@@ -1074,6 +1074,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/grader-configs/check-confirmations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Steps graded on a teacher's confirmation about files the grader check could not test, newest first (platform admins and viewers) */
+        get: operations["GraderConfigsController_checkConfirmations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/grader-configs/{id}/export": {
         parameters: {
             query?: never;
@@ -4826,6 +4843,11 @@ export interface components {
              */
             file?: string;
         };
+        /**
+         * @description Whether the grader passed the grader check, so submissions are graded in containers of their own (see StepGraderStateEnum); null without a grader. Only sent to course staff.
+         * @enum {string}
+         */
+        StepGraderStateEnum: "NOT_CHECKED" | "READY" | "WAITING";
         StepResponseDto: {
             /**
              * @description The unique identifier of the step
@@ -4932,6 +4954,8 @@ export interface components {
              * @enum {string}
              */
             gradingNotesFormat?: "RICH_TEXT" | "HTML" | "PLAIN_TEXT";
+            /** @description Whether the grader passed the grader check, so submissions are graded in containers of their own (see StepGraderStateEnum); null without a grader. Only sent to course staff. */
+            graderState?: components["schemas"]["StepGraderStateEnum"] | null;
             /** @description Whether students' submissions are compared with each other. Only sent to course staff. */
             similarityCheckEnabled?: boolean;
             /** @description Share of the class above which shared work is starter code, in percent; null for the default. Only sent to course staff. */
@@ -5191,6 +5215,8 @@ export interface components {
             canEdit: boolean;
             /** @description Autograded steps using this config (for the default: the user's steps without their own config) */
             usageCount: number;
+            /** @description Those that have passed the grader check, whose submissions wait for a new check when these settings change */
+            checkedStepCount: number;
             image: string;
             networkAccess: components["schemas"]["NetworkAccessEnum"];
             timeoutSeconds: number;
@@ -5430,6 +5456,28 @@ export interface components {
             exportedAt?: string;
             config: components["schemas"]["CreateGraderConfigDto"];
         };
+        CheckConfirmationDto: {
+            stepId: number;
+            stepOrder: number;
+            assignmentTitle: string;
+            courseTitle: string;
+            /** @description Null if the account is gone */
+            confirmedByName: string | null;
+            /** Format: date-time */
+            confirmedAt: string;
+            /** @description The files the check could not test (the first 20) */
+            notCovered: string[];
+            notCoveredCount: number;
+        };
+        CheckConfirmationsDto: {
+            /** @description The page returned, from 1 */
+            page: number;
+            pageSize: number;
+            total: number;
+            /** @description At least 1, even with no rows */
+            totalPages: number;
+            items: components["schemas"]["CheckConfirmationDto"][];
+        };
         GraderConfigUsageStepDto: {
             stepId: number;
             stepOrder: number;
@@ -5437,6 +5485,8 @@ export interface components {
             assignmentTitle: string;
             courseId: number;
             courseTitle: string;
+            /** @description Whether its grader passed the grader check; null without a grader */
+            graderState: components["schemas"]["StepGraderStateEnum"] | null;
         };
         GraderConfigUsageDto: {
             /** @description The page returned, from 1 */
@@ -7206,6 +7256,8 @@ export interface components {
             sourceConfigName: string | null;
             /** @description The lab was started from a config this user may overwrite */
             canUpdateSourceConfig: boolean;
+            /** @description Autograded steps using that config that have passed the grader check, whose submissions wait for a new check when its settings change */
+            sourceConfigCheckedStepCount: number;
             samples: components["schemas"]["LabSampleDto"][];
             /** Format: date-time */
             updatedAt: string;
@@ -7463,11 +7515,6 @@ export interface components {
             id: number;
             title: string;
         };
-        /**
-         * @description NOT_CHECKED: submissions share the grader container. READY: its grader passed the grader check, so each submission runs in a container of its own. WAITING: the grader, build command or settings changed since, so submissions wait for a new check.
-         * @enum {string}
-         */
-        StepGraderStateEnum: "NOT_CHECKED" | "READY" | "WAITING";
         LabStepOptionDto: {
             id: number;
             title: string;
@@ -7495,6 +7542,8 @@ export interface components {
             canEdit: boolean;
             /** @description Autograded steps in your courses using it */
             stepCount: number;
+            /** @description Those that have passed the grader check, whose submissions wait for a new check when its settings change */
+            checkedStepCount: number;
             /** @description Settings that differ from the lab's, by label; empty if the same */
             differences: string[];
         };
@@ -11881,6 +11930,40 @@ export interface operations {
                 };
             };
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GraderConfigsController_checkConfirmations: {
+        parameters: {
+            query?: {
+                /** @description Page number, from 1 (default 1) */
+                page?: number;
+                /** @description Rows per page (1-100, default 25) */
+                pageSize?: number;
+                /** @description Course or assignment title, or who confirmed it */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckConfirmationsDto"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

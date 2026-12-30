@@ -18,6 +18,9 @@ import { GraderConfig } from '../src/grader-configs/entities/grader-config.entit
 import { GradingTypeEnum } from '../src/grading-type/enums/gradingType.enum';
 import { SubmissionTypeEnum } from '../src/submission-type/enums/SubmissionType.enum';
 import type { Assignment } from '../src/assignments/entities/assignment.entity';
+import { Course } from '../src/courses/entities/course.entity';
+import { CourseMembership } from '../src/courses/entities/course-membership.entity';
+import { CourseMembershipRole } from '../src/courses/enums/course-membership-role.enum';
 import type { User } from '../src/users/entities/user.entity';
 import { getGradingFilesDir } from '../src/common/functions/storagePaths';
 import { getSystemDefaultConfig } from '../src/grader-configs/graderConfigStore';
@@ -590,6 +593,174 @@ describe('Saving a lab to a step (e2e)', () => {
 
       await passCheck(lab.id);
       expect((await save(lab.id, again)).graderState).toBe('READY');
+    });
+
+    it('shows on step responses to course staff only', async () => {
+      const lab = await labWithGrader();
+      await passCheck(lab.id);
+      const { stepId } = await save(lab.id);
+      const plain = await checkoffStep();
+      const em = t.orm.em.fork();
+      await em.nativeUpdate(Step, { id: stepId }, { isDraft: false });
+      const course = await em.findOneOrFail(Course, assignment.course.id);
+      const ta = await seedUser(em, Role.STUDENT, 'labstep.ta');
+      const student = await seedUser(em, Role.STUDENT, 'labstep.student');
+      for (const [user, role] of [
+        [ta, CourseMembershipRole.TEACHING_ASSISTANT],
+        [student, CourseMembershipRole.STUDENT],
+      ] as const) {
+        em.persist(em.create(CourseMembership, { course, user, role }));
+      }
+      await em.flush();
+
+      for (const agent of [teacher, await loginAs(t.app, ta.email)]) {
+        const one = await agent.get(`/api/steps/${stepId}`).expect(200);
+        expect(one.body).toMatchObject({ graderState: 'READY' });
+        // The config stays an id: looking the state up doesn't load it into the response
+        expect(
+          typeof (one.body as { graderConfig: unknown }).graderConfig,
+        ).toBe('number');
+        const all = await agent
+          .get(`/api/steps?assignmentId=${assignment.id}`)
+          .expect(200);
+        const states = new Map(
+          (all.body as { id: number; graderState: string | null }[]).map(
+            (step) => [step.id, step.graderState],
+          ),
+        );
+        expect(states.get(stepId)).toBe('READY');
+        expect(states.get(plain.id)).toBeNull();
+      }
+
+      const studentAgent = await loginAs(t.app, student.email);
+      const seen = await studentAgent.get(`/api/steps/${stepId}`).expect(200);
+      expect(seen.body).not.toHaveProperty('graderState');
+      expect(seen.body).not.toHaveProperty('graderCheck');
+    });
+
+    it('says which steps a change to the config would hold', async () => {
+      const lab = await labWithGrader();
+      const unchecked = await save(lab.id);
+      await passCheck(lab.id);
+      const { configId } = unchecked;
+      const checked = await save(lab.id, { config: 'existing', configId });
+
+      const config = await teacher
+        .get(`/api/grader-configs/${configId}`)
+        .expect(200);
+      expect(config.body).toMatchObject({ usageCount: 2, checkedStepCount: 1 });
+      const targets = await teacher
+        .get(`/api/labs/${lab.id}/step-targets`)
+        .expect(200);
+      expect(
+        (targets.body as { configs: { id: number }[] }).configs.find(
+          (option) => option.id === configId,
+        ),
+      ).toMatchObject({ stepCount: 2, checkedStepCount: 1 });
+      const fromConfig = await post(
+        teacher,
+        '/api/labs',
+        { name: 'From it', fromConfigId: configId },
+        201,
+      );
+      expect(fromConfig.body).toMatchObject({
+        canUpdateSourceConfig: true,
+        sourceConfigCheckedStepCount: 1,
+      });
+
+      const states = async () => {
+        const usage = await teacher
+          .get(`/api/grader-configs/${configId}/usage`)
+          .expect(200);
+        const { items } = usage.body as {
+          items: { stepId: number; graderState: string }[];
+        };
+        return new Map(items.map((step) => [step.stepId, step.graderState]));
+      };
+      expect((await states()).get(unchecked.stepId)).toBe('NOT_CHECKED');
+      expect((await states()).get(checked.stepId)).toBe('READY');
+
+      await teacher
+        .patch(`/api/grader-configs/${configId}`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .send({ memoryMb: 300 })
+        .expect(200);
+      expect((await states()).get(checked.stepId)).toBe('WAITING');
+    });
+
+    it('lists confirmations to platform admins and viewers', async () => {
+      const lab = await labWithGrader();
+      const url = '/api/grader-configs/check-confirmations';
+      const confirmedAt = (day: number) => ({
+        notCovered: ['main.go'],
+        notCoveredCount: 25,
+        confirmation: {
+          userId: teacherUser.id,
+          at: `2026-01-0${day}T00:00:00.000Z`,
+        },
+      });
+      await passCheck(lab.id, confirmedAt(1));
+      const older = await save(lab.id);
+      await passCheck(lab.id, confirmedAt(2));
+      const newer = await save(lab.id);
+      // One that needed no confirmation is left out
+      await passCheck(lab.id);
+      await save(lab.id);
+
+      const em = t.orm.em.fork();
+      const list = async (agent: Agent, query: object = {}) =>
+        (await agent.get(url).query(query).expect(200)).body as {
+          total: number;
+          totalPages: number;
+          items: object[];
+        };
+      for (const role of [
+        Role.PLATFORM_ADMIN,
+        [Role.STUDENT, Role.PLATFORM_VIEWER],
+      ]) {
+        const user = await seedUser(em, role, 'labstep.platform');
+        const agent = await loginAs(t.app, user.email);
+        const all = await list(agent);
+        expect(all.total).toBe(2);
+        expect(all.items).toMatchObject([
+          {
+            stepId: newer.stepId,
+            courseTitle: 'Intro to Python',
+            assignmentTitle: 'Loops',
+            confirmedByName: 'Test User',
+            confirmedAt: '2026-01-02T00:00:00.000Z',
+            notCovered: ['main.go'],
+            notCoveredCount: 25,
+          },
+          { stepId: older.stepId },
+        ]);
+        expect(await list(agent, { page: 2, pageSize: 1 })).toMatchObject({
+          total: 2,
+          totalPages: 2,
+          items: [{ stepId: older.stepId }],
+        });
+        expect((await list(agent, { search: 'PYTHON' })).total).toBe(2);
+        expect((await list(agent, { search: 'labstep.teacher' })).total).toBe(
+          2,
+        );
+        // Taken literally, not as a pattern
+        expect((await list(agent, { search: '%' })).total).toBe(0);
+        await agent.get(url).query({ pageSize: 1000 }).expect(400);
+      }
+      await teacher.get(url).expect(403);
+
+      // Still listed, without a name, when the account is gone
+      await passCheck(lab.id, {
+        ...confirmedAt(3),
+        confirmation: { userId: 999999, at: '2026-01-03T00:00:00.000Z' },
+      });
+      const orphan = await save(lab.id);
+      const admin = await seedUser(em, Role.PLATFORM_ADMIN, 'labstep.admin');
+      const { items } = await list(await loginAs(t.app, admin.email));
+      expect(items[0]).toMatchObject({
+        stepId: orphan.stepId,
+        confirmedByName: null,
+      });
     });
   });
 });

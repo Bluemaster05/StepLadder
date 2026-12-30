@@ -24,11 +24,9 @@ import {
 import {
   graderFingerprint,
   isUsableCheck,
-  stepGraderState,
   type GraderCheck,
 } from '../grader-configs/graderCheck';
 import { StepGraderStateEnum } from '../grader-configs/enums/stepGraderState.enum';
-import { gradingFileSha256 } from '../grader-images/graderImageRows';
 import {
   checkGraderSettings,
   pickGraderSettings,
@@ -40,6 +38,7 @@ import { Assignment } from '../assignments/entities/assignment.entity';
 import { Course } from '../courses/entities/course.entity';
 import { assertCourseNotArchived } from '../courses/archivedCourse';
 import { Step } from '../steps/entities/step.entity';
+import { graderStatesOf } from '../steps/stepGraderStates';
 import { StepsService } from '../steps/steps.service';
 import { orderByLastVisit } from '../courses/orderByLastVisit';
 import { stackOf } from '../logging/stackOf';
@@ -119,6 +118,7 @@ export class LabStepsService {
         isLabSource: lab.sourceConfig?.id === config.id,
         canEdit: config.canEdit,
         stepCount: config.usageCount,
+        checkedStepCount: config.checkedStepCount,
         differences: settingsDifferences(lab.settings, config),
       })),
       courses: courses.map(({ id, title }) => ({ id, title })),
@@ -173,10 +173,10 @@ export class LabStepsService {
     );
     const submissions = await this.submissionCounts(steps.map((s) => s.id));
     const defaultConfig = await getSystemDefaultConfig(this.em);
-    const states = new Map<number, StepGraderStateEnum>();
-    for (const step of steps) {
-      states.set(step.id, await this.stateOf(step));
-    }
+    const states = await graderStatesOf(
+      this.em,
+      steps.map((step) => step.id),
+    );
     return steps.map((step) => {
       const autograded = step.gradingType.type === GradingTypeEnum.AUTOGRADE;
       const config = step.graderConfig ?? defaultConfig;
@@ -289,13 +289,9 @@ export class LabStepsService {
         created: target.kind === 'new',
         configId: saved.id,
         configName: saved.name,
-        graderState: await this.stateOf(
-          await this.em.findOneOrFail(
-            Step,
-            { id: step.id },
-            { populate: ['graderConfig'] },
-          ),
-        ),
+        graderState:
+          (await graderStatesOf(this.em, [step.id])).get(step.id) ??
+          StepGraderStateEnum.NOT_CHECKED,
       };
     } catch (err) {
       await this.undo(user, createdStepId, createdConfig, overwritten);
@@ -389,21 +385,6 @@ export class LabStepsService {
       check.fingerprint ===
       graderFingerprint(check.graderSha256, lab.buildCommand, config);
     return same ? check : undefined;
-  }
-
-  /** With the step's config loaded. */
-  private async stateOf(step: Step): Promise<StepGraderStateEnum> {
-    // Most steps, so the rest isn't looked up for them
-    if (!step.graderCheck) return StepGraderStateEnum.NOT_CHECKED;
-    return stepGraderState(
-      step,
-      step.graderConfig ?? (await getSystemDefaultConfig(this.em)),
-      await getPlatformSettings(this.em),
-      () =>
-        step.gradingFileSha256
-          ? Promise.resolve(step.gradingFileSha256)
-          : gradingFileSha256(step.gradingFileName ?? ''),
-    );
   }
 
   private async resolveTarget(

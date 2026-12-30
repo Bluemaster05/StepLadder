@@ -97,6 +97,11 @@ export class LabStepConfigOptionDto {
   @ApiProperty({ description: 'Autograded steps in your courses using it' })
   stepCount!: number;
   @ApiProperty({
+    description:
+      'Those that have passed the grader check, whose submissions wait for a new check when its settings change',
+  })
+  checkedStepCount!: number;
+  @ApiProperty({
     type: [String],
     description:
       "Settings that differ from the lab's, by label; empty if the same",

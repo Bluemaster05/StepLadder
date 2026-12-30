@@ -13,6 +13,7 @@ import type {
   LabStepOptionDto,
   SavedLabToStepDto,
 } from '@/lib/api/labs.api';
+import { plural } from './types';
 import styles from './playground.module.css';
 
 export type SaveToStepTargetMode = 'existing' | 'new';
@@ -26,6 +27,8 @@ export interface SaveToStepForm {
   hasBuildCommand: boolean;
   graderName: string;
   hasGrader: boolean;
+  /** The lab's grader and settings have passed the grader check. */
+  hasPassedCheck: boolean;
   courses: LabStepCourseOptionDto[];
   configs: LabStepConfigOptionDto[];
   /** The picked course's assignments; null while they load */
@@ -71,8 +74,6 @@ export interface SaveToStepModalProps {
   /** Where the saved step can be seen. */
   assignmentHref: (courseId: number, assignmentId: number) => string;
 }
-
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 function stepLabel(step: LabStepOptionDto): string {
   const how = step.autograded ? `autograded${step.configName ? `, ${step.configName}` : ''}` : 'not autograded';
@@ -286,6 +287,8 @@ export function SaveToStepModal({ isOpen, onClose, form, assignmentHref }: SaveT
                 </div>
               </fieldset>
 
+              <CheckOutcome form={form} />
+
               {form.error && (
                 <p className={`${modalStyles.modalSubtext} ${styles.resultError}`} role="alert">
                   {form.error}
@@ -304,6 +307,31 @@ export function SaveToStepModal({ isOpen, onClose, form, assignmentHref }: SaveT
           </>
         )}
       </form>
+    </div>
+  );
+}
+
+/** What saving means for how the step's submissions are graded. */
+function CheckOutcome({ form }: { form: SaveToStepForm }) {
+  if (form.targetMode === 'existing' && !form.step) return null;
+  const keepsSettings = form.configMode === 'new' || form.updateConfig || form.config?.differences.length === 0;
+  if (form.hasPassedCheck && keepsSettings) return null;
+  const goesOnHold = form.targetMode === 'existing' && form.step?.graderState !== 'NOT_CHECKED';
+  return (
+    <div
+      className={`${configStyles.callout} ${goesOnHold ? configStyles.calloutWarning : ''} ${styles.saveToStepCallout}`}
+      role="note"
+    >
+      {/* COPY-AUDIT: claude-opus */}
+      <span className={configStyles.calloutTitle}>
+        {goesOnHold ? 'New submissions will wait' : 'The step will need conversion'}
+      </span>
+      <span>
+        {/* COPY-AUDIT: claude-opus */}
+        {form.hasPassedCheck
+          ? "The grader check passed with the lab's settings, not this config's."
+          : "This grader hasn't passed the grader check."}
+      </span>
     </div>
   );
 }
@@ -368,6 +396,8 @@ function ExistingConfigFields({ form }: { form: SaveToStepForm }) {
   // The step being saved to doesn't count as another step
   const savingToUser = form.targetMode === 'existing' && !!config && form.step?.configId === config.id;
   const others = config ? Math.max(0, config.stepCount - (savingToUser ? 1 : 0)) : 0;
+  const savingToChecked = savingToUser && form.step?.graderState !== 'NOT_CHECKED';
+  const othersChecked = config ? Math.max(0, config.checkedStepCount - (savingToChecked ? 1 : 0)) : 0;
   return (
     <div className={configStyles.checkboxNested}>
       <div className={configStyles.field}>
@@ -403,6 +433,13 @@ function ExistingConfigFields({ form }: { form: SaveToStepForm }) {
                   ? `${plural(others, 'other step uses', 'other steps use')} it and will grade with these settings too.`
                   : 'No other step uses it.'}
               </span>
+              {othersChecked > 0 && (
+                <span className={`${configStyles.hint} ${configStyles.checkboxHint}`}>
+                  {/* COPY-AUDIT: claude-opus */}
+                  {plural(othersChecked, 'of them has', 'of them have')} passed the grader check, and new submissions
+                  there wait until {othersChecked === 1 ? 'it passes' : 'each passes'} again.
+                </span>
+              )}
               {!form.updateConfig && (
                 <span className={configStyles.hint}>
                   If not updated, the step will grade with {config.name}&apos;s existing settings.
@@ -442,6 +479,14 @@ function SavedBody({
         <p className={configStyles.hint}>
           Its grader image builds in the background.
           {saved.created && ' Publish the step from the assignment when it is ready.'}
+        </p>
+        <p className={configStyles.hint}>
+          {/* COPY-AUDIT: claude-opus */}
+          {saved.graderState === 'READY'
+            ? 'Student code runs in its own container.'
+            : saved.graderState === 'WAITING'
+              ? 'New submissions wait until its grader passes the check.'
+              : 'It needs conversion: its grader has not passed the check.'}
         </p>
       </div>
       <div className={modalStyles.modalActions}>

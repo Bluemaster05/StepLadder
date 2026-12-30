@@ -2,8 +2,8 @@
 
 A step whose grader passed the **grader check** grades each submission in a container of its
 own. Every other step still runs the grader and the submission in one container, as the same
-user, so a submission there can rewrite its own results. The web app doesn't have the new
-settings or the check yet; until then they are in the API.
+user, so a submission there can rewrite its own results. The web app marks those steps
+**Needs conversion**.
 
 ## How it works
 
@@ -23,7 +23,7 @@ command reports the run as lost.
 
 ## Settings
 
-On grader configs and labs, and only used by isolated runs:
+On grader configs and labs (the **Student code** tab), and only used by isolated runs:
 
 | Setting | Default | |
 | --- | --- | --- |
@@ -35,7 +35,7 @@ Graders with "Allow Docker" can't be isolated yet.
 
 ## The grader check
 
-`POST /api/labs/:id/check` with a sample whose expected score is the lab's total points. The
+**Run check** on a playground's Config tab, or `POST /api/labs/:id/check`, with a sample whose expected score is the lab's total points. The
 result is the lab's `graderCheck` once the run finishes. It passes when:
 
 1. The sample gets full credit in an isolated run.
@@ -53,10 +53,14 @@ then on. The check holds for one grader zip, build command and set of settings
 (`graderFingerprint`). After any change to those, including an edit to a config several steps
 share, new submissions **wait in the queue**, looking again every minute, until a checked
 grader is saved to the step. They never go back to one container. Steps say which it is with
-`graderState`: `NOT_CHECKED`, `READY` or `WAITING`. Copies and imports of a step need a check
-of their own.
+`graderState`: `NOT_CHECKED` ("Needs conversion"), `READY` or `WAITING` ("Submissions on hold").
+Only course staff get it. Copies and imports of a step need a check of their own.
 
-To try a grader first, start a playground run or shell with `isolated: true`. Terminals open in
+Platform admins and viewers see the confirmations under **Grader configs**
+(`GET /api/grader-configs/check-confirmations`).
+
+To try a grader first, tick **Run student code in its own container** for a playground run or
+shell (`isolated: true`). A grading run's page says whether it was isolated. Terminals open in
 the grader's container.
 
 ## The `submission` command

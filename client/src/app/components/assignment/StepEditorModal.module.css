@@ -456,6 +456,21 @@
   color: var(--accent);
 }
 
+.graderStateNote {
+  grid-column: 1 / -1;
+  padding: 10px 14px;
+  background-color: var(--inset);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.graderStateNote a {
+  color: var(--accent);
+}
+
 /* ---------- Error ---------- */
 
 .errorMessage {

@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  checkLabGrader,
+  confirmLabCheck,
   deleteLabSample,
   getLab,
   labGraderUrl,
@@ -12,6 +14,7 @@ import {
   uploadLabGrader,
   type LabDto,
 } from '@/lib/api/labs.api';
+import type { ApiResponse } from '@/lib/api/types/ApiResponse.type';
 import { getGraderLimits, type GraderLimitsDto } from '@/lib/api/grader-configs.api';
 import type { GraderConfigDraft, GraderConfigTab } from '@/app/components/grader-configs/types';
 import {
@@ -62,6 +65,9 @@ export function useLab(labId: number, onSaved?: (lab: LabDto) => void) {
   const [saving, setSaving] = useState(false);
   const [uploadingGrader, setUploadingGrader] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [confirmingCheck, setConfirmingCheck] = useState(false);
+  // Null until chosen: a grader that has been checked or run isolated keeps running that way
+  const [chosenIsolated, setChosenIsolated] = useState<boolean | null>(null);
   const [busySampleId, setBusySampleId] = useState<number | null>(null);
   const [savingConfig, setSavingConfig] = useState(false);
   const [isAddSampleOpen, setIsAddSampleOpen] = useState(false);
@@ -209,13 +215,18 @@ export function useLab(labId: number, onSaved?: (lab: LabDto) => void) {
     [labId]
   );
 
-  const onRun = useCallback(
-    async (sampleIds?: number[]) => {
+  const isolated =
+    chosenIsolated ??
+    Boolean(lab && (lab.graderCheck || lab.samples.some((sample) => sample.latestRun?.isolated)));
+
+  /** Saves the settings, starts something on the lab, then shows it. */
+  const start = useCallback(
+    async (request: () => Promise<ApiResponse<unknown>>) => {
       actionError.clear();
       if (!(await saveIfDirty())) return;
       setStarting(true);
       try {
-        const res = await runLab(labId, sampleIds);
+        const res = await request();
         if (!res.success) {
           actionError.show(res.error.message);
           return;
@@ -227,8 +238,30 @@ export function useLab(labId: number, onSaved?: (lab: LabDto) => void) {
         setStarting(false);
       }
     },
-    [labId, saveIfDirty, reload]
+    [saveIfDirty, reload]
   );
+
+  /** `asIsolated` runs it that way whatever is chosen, e.g. to repeat an earlier run. */
+  const onRun = useCallback(
+    (sampleIds?: number[], asIsolated = isolated) => void start(() => runLab(labId, sampleIds, asIsolated)),
+    [labId, isolated, start]
+  );
+
+  const onCheck = useCallback((sampleId: number) => void start(() => checkLabGrader(labId, sampleId)), [labId, start]);
+
+  const onConfirmCheck = useCallback(async () => {
+    actionError.clear();
+    setConfirmingCheck(true);
+    try {
+      const res = await confirmLabCheck(labId);
+      if (res.success) applyLab(res.data);
+      else actionError.show(res.error.message);
+    } catch {
+      actionError.show(SERVER_UNREACHABLE_MESSAGE);
+    } finally {
+      setConfirmingCheck(false);
+    }
+  }, [labId, applyLab]);
 
   const onDeleteSample = useCallback(
     async (sampleId: number) => {
@@ -291,7 +324,13 @@ export function useLab(labId: number, onSaved?: (lab: LabDto) => void) {
     uploadingGrader,
     graderUrl: lab?.hasGrader ? labGraderUrl(labId) : null,
     runHref: (runId: number) => labRunHref(labId, runId),
-    onRun: (sampleIds?: number[]) => void onRun(sampleIds),
+    onRun,
+    isolated,
+    onIsolatedChange: setChosenIsolated,
+    onCheck,
+    checking: lab?.samples.some((s) => s.latestRun?.isCheck && isLabRunActive(s.latestRun)) ?? false,
+    onConfirmCheck: () => void onConfirmCheck(),
+    confirmingCheck,
     starting,
     onDeleteSample: (sampleId: number) => void onDeleteSample(sampleId),
     busySampleId,

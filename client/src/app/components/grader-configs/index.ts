@@ -3,6 +3,7 @@ export * from './capacity';
 export * from './CapacityCalculatorModal';
 export * from './GraderConfigSelect';
 export * from './GraderConfigsListView';
+export * from './CheckConfirmationsPanel';
 export * from './GraderConfigFormView';
 export * from './GraderConfigFields';
 export * from './GraderConfigDetailView';

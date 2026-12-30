@@ -457,6 +457,11 @@ export class LabDto {
     description: 'The lab was started from a config this user may overwrite',
   })
   canUpdateSourceConfig!: boolean;
+  @ApiProperty({
+    description:
+      'Autograded steps using that config that have passed the grader check, whose submissions wait for a new check when its settings change',
+  })
+  sourceConfigCheckedStepCount!: number;
   @ApiProperty({ type: () => [LabSampleDto] }) samples!: LabSampleDto[];
   @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: string;
   @ApiProperty({

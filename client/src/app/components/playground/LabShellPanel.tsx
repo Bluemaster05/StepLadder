@@ -31,6 +31,9 @@ export interface LabShellPanelProps {
   /** The step a new shell starts at. */
   startStage: SandboxStage;
   onSelectStartStage: (stage: SandboxStage) => void;
+  /** Whether a new shell keeps student code in its own container. */
+  isolated: boolean;
+  onIsolatedChange: (isolated: boolean) => void;
   /** Which steps the lab's current settings have, for starting a new shell. */
   labSteps: { setup: boolean; build: boolean };
 
@@ -159,6 +162,15 @@ export function LabShellPanel(props: LabShellPanelProps) {
               ))}
             </select>
           </label>
+          <label className={`${configStyles.checkboxOption} ${styles.shellIsolatedOption}`}>
+            <input
+              type="checkbox"
+              checked={props.isolated}
+              onChange={(e) => props.onIsolatedChange(e.target.checked)}
+            />
+            {/* COPY-AUDIT: claude-opus */}
+            Run student code in its own container
+          </label>
           <button
             type="button"
             className={`${configStyles.button} ${configStyles.buttonPrimary}`}
@@ -184,6 +196,8 @@ export function LabShellPanel(props: LabShellPanelProps) {
         <div>
           <h2 id="shell-title" className={configStyles.sectionTitle}>
             Shell on {session.sampleName}
+            {/* COPY-AUDIT: claude-opus */}
+            {session.isolated && <span className={configStyles.tag}>Isolated</span>}
             {session.agentName && (
               <span className={configStyles.tag} title="Opened by a coding agent with this access token">
                 agent: {session.agentName}
@@ -359,6 +373,12 @@ export function LabShellPanel(props: LabShellPanelProps) {
             />
           </div>
         ))
+      )}
+      {session.isolated && (
+        <p className={configStyles.hint}>
+          {/* COPY-AUDIT: claude-opus */}
+          Terminals open in the grader&apos;s container. Student code runs through the <code>submission</code> command.
+        </p>
       )}
       <p className={configStyles.hint}>
         Only /workspace and /tmp are writable. Install packages via the setup command.

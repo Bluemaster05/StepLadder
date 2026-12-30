@@ -15,6 +15,7 @@ import type {
 } from '@/lib/api/labs.api';
 import {
   GRADER_CONFIG_TABS,
+  STUDENT_DEFAULTS,
   draftProblems,
   draftToSettings,
   type GraderConfigDraft,
@@ -28,6 +29,8 @@ import type {
   ShellConnection,
   ShellConnectionState,
 } from '@/lib/api/sandbox-sessions.api';
+
+export type LabGraderCheckDto = NonNullable<LabDto['graderCheck']>;
 
 export type {
   LabCheckpointDto,
@@ -43,6 +46,8 @@ export type {
   LabSettingsResponseDto,
   LabSummaryDto,
 };
+
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 export const PLAYGROUND_PATH = '/teacher/playground';
 
@@ -108,6 +113,9 @@ export function labToDraft(lab: LabDto): LabDraft {
       recordFileOpens: s.recordFileOpens,
       allowDocker: s.allowDocker,
       dockerImages: s.dockerImages ?? '',
+      shareSubmission: s.shareSubmission ?? STUDENT_DEFAULTS.shareSubmission,
+      studentUsesNetwork: (s.studentNetwork ?? STUDENT_DEFAULTS.studentNetwork) === 'GRADER',
+      studentMemoryMb: String(s.studentMemoryMb ?? STUDENT_DEFAULTS.studentMemoryMb),
     },
     buildCommand: lab.buildCommand ?? '',
     totalPoints: String(lab.totalPoints),
@@ -187,6 +195,35 @@ export function formatScore(score: number): string {
 export function scoreMatchesExpected(run: LabRunSummaryDto | null, expected: number | null): boolean | null {
   if (expected === null || !run || run.status !== 'GRADED' || run.score === null) return null;
   return Math.abs(run.score - expected) < 1e-9;
+}
+
+/**
+ * The samples a grader check can run: ones that expect full marks. A text answer has no source
+ * file for the check to add its code to, so with sharing on it needs a file.
+ */
+export function checkableSamples(samples: LabSampleDto[], draft: LabDraft): LabSampleDto[] {
+  const points = Number(draft.totalPoints);
+  return samples.filter(
+    (sample) => sample.expectedScore === points && !(draft.config.shareSubmission && sample.kind === 'TEXT')
+  );
+}
+
+/** Where a lab's grader stands with the grader check. */
+export type LabCheckStatus = 'NONE' | 'OUTDATED' | 'FAILED' | 'UNCONFIRMED' | 'PASSED';
+
+export function labCheckStatus(check: LabGraderCheckDto | null): LabCheckStatus {
+  if (!check) return 'NONE';
+  if (!check.isCurrent) return 'OUTDATED';
+  if (!check.passed) return 'FAILED';
+  return check.needsConfirmation ? 'UNCONFIRMED' : 'PASSED';
+}
+
+/** What a run was, beyond a plain one: "check" (always isolated), "isolated" or nothing. */
+export function runKindLabel(run: Pick<LabRunSummaryDto, 'isCheck' | 'isolated'>): string | null {
+  // COPY-AUDIT: claude-opus
+  if (run.isCheck) return 'Grader check';
+  // COPY-AUDIT: claude-opus
+  return run.isolated ? 'Isolated' : null;
 }
 
 /** What the workspace browser shows: one checkpoint, or the changes between them. */
@@ -322,6 +359,23 @@ const SETTING_ROWS: SettingRow[] = [
   { label: 'Record activity', value: (s) => (s.recordActivity ? (s.recordFileOpens ? 'Yes, with file opens' : 'Yes') : 'No') },
   { label: 'Docker', value: (s) => (s.allowDocker ? 'Allowed' : 'No') },
   { label: 'Docker images', value: (s) => s.dockerImages ?? '' },
+  // Runs from before these settings existed used the defaults
+  // COPY-AUDIT: claude-opus
+  {
+    label: 'Student memory limit',
+    value: (s) => `${s.studentMemoryMb ?? STUDENT_DEFAULTS.studentMemoryMb} MB`,
+  },
+  // COPY-AUDIT: claude-opus
+  {
+    label: 'Student network',
+    value: (s) =>
+      (s.studentNetwork ?? STUDENT_DEFAULTS.studentNetwork) === 'GRADER' ? "The grader's network" : 'No network access',
+  },
+  // COPY-AUDIT: claude-opus
+  {
+    label: 'Submitted files',
+    value: (s) => (s.shareSubmission ? 'Shared with the grader' : 'Not shared with the grader'),
+  },
 ];
 
 export interface SettingsComparisonRow {

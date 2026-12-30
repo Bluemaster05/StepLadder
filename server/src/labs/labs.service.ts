@@ -39,6 +39,8 @@ import { GradingStatusEnum } from '../submissions/enums/gradingStatus.enum';
 import { currentLogContext } from '../logging/logContext';
 import { stackOf } from '../logging/stackOf';
 import { queuePositions } from '../common/functions/queuePositions';
+import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
+import { Step } from '../steps/entities/step.entity';
 import { Lab } from './entities/lab.entity';
 import { LabSample } from './entities/lab-sample.entity';
 import { LabRun } from './entities/lab-run.entity';
@@ -816,6 +818,8 @@ export class LabsService {
     );
     const latest = await this.latestRuns(lab.id);
     const source = lab.sourceConfig ?? null;
+    const canUpdateSourceConfig =
+      !!source && !source.isSystemDefault && source.owner?.id === user.id;
     return {
       id: lab.id,
       name: lab.name,
@@ -826,8 +830,14 @@ export class LabsService {
       graderOriginalName: lab.graderOriginalName ?? null,
       sourceConfigId: source?.id ?? null,
       sourceConfigName: source?.name ?? null,
-      canUpdateSourceConfig:
-        !!source && !source.isSystemDefault && source.owner?.id === user.id,
+      canUpdateSourceConfig,
+      sourceConfigCheckedStepCount: canUpdateSourceConfig
+        ? await this.em.count(Step, {
+            graderConfig: source.id,
+            graderCheck: { $ne: null },
+            gradingType: { type: GradingTypeEnum.AUTOGRADE },
+          })
+        : 0,
       samples: samples.map((sample) =>
         this.toSampleDto(sample, latest.get(sample.id) ?? null),
       ),
