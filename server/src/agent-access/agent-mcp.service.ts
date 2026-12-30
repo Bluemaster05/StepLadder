@@ -166,7 +166,7 @@ const settingsShape = {
     .boolean()
     .optional()
     .describe(
-      'Run a Docker daemon in each run (docker / docker compose work); needs Sysbox on the server',
+      "Give the grader a Docker daemon (docker / docker compose work); needs Sysbox on the server. Student code can't use it. Never start a student's Compose file: it can mount the grader's folders",
     ),
   dockerImages: z
     .string()

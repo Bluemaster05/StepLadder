@@ -282,7 +282,7 @@ else:
             pair,
             'ls; submission run -- ls; docker info >/dev/null && echo up',
           ),
-        ).toBe('teachers\nhello.txt\nup');
+        ).toBe('out\nstudent\nteachers\nhello.txt\nup');
       });
     });
 

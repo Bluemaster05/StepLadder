@@ -72,6 +72,27 @@ yarn next dev
 
 The app should now be running on `http://localhost:3000`.
 
+## Graders
+
+Student code runs in a container of its own, where it can't reach the grader, its tests or the
+grade. The grader calls it with the `submission` import or command:
+
+```python
+from stepladder import submission
+
+passed = submission.call("solution.py", "power", 2, 5) == 32
+```
+
+A step works this way once its grader passes the **grader check** in the playground. Until then it
+shows "Needs conversion" and runs everything in one container.
+
+- [docs/WritingGraders.md](docs/WritingGraders.md): write a grader, or convert an old one
+- [TestProjects](TestProjects/README.md): complete graders in Python, TypeScript and Go, and one for a web service
+- [docs/AgentAccess.md](docs/AgentAccess.md): let a coding agent build and test graders over MCP. Its
+  guides are in [server/agent-docs](server/agent-docs), and [submission.md](server/agent-docs/submission.md)
+  has every language
+- [docs/GradingIsolation.md](docs/GradingIsolation.md): how it works inside
+
 ## Branches and CI
 
 Branch off `develop` and open pull requests into it. `main` only gets releases: see [docs/Branching.md](docs/Branching.md).

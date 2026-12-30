@@ -28,6 +28,8 @@ Plan for 4 GB of memory or more and 40 GB of free disk. The grader images alone 
 
 2. **Install Sysbox**, if grader configs will use "Allow Docker". Follow
    [its package instructions](https://github.com/nestybox/sysbox/blob/master/docs/user-guide/install-package.md).
+   Use Ubuntu 24.04 if you can: on 26.04 Sysbox 0.7.2 can't start containers
+   ([issue 1005](https://github.com/nestybox/sysbox/issues/1005)).
    Do it now: its installer needs every container removed first. It must be **0.7.2 or newer**,
    which their instructions may not link to: take the package from
    [their releases](https://github.com/nestybox/sysbox/releases). In older ones a student's program

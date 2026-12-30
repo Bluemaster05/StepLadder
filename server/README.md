@@ -67,8 +67,14 @@ plus what grading needs (`python3`, `strace` and a `node` user with uid 1000), d
 `src/submissions/graderImages.ts`. The worker builds any missing ones on startup, which needs
 internet access and several GB of downloads the first time; changing a Dockerfile there makes
 the next run build a new image. To check every image can really grade, run
-`GRADER_IMAGE_SMOKE=1 yarn vitest run src/submissions/graderImages.docker.spec.ts` (needs Docker). Saved activity logs (for grader configs with the activity log
+`GRADER_IMAGE_SMOKE=1 yarn test:run docker.spec` (needs Docker). Saved activity logs (for grader configs with the activity log
 on) are kept under `STORAGE_DIR/activity-logs` and deleted with their runs.
+
+Once a step's grader has passed the grader check, each run uses two containers: one for the grader
+and one for the submission, so a run needs the config's memory limit plus its student memory limit.
+See [docs/GradingIsolation.md](../docs/GradingIsolation.md). Graders reach the submission through the
+`submission` command and imports in `grader-tools/`. After changing the Java or .NET import's source,
+run `yarn imports:build` (needs Docker) and commit the result.
 
 Grader configs can allow Docker inside grading runs ("Allow Docker in grading runs" on the
 Setup tab). That needs [Sysbox](https://github.com/nestybox/sysbox) installed on the Docker host
