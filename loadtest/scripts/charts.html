@@ -155,7 +155,7 @@ function drawBars(box, chart) {
   const many = chart.series.length;
   const thick = many > 1 ? 13 : 18;
   const band = many * (thick + 2) + 14;
-  const left = Math.min(W * 0.36, 16 + 6.3 * Math.max(...chart.groups.map((g) => g[0].length)));
+  const left = Math.min(W * 0.48, 16 + 6.3 * Math.max(...chart.groups.map((g) => g[0].length)));
   const right = 62;
   const H = chart.groups.length * band + 4;
   const max = Math.max(...chart.groups.flatMap((g) => g[1].filter((v) => v !== null)), 0.0001);

@@ -22,7 +22,7 @@ project grader (`cryoerp`) 24 s, page data 8 ms.
 
 How long submissions waited to start grading, typical and longest:
 
-| Students | 1 slot (old install default) | 4 / 2 / 1.5 CPU (recommended) | 6 / 3 / 2 CPU |
+| Students | 1 slot (old install default) | 4 / 2 / 1.5 CPU (recommended then) | 6 / 3 / 2 CPU |
 | --- | --- | --- | --- |
 | 40, the expected peak | 8.4 min, 11 min | 0 s, 16 s | 0 s, 15 s |
 | 120 | 11.8 min, 21.6 min, not all graded | 4.7 min, 6.9 min | 4.2 min, 6.3 min |

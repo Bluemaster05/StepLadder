@@ -72,18 +72,21 @@ Plan for 4 GB of memory or more and 40 GB of free disk. The grader images alone 
 
 ## Choosing the limits
 
-The recommendation is a safe start. On an 8 CPU, 16 GB server with a hard drive, these did as well or
-better in the [December 2026 load tests](../loadtest/reports/2026-12-27-hdd/README.md):
+The recommendation is a safe start. On an 8 CPU, 16 GB server these did as well or better in
+the December 2026 load tests, on [a hard drive](../loadtest/reports/2026-12-27-hdd/README.md) and on
+[an SSD](../loadtest/reports/2026-12-28-ssd/README.md):
 
 | Limit | Recommended | Tested best |
 | --- | --- | --- |
-| Grading slots | 4 | 6 |
+| Grading slots | 6 | 6 |
 | Playground slots | 2 | 3 |
 | CPU per grader | 1.5 | 2 |
 | Open shells | 6 | 6 |
 
-- **Use an SSD.** Graders with "Allow Docker" write a whole image per run, so the drive runs out long
-  before the CPU or memory. More slots don't help then.
+- **Use an SSD.** It graded a rush about 5 times faster. Graders with "Allow Docker" write a whole image
+  per run, so on a hard drive more slots don't help.
+- With an SSD, the CPU is the limit. More than 6 slots on 8 CPUs grade little faster, and uploads get
+  slower while everybody hands in.
 - Lower the slots if graders use much more than the default 512 MB each.
 
 ## Updating

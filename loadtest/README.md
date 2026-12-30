@@ -8,7 +8,8 @@ with the password `password`.
 Two machines are needed. The app server gets a normal install ([Deployment.md](../docs/Deployment.md)),
 with Sysbox. The other one runs k6, so that k6's own work doesn't slow the app down.
 
-Results worth keeping are in [reports/](reports): [December 2026, on a hard drive](reports/2026-12-27-hdd/README.md).
+Results worth keeping are in [reports/](reports): [December 2026, on a hard drive](reports/2026-12-27-hdd/README.md)
+and [the same on an SSD](reports/2026-12-28-ssd/README.md).
 
 ## Setting up
 
@@ -37,6 +38,8 @@ GC=4 SC=2 CPU=1.5 bash loadtest/scripts/run.sh realistic TEST=class STUDENTS=40 
 python loadtest/scripts/report.py loadtest/results/*realistic
 python loadtest/scripts/charts.py loadtest/results loadtest/results/report.html
 ```
+
+`charts.py` takes a third folder with an earlier round of the same tests, and then starts with what changed.
 
 `GC`, `SC` and `CPU` are the grading concurrency, playground concurrency and CPU limit on the
 Platform limits page. Each run waits for the grading queue to empty before and after.

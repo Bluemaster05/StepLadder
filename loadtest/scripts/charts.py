@@ -1,114 +1,25 @@
 #!/usr/bin/env python3
 """Charts of every saved load test, as one HTML page: python charts.py results report.html
 
+With a third folder, an earlier round of the same tests, it starts with what changed since.
+
 Tests are found by the end of their folder's name (…-sweep-gc4-cpu1.5). Charts whose tests
 haven't run are left out. "No load" always comes from the baseline tests.
 """
-import csv
-import glob
 import json
 import os
 import re
 import sys
 
+import compare
+from chartlib import GRADERS, bars, by_users, lines, load, mean, pct, rnd
+
 ROOT, OUT = sys.argv[1], sys.argv[2]
 HERE = os.path.dirname(os.path.abspath(__file__))
 
-
-def pct(values, p):
-    values = sorted(values)
-    return values[min(len(values) - 1, int(len(values) * p))] if values else None
+runs = load(ROOT)
 
 
-def mean(values):
-    values = list(values)
-    return sum(values) / len(values) if values else None
-
-
-def rnd(value, digits=1):
-    return None if value is None else round(value, digits)
-
-
-class Run:
-    def __init__(self, folder):
-        self.folder = folder
-        self.name = re.sub(r"^\d{4}-\d{6}-", "", os.path.basename(folder))
-        self.settings = json.load(open(self.path("settings.json")))
-        self.summary = json.load(open(self.path("summary.json")))["metrics"]
-        self.timeline = self.lines("timeline.jsonl")
-        self.host = self.lines("host.jsonl")
-        self.runs = [r for r in self.table("grading-runs.csv")]
-        self.done = [r for r in self.runs if r["run"] and r["status"] == "GRADED"]
-        self.labs = [r for r in self.table("lab-runs.csv") if r["run"] and r["status"] == "GRADED"]
-        self.dropped = sum(r["error_reason"] == "Load test ended" for r in self.runs)
-        self.failed = sum(r["status"] == "ERROR" for r in self.runs) - self.dropped
-        self.t0 = self.timeline[0]["t"]
-        self.t1 = self.timeline[-1]["t"]
-        self.loaded = [h for h in self.host if self.t0 <= h["t"] <= self.t1 + 5] or self.host
-
-    def path(self, name):
-        return os.path.join(self.folder, name)
-
-    def lines(self, name):
-        with open(self.path(name), encoding="utf8") as f:
-            return [json.loads(line) for line in f if line.strip()]
-
-    def table(self, name):
-        if not os.path.exists(self.path(name)):
-            return []
-        with open(self.path(name), encoding="utf8", newline="") as f:
-            return list(csv.DictReader(f))
-
-    def value(self, metric, stat):
-        return self.summary.get(metric, {}).get("values", {}).get(stat)
-
-    def minutes(self):
-        """From the first submission to the last grade."""
-        if not self.done:
-            return None
-        ends = [float(r["queued"]) + float(r["wait"]) + float(r["run"]) for r in self.done]
-        return (max(ends) - min(float(r["queued"]) for r in self.done)) / 60
-
-    def run_times(self, grader=None):
-        return [float(r["run"]) for r in self.done if grader in (None, r["grader"])]
-
-    def waits(self):
-        return [float(r["wait"]) for r in self.done]
-
-    def cpu(self, p=None):
-        values = [100 - h["cpu"]["idle"] - h["cpu"]["iowait"] for h in self.loaded]
-        return mean(values) if p is None else pct(values, p)
-
-    def disk(self):
-        return mean(min(100, h["disk"]["busy_ms"] / 10) for h in self.loaded)
-
-    def least_free(self):
-        return min(h["mem_avail_mb"] for h in self.loaded) / 1024
-
-    def grader_memory(self):
-        return max(h["graders"]["mem_mb"] for h in self.loaded) / 1024
-
-    def over_time(self, source, get, buckets=70):
-        """[minute, value] pairs, averaged so that a chart has at most `buckets` points."""
-        rows = [(r["t"], get(r)) for r in source]
-        rows = [(t, v) for t, v in rows if v is not None]
-        if not rows:
-            return []
-        step = max(5, (rows[-1][0] - self.t0) / buckets)
-        groups = {}
-        for t, v in rows:
-            if t >= self.t0:
-                groups.setdefault(int((t - self.t0) // step), []).append(v)
-        return [[round((k + 0.5) * step / 60, 2), round(mean(v), 1)] for k, v in sorted(groups.items())]
-
-
-runs = {}
-for folder in sorted(glob.glob(os.path.join(ROOT, "*"))):
-    if os.path.exists(os.path.join(folder, "args")):
-        run = Run(folder)
-        runs[run.name] = run
-
-GRADERS = {"js": "Node tests", "python": "Python tests", "compile": "C compile", "docker": "Docker + Postgres", "cryoerp": "CryoERP"}
 noload = {}
 for name in ("baseline", "baseline-cryoerp"):
     if name in runs:
@@ -126,17 +37,8 @@ def section(title, text, *charts):
         sections.append({"title": title, "text": text, "charts": charts})
 
 
-def lines(title, series, x, y, note="", refs=(), wide=False, points=False, log=False):
-    series = [s for s in series if s["data"]]
-    if series:
-        return {"kind": "lines", "title": title, "note": note, "series": series, "x": x, "y": y, "refs": list(refs), "wide": wide, "points": points, "log": log}
-
-
-def bars(title, groups, series, unit, note="", wide=False, refs=()):
-    """groups: [label, [value per series]]"""
-    groups = [g for g in groups if any(v is not None for v in g[1])]
-    if groups:
-        return {"kind": "bars", "title": title, "note": note, "groups": groups, "series": series, "unit": unit, "wide": wide, "refs": list(refs)}
+if len(sys.argv) > 3:
+    compare.add(section, load(sys.argv[3]), runs)
 
 
 # --- Slots -----------------------------------------------------------------------------------
@@ -154,12 +56,12 @@ middle = [[s, rnd(pct([r.minutes() for r in sweep[s]], 0.5), 2)] for s in slots]
 cryo = {int(m[1]): r for m, r in matching(r"cryoerp-gc(\d+)-cpu1\.5")}
 section(
     "How many submissions to grade at once",
-    "Everybody hands in at the same moment. Normal labs are held back by the hard drive, so slots past 4 change little. CryoERP is held back by the CPU, so it gains up to 6.",
+    "Everybody hands in at the same moment.",
     lines("Normal labs: minutes to grade 60 submissions", [{"name": "Typical", "color": 1, "data": middle}, {"name": "Each test", "color": 2, "data": dots, "dots": True}],
-          "Grading slots", " min", "The two high dots at 6 and 8 didn't happen again in two repeats."),
+          "Grading slots", " min"),
     lines("CryoERP: minutes to grade a class of 20", [{"name": "CryoERP", "color": 1, "data": [[s, rnd(r.minutes(), 2)] for s, r in sorted(cryo.items())]}], "Grading slots", " min", "One test for each.", points=True),
-    bars("Normal labs: what was busy", [["%d slots" % s, [rnd(mean(r.cpu() for r in sweep[s]), 0), rnd(mean(r.disk() for r in sweep[s]), 0)]] for s in slots], ["CPU", "Hard drive"], "%", "Average while the test ran."),
-    bars("CryoERP: what was busy", [["%d slots" % s, [rnd(r.cpu(), 0), rnd(r.disk(), 0)]] for s, r in sorted(cryo.items())], ["CPU", "Hard drive"], "%", "Average while the test ran."),
+    bars("Normal labs: what was busy", [["%d slots" % s, [rnd(mean(r.cpu() for r in sweep[s]), 0), rnd(mean(r.disk() for r in sweep[s]), 0)]] for s in slots], ["CPU", "Drive"], "%", "Average while the test ran."),
+    bars("CryoERP: what was busy", [["%d slots" % s, [rnd(r.cpu(), 0), rnd(r.disk(), 0)]] for s, r in sorted(cryo.items())], ["CPU", "Drive"], "%", "Average while the test ran."),
 )
 
 charts = []
@@ -175,13 +77,13 @@ cpu4 = {float(m[1]): r for m, r in matching(r"sweep-gc4-cpu([\d.]+)")}
 cryocpu = {float(m[1]): r for m, r in matching(r"cryoerp-gc4-cpu([\d.]+)")}
 section(
     "CPU limit for each grader",
-    "With 4 grading slots. A limit under 1.5 slows CryoERP. The 2 and 3 CPU results for normal labs came while the drive was slow, so read them with care.",
+    "With 4 grading slots, one test for each. Two of the 20 CryoERP submissions always take 40 s longer, so results differ a bit by when those start.",
     bars("Normal labs: minutes to grade 60", [["%g CPU" % c, [rnd(r.minutes(), 1)]] for c, r in sorted(cpu4.items())], ["Minutes"], " min"),
     bars("CryoERP: minutes to grade 20", [["%g CPU" % c, [rnd(r.minutes(), 1)]] for c, r in sorted(cryocpu.items())], ["Minutes"], " min"),
 )
 
 # --- Everybody at once -----------------------------------------------------------------------
-SETS = [("defaults", "Fresh install (1 slot)"), ("recommended", "Recommended (4 slots)"), ("more", "Higher (6 slots)")]
+SETS = [("defaults", "1 slot (old default)"), ("recommended", "4 slots"), ("more", "6 slots")]
 SIZES = [("realistic", "40 students"), ("heavy", "120 students"), ("verylarge", "600 students")]
 mix = {(size, s): runs.get("%s-%s" % (size, s)) for size, _ in SIZES for s, _ in SETS}
 has = [(size, label) for size, label in SIZES if any(mix[size, s] for s, _ in SETS)]
@@ -210,7 +112,7 @@ section(
     "What the server was doing",
     "The same tests from the server's side.",
     bars("CPU, average", mixed(lambda r: r.cpu()), names, "%"),
-    bars("Hard drive busy, average", mixed(lambda r: r.disk()), names, "%"),
+    bars("Drive busy, average", mixed(lambda r: r.disk()), names, "%"),
     bars("Least free memory (of 16 GB)", mixed(lambda r: r.least_free()), names, " GB"),
     bars("Most memory used by graders and shells", mixed(lambda r: r.grader_memory()), names, " GB"),
 )
@@ -225,7 +127,7 @@ section(
     "Playground and shells",
     "The shell tests ran while 40 students worked. Every shell was open for about 3 minutes. The ones filling memory also had Docker on.",
     bars("60 playground runs at once: typical wait", [["%d slot%s" % (s, "" if s == 1 else "s"), [rnd(r.value("playground_wait", "med") / 1000, 0)]] for s, r in sorted(play.items())], ["Wait"], " s", "No load: none. Six professors clicked Run 10 times each."),
-    bars("One professor clicks Run 60 times", [["Accepted", [limit.value("playground_wait", "count")]], ["Refused", [limit.value("playground_refused", "count")]]] if limit else [], ["Runs"], "", "A lab can have 25 runs waiting. More are refused until some finish."),
+    bars("One professor clicks Run 60 times", [["Accepted", [60 - (limit.value("playground_refused", "count") or 0)]], ["Refused", [limit.value("playground_refused", "count") or 0]]] if limit else [], ["Runs"], "", "A lab can have 25 runs waiting. More are refused until some finish."),
     bars("Time to open a shell", [[label, [rnd(r.value("shell_start", "med") / 1000)]] for label, r in [*first, *shells]], ["Time"], " s"),
     bars("Typing lag in a shell, slowest 5%", [[label, [rnd(r.value("shell_typing_lag", "p(95)"), 0)]] for label, r in [*first, *shells]], ["Lag"], " ms"),
     bars("Professors who asked for a shell (14)", [[label, [r.value("shells_opened", "count"), 14 - r.value("shells_opened", "count")]] for label, r in shells], ["Got one", "Never got one"], "", "Refused with: Too many playground shells are open right now."),
@@ -234,22 +136,6 @@ section(
 
 
 # --- The website alone -------------------------------------------------------------------------
-def by_users(run, get, source="timeline"):
-    """Values while the number of people was steady, by that number."""
-    steady = {}
-    for i, row in enumerate(run.timeline[1:], 1):
-        if row["vus"] == run.timeline[i - 1]["vus"] and row["vus"] >= 50:
-            steady.setdefault(int(row["vus"]), []).append(row)
-    out = []
-    for users, rows in sorted(steady.items()):
-        if len(rows) < 6:
-            continue
-        times = {r["t"] for r in rows}
-        chosen = rows if source == "timeline" else [h for h in run.host if int(h["t"]) // 5 * 5 in times]
-        out.append([users * 4, rnd(mean(v for v in map(get, chosen) if v is not None))])
-    return out
-
-
 browse, logins = runs.get("browse"), runs.get("logins")
 if browse:
     section(
@@ -257,12 +143,12 @@ if browse:
         "More and more people reading pages, with nobody handing in work. The simulated readers were four times faster than real people, so 200 of them stand for about 800.",
         lines("Page data response time", [{"name": "Typical", "color": 1, "data": by_users(browse, lambda r: r["api_p50"])}, {"name": "Slowest 5%", "color": 2, "data": by_users(browse, lambda r: r["api_p95"])}],
               "People reading at once", " ms", "No load: %d ms typical." % base.value("http_req_duration{kind:api}", "med") if base else "", points=True),
-        lines("Requests answered a second", [{"name": "Requests", "color": 1, "data": by_users(browse, lambda r: r["rps"])}], "People reading at once", "", "It levels off near 380: more people only means more waiting.", points=True),
+        lines("Requests answered a second", [{"name": "Requests", "color": 1, "data": by_users(browse, lambda r: r["rps"])}], "People reading at once", "", "When it levels off, more people only means more waiting.", points=True),
         lines("CPU cores used, of 8", [{"name": n, "color": i + 1, "data": by_users(browse, lambda h, c=c: h["containers"].get(c, {}).get("cpu"), "host")} for i, (c, n) in enumerate((("api", "API"), ("postgres", "Database"), ("client", "Web client")))],
-              "People reading at once", "", "The API stops near 1.2 cores while the rest of the server is idle.", points=True),
-        lines("Sign-in time as sign-ins speed up", [{"name": "Typical", "color": 1, "data": logins.over_time(logins.timeline, lambda r: r["login_p50"], 40)}], "Minutes into the test (5, 10, 20, 40, then 80 sign-ins a second)", " ms", "Fine at 20 a second. It can do about 45.") if logins else None,
+              "People reading at once", "", "One API process can use little more than one core.", points=True),
+        lines("Sign-in time as sign-ins speed up", [{"name": "Typical", "color": 1, "data": logins.over_time(logins.timeline, lambda r: r["login_p50"], 40)}], "Minutes into the test (5, 10, 20, 40, then 80 sign-ins a second)", " ms", "") if logins else None,
     )
-fixes = [("As it is now", "extra-api1"), ("30 connections", "extra-pool30"), ("No wait for drive", "extra-nosync"), ("Two API processes", "extra-api2")]
+fixes = [("As it is now", "extra-api1"), ("30 connections", "extra-pool30"), ("No wait for drive", "extra-nosync"), ("2 API processes", "extra-api2"), ("3 API processes", "extra-api3"), ("4 API processes", "extra-api4")]
 fixes = [(label, runs[n]) for label, n in fixes if n in runs]
 
 
@@ -274,7 +160,7 @@ def at_most(run, get):
 if len(fixes) > 1:
     section(
         "What limits the website",
-        "The same 2,400 people reading, with one thing changed at a time: 30 database connections instead of 10, saves that don't wait for the hard drive, or a second copy of the API. Only the second copy helps: one can use little more than one CPU core.",
+        "The same 2,400 people reading, with one thing changed at a time: 30 database connections instead of 10, saves that don't wait for the drive, or more copies of the API. Only more copies help: one can use little more than one CPU core.",
         bars("Page data, slowest 5%", [[label, [at_most(r, lambda t: t["api_p95"])]] for label, r in fixes], ["Time"], " ms"),
         bars("Requests answered a second", [[label, [at_most(r, lambda t: t["rps"])]] for label, r in fixes], ["Requests"], ""),
     )
@@ -290,7 +176,7 @@ if end:
         lines("Page data response time", [{"name": "Typical", "color": 1, "data": end.over_time(end.timeline, lambda r: r["api_p50"])}, {"name": "Slowest 5%", "color": 2, "data": end.over_time(end.timeline, lambda r: r["api_p95"])}], minute, " ms"),
         lines("Submissions waiting in line", [{"name": "Waiting", "color": 1, "data": end.over_time(end.host, lambda h: h.get("queues", {}).get("grading:wait"))}], minute, ""),
         lines("Failed requests in 5 seconds", [{"name": "Failed", "color": 1, "data": end.over_time(end.timeline, lambda r: r["failed"])}], minute, ""),
-        lines("CPU and hard drive", [{"name": "CPU", "color": 1, "data": end.over_time(end.host, lambda h: 100 - h["cpu"]["idle"] - h["cpu"]["iowait"])}, {"name": "Hard drive", "color": 2, "data": end.over_time(end.host, lambda h: min(100, h["disk"]["busy_ms"] / 10))}], minute, "%"),
+        lines("CPU and drive", [{"name": "CPU", "color": 1, "data": end.over_time(end.host, lambda h: 100 - h["cpu"]["idle"] - h["cpu"]["iowait"])}, {"name": "Drive", "color": 2, "data": end.over_time(end.host, lambda h: min(100, h["disk"]["busy_ms"] / 10))}], minute, "%"),
         lines("Free memory", [{"name": "Free", "color": 1, "data": end.over_time(end.host, lambda h: h["mem_avail_mb"] / 1024)}], minute, " GB"),
     )
 
