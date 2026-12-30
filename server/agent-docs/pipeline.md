@@ -48,7 +48,8 @@ A fresh, size-capped, in-memory folder at `/workspace`, owned by the grader user
 }
 ```
 
-Read paths from this file rather than hard-coding them: they follow the config.
+Read paths from this file rather than hard-coding them: they follow the config. The grader
+may delete the file once it has read it; the grader user can't open any other copy.
 
 ## 3. Run
 

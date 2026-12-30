@@ -376,11 +376,16 @@ describe('GradingContainer.start', () => {
       Labels: { [GRADING_CONTAINER_LABEL]: 'true' },
       HostConfig: {
         Binds: [
-          '/tmp/submission-7:/grading-input:ro',
+          '/tmp/submission-7:/grading-input/job:ro',
           '/data/grading-files/grader-1.zip:/grading-files/grader.zip:ro',
           '/data/submissions/student-7.zip:/grading-files/student.zip:ro',
         ],
-        Tmpfs: { '/workspace': scratch, '/tmp': scratch },
+        Tmpfs: {
+          '/workspace': scratch,
+          '/tmp': scratch,
+          // Root's alone, so the grader user can't open the job folder inside it
+          '/grading-input': 'rw,noexec,nosuid,size=64k,mode=0700',
+        },
         ReadonlyRootfs: true,
         NetworkMode: 'none',
         Memory: 512 * MB,
@@ -417,7 +422,7 @@ describe('GradingContainer.start', () => {
 
     const HostConfig = hostConfig();
     expect(HostConfig.Binds).toEqual([
-      '/tmp/submission-7:/grading-input:ro',
+      '/tmp/submission-7:/grading-input/job:ro',
       '/data/grading-files/grader-1.zip:/grading-files/grader.zip:ro',
     ]);
   });
@@ -433,6 +438,7 @@ describe('GradingContainer.start', () => {
     expect(options.HostConfig?.Tmpfs).toEqual({
       '/workspace': scratch,
       '/tmp': scratch,
+      '/grading-input': 'rw,noexec,nosuid,size=64k,mode=0700',
     });
     expect(options.HostConfig?.Memory).toBe(1024 * MB);
     expect(options.HostConfig?.MemorySwap).toBe(1024 * MB);
@@ -918,7 +924,7 @@ describe('GradingContainer.prepare', () => {
     expect(args).toMatchObject({
       studentZip: null,
       textAnswer: {
-        from: '/grading-input/answer.txt',
+        from: '/grading-input/job/answer.txt',
         to: 'student/answer.txt',
       },
     });
@@ -1271,6 +1277,7 @@ describe('GradingContainer.start with the activity log on', () => {
     expect(HostConfig.Tmpfs).toEqual({
       '/workspace': scratch,
       '/tmp': scratch,
+      '/grading-input': 'rw,noexec,nosuid,size=64k,mode=0700',
       '/audit': 'rw,noexec,nosuid,size=64m,mode=0700',
     });
     expect(HostConfig.CapDrop).toEqual(['ALL']);
@@ -1305,7 +1312,11 @@ describe('GradingContainer.start with the activity log on', () => {
     );
 
     const HostConfig = hostConfig();
-    expect(Object.keys(HostConfig.Tmpfs ?? {})).toEqual(['/workspace', '/tmp']);
+    expect(Object.keys(HostConfig.Tmpfs ?? {})).toEqual([
+      '/workspace',
+      '/tmp',
+      '/grading-input',
+    ]);
     expect(HostConfig.CapAdd).toEqual(['CHOWN', 'DAC_OVERRIDE']);
     expect(HostConfig.CapDrop).toEqual(['ALL']);
   });
