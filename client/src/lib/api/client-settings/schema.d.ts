@@ -3587,6 +3587,8 @@ export interface components {
         };
         UnreadNotificationCountDto: {
             count: number;
+            /** @description The id of the newest notification, read or not. It goes up when one arrives */
+            newestId: number | null;
         };
         NotificationPreferenceDto: {
             type: components["schemas"]["NotificationType"];

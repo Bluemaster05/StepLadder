@@ -553,6 +553,11 @@ describe('Notifications (e2e)', () => {
         .set('X-CSRF-Token', await csrf(student))
         .expect(204);
       expect(await unread()).toBe(0);
+      // The newest one counts even when it's read, so reading doesn't look like an arrival
+      const count = await student.get('/api/notifications/unread-count');
+      expect(count.body).toEqual({ count: 0, newestId: id });
+      const none = await other.get('/api/notifications/unread-count');
+      expect(none.body).toEqual({ count: 0, newestId: null });
       expect((await list('')).items.every((n) => n.isRead)).toBe(true);
     });
 

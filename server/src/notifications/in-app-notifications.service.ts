@@ -12,6 +12,7 @@ import type { InAppText } from './inAppMessages';
 import {
   NotificationListDto,
   NotificationListQueryDto,
+  UnreadNotificationCountDto,
 } from './dto/notification.dto';
 
 const DEFAULT_PAGE_SIZE = 20;
@@ -165,8 +166,17 @@ export class InAppNotificationsService {
     };
   }
 
-  async unreadCount(userId: number): Promise<number> {
-    return await this.em.count(Notification, { user: userId, readAt: null });
+  async unreadCount(userId: number): Promise<UnreadNotificationCountDto> {
+    const count = await this.em.count(Notification, {
+      user: userId,
+      readAt: null,
+    });
+    const [newest] = await this.em.find(
+      Notification,
+      { user: userId },
+      { fields: ['id'], orderBy: { id: 'desc' }, limit: 1 },
+    );
+    return { count, newestId: newest?.id ?? null };
   }
 
   /** Marks one of the user's notifications as read. Reading it again changes nothing. */

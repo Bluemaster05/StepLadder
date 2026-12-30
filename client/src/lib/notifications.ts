@@ -6,11 +6,13 @@ import type { SnackbarContent, SnackbarItem } from '@/app/components/snackbar/ty
  * - Something the user did failed: `actionErrors(key).show`, or `notifyError`. It stays until
  *   it's dismissed or the action is tried again, so it can't be missed.
  * - It worked, and nothing else on the page shows that: `notifySuccess`. It goes away by itself.
+ * - A notification for the user came in: `notifyArrival`. It goes away by itself too.
  *
  * What a form field needs fixed stays next to the field, and content that couldn't be loaded
  * gets a `LoadError` in its place.
  */
 const SUCCESS_MS = 6000;
+const ARRIVAL_MS = 8000;
 
 interface NotifyOptions extends Omit<SnackbarContent, 'message' | 'tone'> {
   /** Replaces the snackbar shown for the same key. Defaults to the message. */
@@ -41,6 +43,11 @@ export function notifyError(message: string, options: NotifyOptions = {}): void 
 /** Goes away by itself after a few seconds. */
 export function notifySuccess(message: string, options: NotifyOptions = {}): void {
   show({ ...options, message, tone: 'success' }, SUCCESS_MS);
+}
+
+/** For the in-app notifications under the bell. Goes away by itself after a few seconds. */
+export function notifyArrival(message: string, options: NotifyOptions = {}): void {
+  show({ ...options, message, tone: 'notification' }, ARRIVAL_MS);
 }
 
 export function dismissNotification(key: string): void {

@@ -55,7 +55,7 @@ export class NotificationsController {
   async unreadCount(
     @CurrentUser() user: JwtPayload,
   ): Promise<UnreadNotificationCountDto> {
-    return { count: await this.inApp.unreadCount(user.id) };
+    return await this.inApp.unreadCount(user.id);
   }
 
   @Post('read-all')

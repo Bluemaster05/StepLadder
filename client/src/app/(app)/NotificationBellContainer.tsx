@@ -3,14 +3,16 @@
 import { useState } from "react";
 import { NotificationBell, NotificationPanel } from "@/app/components/notifications";
 import { useNotificationList } from "@/lib/hooks/useNotificationList";
+import { useNotificationPopup } from "@/lib/hooks/useNotificationPopup";
 import { useUnreadNotificationCount } from "@/lib/hooks/useUnreadNotificationCount";
 
 /** How many the panel shows; the notifications page has the rest. */
 const PANEL_ITEMS = 8;
 
-/** The bell in the top bar and its panel. */
+/** The bell in the top bar, its panel, and the pop-up when a notification arrives. */
 export function NotificationBellContainer() {
   const unreadCount = useUnreadNotificationCount();
+  useNotificationPopup();
   const [open, setOpen] = useState(false);
 
   return (

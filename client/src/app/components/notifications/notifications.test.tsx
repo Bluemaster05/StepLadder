@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NotificationBellContainer } from "@/app/(app)/NotificationBellContainer";
 import NotificationsPage from "@/app/(app)/notifications/page";
 import {
@@ -31,7 +31,7 @@ const list = (items: NotificationDto[], nextBefore: number | null = null) => ok<
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(getUnreadNotificationCount).mockResolvedValue(ok(2));
+  vi.mocked(getUnreadNotificationCount).mockResolvedValue(ok({ count: 2, newestId: 3 }));
   vi.mocked(listNotifications).mockResolvedValue(
     list([notification(3), notification(2), notification(1, { isRead: true })])
   );
@@ -80,6 +80,73 @@ describe("the bell", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Mark all as read" }));
     await screen.findByText("Server is busy");
     await showsUnread(2);
+  });
+});
+
+describe("a notification that arrives", () => {
+  const nextCheck = () => act(() => vi.advanceTimersByTimeAsync(20_000));
+  const popup = () => document.querySelector("[role=status]");
+  const arrive = (items: NotificationDto[]) => {
+    vi.mocked(getUnreadNotificationCount).mockResolvedValue(ok({ count: items.length, newestId: items[0].id }));
+    vi.mocked(listNotifications).mockResolvedValue(list(items));
+  };
+
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("pops up by itself for a few seconds, and opening it marks it as read", async () => {
+    renderWithSnackbars(<NotificationBellContainer />);
+    await nextCheck();
+    // Those from before the app was opened aren't new
+    expect(popup()).toBeNull();
+
+    arrive([notification(4, { link: "/student/courses/1" }), notification(3)]);
+    await nextCheck();
+    expect(popup()!.textContent).toContain("Notification 4");
+    expect(popup()!.textContent).toContain("Web Services");
+    const link = popup()!.querySelector("a")!;
+    expect(link.getAttribute("href")).toBe("/student/courses/1");
+    link.addEventListener("click", (e) => e.preventDefault());
+    await act(async () => fireEvent.click(link));
+    expect(markNotificationRead).toHaveBeenCalledWith(4);
+    expect(popup()).toBeNull();
+
+    // It isn't shown again, and the next one goes away by itself
+    await nextCheck();
+    expect(popup()).toBeNull();
+    arrive([notification(5)]);
+    await nextCheck();
+    expect(popup()).not.toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(8000));
+    expect(popup()).toBeNull();
+  });
+
+  it("shares one pop-up with others that arrive together, and goes on top of an open list", async () => {
+    renderWithSnackbars(
+      <>
+        <NotificationBellContainer />
+        <NotificationsPage />
+      </>
+    );
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    arrive([notification(5), notification(4), notification(3)]);
+    await nextCheck();
+    expect(document.querySelectorAll("[role=status]")).toHaveLength(1);
+    expect(popup()!.textContent).toMatch(/^2 /);
+    expect(popup()!.querySelector("a")!.getAttribute("href")).toBe("/notifications");
+    const rows = [...document.querySelectorAll("li")].map((li) => li.textContent!.match(/Notification [0-9]/)![0]);
+    expect(rows).toEqual([5, 4, 3, 2, 1].map((id) => `Notification ${id}`));
+  });
+
+  it("is tried again when it couldn't be loaded", async () => {
+    renderWithSnackbars(<NotificationBellContainer />);
+    await nextCheck();
+    arrive([notification(4)]);
+    vi.mocked(listNotifications).mockResolvedValueOnce(failed("No luck"));
+    await nextCheck();
+    expect(popup()).toBeNull();
+    await nextCheck();
+    expect(popup()!.textContent).toContain("Notification 4");
   });
 });
 

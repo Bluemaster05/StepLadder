@@ -8,10 +8,23 @@ import {
   type NotificationDto,
 } from '@/lib/api/notifications.api';
 import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
-import { announceNotificationsRead, onNotificationsRead } from '@/lib/notificationEvents';
+import { announceNotificationsRead, onNotificationsArrived, onNotificationsRead } from '@/lib/notificationEvents';
 import { actionErrors } from '@/lib/notifications';
 
 const actionError = actionErrors('notifications');
+
+/** Marks a notification as read, here and in the lists and count on screen. */
+export async function readNotification(notification: NotificationDto): Promise<void> {
+  if (notification.isRead) return;
+  actionError.clear();
+  try {
+    const res = await markNotificationRead(notification.id);
+    if (res.success) announceNotificationsRead(notification.id);
+    else actionError.show(res.error.message);
+  } catch {
+    actionError.show(SERVER_UNREACHABLE_MESSAGE);
+  }
+}
 
 interface ListData {
   /** The filter this is for; anything else means a load is in flight */
@@ -61,6 +74,19 @@ export function useNotificationList({ unreadOnly, limit }: { unreadOnly: boolean
     []
   );
 
+  // New ones go on top. A load that was on its way may have them already
+  useEffect(
+    () =>
+      onNotificationsArrived((arrived) =>
+        setData((prev) => {
+          if (!prev || prev.error !== null) return prev;
+          const known = new Set(prev.items.map((n) => n.id));
+          return { ...prev, items: [...arrived.filter((n) => !known.has(n.id)), ...prev.items] };
+        })
+      ),
+    []
+  );
+
   const onRetry = useCallback(() => {
     setData(null);
     setReloadKey((key) => key + 1);
@@ -90,18 +116,6 @@ export function useNotificationList({ unreadOnly, limit }: { unreadOnly: boolean
     setLoadingMore(false);
   }, [unreadOnly, limit, nextBefore]);
 
-  const onRead = useCallback(async (notification: NotificationDto) => {
-    if (notification.isRead) return;
-    actionError.clear();
-    try {
-      const res = await markNotificationRead(notification.id);
-      if (res.success) announceNotificationsRead(notification.id);
-      else actionError.show(res.error.message);
-    } catch {
-      actionError.show(SERVER_UNREACHABLE_MESSAGE);
-    }
-  }, []);
-
   const onReadAll = useCallback(async () => {
     actionError.clear();
     setMarkingAll(true);
@@ -123,7 +137,7 @@ export function useNotificationList({ unreadOnly, limit }: { unreadOnly: boolean
     hasMore: nextBefore !== null,
     loadingMore,
     onLoadMore,
-    onRead,
+    onRead: readNotification,
     markingAll,
     onReadAll,
   };

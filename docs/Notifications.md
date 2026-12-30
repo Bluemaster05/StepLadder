@@ -1,6 +1,6 @@
 # Notifications
 
-The bell in the top bar shows what happened since the user last looked: the newest 8, with a link to the **Notifications** page for the rest. Each one opens the page it is about and is marked as read when clicked. The unread count is checked once a minute while the tab is visible.
+The bell in the top bar shows what happened since the user last looked: the newest 8, with a link to the **Notifications** page for the rest. Each one opens the page it is about and is marked as read when clicked. The app checks for new ones every 20 seconds while the tab is visible. One that arrives also pops up at the bottom of the page for a few seconds; several at once share one pop-up. What came in before the app was opened only counts on the bell.
 
 Everyone can turn each notification on or off on the **Settings** page, separately for the app and for email. All of them start on.
 

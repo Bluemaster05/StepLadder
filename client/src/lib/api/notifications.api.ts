@@ -6,6 +6,7 @@ import { prefetchable } from './sharedRequest';
 
 export type NotificationDto = components['schemas']['NotificationDto'];
 export type NotificationListDto = components['schemas']['NotificationListDto'];
+export type UnreadNotificationCountDto = components['schemas']['UnreadNotificationCountDto'];
 export type NotificationSettingsDto = components['schemas']['NotificationSettingsDto'];
 export type NotificationPreferenceDto = components['schemas']['NotificationPreferenceDto'];
 export type NotificationType = components['schemas']['NotificationType'];
@@ -26,10 +27,10 @@ export const listNotifications = prefetchable(
   }
 );
 
-export async function getUnreadNotificationCount(): Promise<ApiResponse<number>> {
+export async function getUnreadNotificationCount(): Promise<ApiResponse<UnreadNotificationCountDto>> {
   const { data, error } = await client.GET('/api/notifications/unread-count');
   if (error || !data) return apiFailure(error, 'Could not load notifications');
-  return { success: true, data: data.count, error: null };
+  return { success: true, data, error: null };
 }
 
 export async function markNotificationRead(id: number): Promise<ApiResponse<void>> {

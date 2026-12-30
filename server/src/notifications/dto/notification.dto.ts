@@ -87,4 +87,12 @@ export class NotificationListDto {
 
 export class UnreadNotificationCountDto {
   @ApiProperty() count!: number;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'The id of the newest notification, read or not. It goes up when one arrives',
+  })
+  newestId!: number | null;
 }
