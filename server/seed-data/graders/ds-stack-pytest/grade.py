@@ -2,20 +2,20 @@
 
 pytest isn't in the base image: the grader config's setup command installs it once, when
 the setup image is built, and its build command checks the tests collect. Each run only
-runs the tests.
+runs the tests. pytest runs here, with the grader; only the student's Stack runs in the
+student's container.
 """
 import html
-import importlib.util
 import json
 import os
 import sys
 
 import pytest
+from stepladder import submission
 
 with open(sys.argv[1]) as f:
     data = json.load(f)
 paths = data["paths"]
-student_file = os.path.join(paths["student"], "stack.py")
 tests_dir = os.path.join(paths["grader"], "tests")
 
 
@@ -44,19 +44,13 @@ class Results:
             self.outcomes.append((doc, report.passed))
 
 
-if not os.path.exists(student_file):
-    write_result(0, 1, "<p>No <code>stack.py</code> was found in your submission.</p>")
-    sys.exit(0)
+# The tests call the student's class through this file, in the student's own container
+submission.put(os.path.join(paths["grader"], "stack_steps.py"), "stack_steps.py")
 
-# The tests import the student's file as student_stack
-spec = importlib.util.spec_from_file_location("student_stack", student_file)
-module = importlib.util.module_from_spec(spec)
-try:
-    spec.loader.exec_module(module)
-except Exception as err:  # noqa: BLE001 - any import error is the student's to fix
-    write_result(0, 1, "<p>stack.py could not be loaded: %s</p>" % html.escape(str(err)))
+loaded = submission.call("stack_steps.py", "run", [])
+if isinstance(loaded, submission.Failed):
+    write_result(0, 1, "<p>stack.py could not be loaded: %s</p>" % html.escape(str(loaded.message)))
     sys.exit(0)
-sys.modules["student_stack"] = module
 
 results = Results()
 pytest.main(["-q", "-p", "no:cacheprovider", tests_dir], plugins=[results])

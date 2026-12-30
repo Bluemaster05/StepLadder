@@ -12,6 +12,10 @@ or raw out.json.
 | `… is not valid JSON` / `must be {"score"…}` | out.json has the wrong shape; see `pipeline`. |
 | Timed out | The command ran past `timeoutSeconds`. Look for a hang (input read, infinite loop) or raise the limit. |
 | `Grader exited with code N` | The command exited non-zero. Read stderr; the grader should catch errors, still write out.json, and exit 0. |
+| `submission: command not found`, `No module named 'stepladder'`, `Cannot find module '@stepladder/submission'` | The run wasn't isolated. Leave `isolated` on, and pass the grader check before using it on an assignment. |
+| `paths.student` is empty | Isolated runs keep the files in the student's container. Use `submission`, or `shareSubmission` to read them. |
+| Every call is `loadError` | The student's file doesn't exist or can't be loaded. `message` says which; try `submission call` in a shell. |
+| A server can't be reached | `studentNetwork` isn't `GRADER`, or the grader didn't wait for it. |
 | Exit code 137 | Killed: usually out of memory (`memoryMb`) or the time limit. |
 | `The setup command failed …` / `The build command failed …` | The image build failed. `get_build_log` shows why. |
 | `Could not prepare the workspace` | The grader zip or sample is missing or unreadable; upload again. |
@@ -28,6 +32,8 @@ or raw out.json.
 
 `start_shell` opens a container on one sample (at WORKSPACE by default). Then:
 
+- In an isolated shell, commands run in the grader's container. Use `submission run -- …` or
+  `submission call …` to try the student's code.
 - `shell_exec` runs a command as the grader user and returns its output, e.g.
   `ls -la teachers student`, `cat teachers/assignment.json`, `python3 -c 'import pytest'`.
 - `change_stage` to `RUN` runs the grader in that workspace (a run is recorded), then
@@ -41,6 +47,9 @@ the old one. Call `end_shell` when done.
 
 ## Common mistakes
 
+- Importing or running a student's file in the grader. Use `submission`.
+- `if submission.call(...)`: compare with `==` instead.
+- Counting `PASS` lines or trusting an exit code from the student's container.
 - Hard-coding `/workspace/student/...` instead of reading `paths` from the input file.
 - Writing out.json only on success: wrap the grading in try/except (or `trap`) and always
   write a result, with partial credit and an explanation.

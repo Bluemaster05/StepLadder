@@ -16,6 +16,7 @@ import {
   SOCKET_NAME,
 } from './dockerRunner';
 import { GradingError } from './gradingError';
+import { writeImports } from './graderTools';
 import type { JobFiles } from './prepareWorkspace';
 import { submissionCommand } from './submissionScripts';
 
@@ -26,6 +27,7 @@ export const GRADING_VOLUME_LABEL = 'stepladder.grading-volume';
 // A pair's volume exists for a moment before its containers do, so new ones are left alone
 const UNUSED_VOLUME_GRACE_MS = 10 * 60_000;
 const COMMAND_FILE_NAME = 'submission';
+const IMPORTS_FOLDER_NAME = 'imports';
 
 export interface GradingPairInput {
   /** From prepareWorkspace / prepareJobFiles with `isolated` on. */
@@ -82,6 +84,8 @@ export class GradingPair {
     );
     // Separately, since the umask applies to a new file's mode
     await fs.chmod(commandFile, 0o755);
+    const importsDir = path.join(files.jobDir, IMPORTS_FOLDER_NAME);
+    await writeImports(importsDir);
 
     const volume = await createSocketVolume();
     let grader: GradingContainer | undefined;
@@ -96,7 +100,12 @@ export class GradingPair {
         input.graderImage,
         {
           ...input.container,
-          pair: { role: 'grader', socketVolume: volume, commandFile },
+          pair: {
+            role: 'grader',
+            socketVolume: volume,
+            commandFile,
+            importsDir,
+          },
         },
       );
       student = await GradingContainer.start(

@@ -34,6 +34,12 @@ import {
   HELPER_READY_SCRIPT,
   SUBMISSION_HELPER_SCRIPT,
 } from './submissionScripts';
+import {
+  CONTAINER_IMPORTS_DIR,
+  CONTAINER_JAVASCRIPT_IMPORT,
+  IMPORTS_ENV,
+  JAVASCRIPT_IMPORT,
+} from './graderTools';
 import { PREPARE_SCRIPT } from './prepareScript';
 import {
   CHECK_CODE_SCRIPT,
@@ -328,6 +334,8 @@ export type PairMember =
       socketVolume: string;
       /** The `submission` command, on the host. */
       commandFile: string;
+      /** The `submission` import for each language, on the host (see graderTools.ts). */
+      importsDir: string;
     }
   | {
       role: 'student';
@@ -532,6 +540,8 @@ export class GradingContainer {
       binds.push(
         `${pair.socketVolume}:${GRADER_SOCKET_DIR}:ro,nocopy`,
         `${pair.commandFile}:${CONTAINER_SUBMISSION_COMMAND}:ro`,
+        `${pair.importsDir}:${CONTAINER_IMPORTS_DIR}:ro`,
+        `${path.join(pair.importsDir, JAVASCRIPT_IMPORT)}:${CONTAINER_JAVASCRIPT_IMPORT}:ro`,
       );
     }
     if (files.studentZip) {
@@ -586,7 +596,14 @@ export class GradingContainer {
       ...(isStudent
         ? studentHelperCommand(config, lifetimeSeconds)
         : { Entrypoint: ['sleep'], Cmd: [String(lifetimeSeconds)] }),
-      Env: ['HOME=/tmp'],
+      Env: [
+        'HOME=/tmp',
+        ...(pair?.role === 'grader'
+          ? Object.entries(IMPORTS_ENV).map(
+              ([name, value]) => `${name}=${value}`,
+            )
+          : []),
+      ],
       WorkingDir: CONTAINER_WORKSPACE,
       Labels: { [GRADING_CONTAINER_LABEL]: 'true', ...options.labels },
       HostConfig: {

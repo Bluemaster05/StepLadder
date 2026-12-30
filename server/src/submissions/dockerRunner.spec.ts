@@ -548,18 +548,28 @@ describe('GradingContainer.start for a pair', () => {
       pair: { role: 'student', socketVolume, networkFrom },
     });
 
-  it('gives the grader container the socket, read-only, and the command', async () => {
+  it('gives the grader container the socket, the command and the imports, read-only', async () => {
     await GradingContainer.start(makeFiles(), makeConfig(), undefined, {
-      pair: { role: 'grader', socketVolume, commandFile: '/tmp/submission' },
+      pair: {
+        role: 'grader',
+        socketVolume,
+        commandFile: '/tmp/submission',
+        importsDir: '/tmp/imports',
+      },
     });
 
     expect(hostConfig().Binds).toEqual(
       expect.arrayContaining([
         'pair-volume:/stepladder:ro,nocopy',
         '/tmp/submission:/usr/local/bin/submission:ro',
+        '/tmp/imports:/opt/stepladder/imports:ro',
+        `${path.join('/tmp/imports', 'javascript')}:/node_modules/@stepladder/submission:ro`,
       ]),
     );
     expect(hostConfig().CapAdd).toEqual(['CHOWN', 'DAC_OVERRIDE']);
+    expect(createOptions().Env).toContain(
+      'PYTHONPATH=/opt/stepladder/imports/python',
+    );
   });
 
   it('mounts the submission alone in the student container', async () => {
@@ -586,7 +596,8 @@ describe('GradingContainer.start for a pair', () => {
   it('runs the helper, with only what it needs, and an init to reap for it', async () => {
     await startStudent();
 
-    const { Entrypoint, Cmd } = createOptions();
+    const { Entrypoint, Cmd, Env } = createOptions();
+    expect(Env).toEqual(['HOME=/tmp']);
     expect(Entrypoint).toEqual(['python3']);
     // Isolated: root must not import a module the student left lying around
     expect(Cmd?.slice(0, 3)).toEqual(['-I', '-S', '-c']);

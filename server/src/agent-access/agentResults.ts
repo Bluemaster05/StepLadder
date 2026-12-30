@@ -62,6 +62,8 @@ export interface RunSummary {
   sampleId: number;
   sampleName: string;
   status: GradingStatusEnum;
+  /** The student's code ran in a container of its own. */
+  isolated: boolean;
   phase: string | null;
   score: number | null;
   expectedScore: number | null;
@@ -141,6 +143,7 @@ export function summarizeRun(
     sampleId: run.sampleId,
     sampleName: run.sampleName,
     status: run.status,
+    isolated: run.isolated,
     phase: run.phase,
     score: run.score,
     expectedScore,

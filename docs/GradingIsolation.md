@@ -5,6 +5,8 @@ own. Every other step still runs the grader and the submission in one container,
 user, so a submission there can rewrite its own results. The web app marks those steps
 **Needs conversion**.
 
+To write or convert a grader, see [WritingGraders.md](WritingGraders.md).
+
 ## How it works
 
 `GradingPair` (`server/src/submissions/gradingPair.ts`) starts two containers per run:
@@ -71,6 +73,8 @@ On the `PATH` in the grader container. Paths are relative to the submission's fo
 submission run [--timeout 10] [--max-output 1048576] [--cwd DIR] [--env NAME=VALUE] [--status FILE] -- command
 submission put teachers/case1.txt case1.txt
 submission get [--max-size 10485760] result.txt result.txt
+submission call [--timeout 10] [--status FILE] solution.py power 2 5
+submission call [--timeout 10] --batch calls.json solution.py
 ```
 
 - `run` passes input, output (as it arrives) and the exit code through. It exits 124 when the
@@ -83,7 +87,38 @@ submission get [--max-size 10485760] result.txt result.txt
 - Everything the student left running is killed once no command is active.
 - `get` refuses files that haven't changed since they were submitted, unless the submission is
   shared or a text answer.
+- `call` prints what the function returned as JSON, and exits 0 only if it returned. `--batch` reads
+  `[{"function", "args"}]` (`-` for stdin) and prints a list of `{"status", "value"}`.
 - `run` reads its input like `ssh` does. In a `while read` loop, give it `</dev/null`.
+
+### How `call` works
+
+`server/grader-tools/callers/` has one small program per language. `submission call` sends them to
+the student container, where `build.py` picks one by the file's extension, compiles it with the
+student's file if needed, and keeps the build in `/tmp` for later calls. The caller writes values to
+a pipe of its own, so what the student's code prints is never mistaken for an answer. All of that
+runs as the student and can be forged. That is fine: the grader compares the value, so forging one
+means already knowing the answer. It is also why results are only values, and never "passed".
+
+### The imports
+
+`server/grader-tools/imports/` is mounted read-only at `/opt/stepladder/imports` in grader
+containers (never the student's) and copied into grader images, so build commands can use it.
+
+| Language | Import | Found through |
+| --- | --- | --- |
+| Python | `from stepladder import submission` | `PYTHONPATH` |
+| JavaScript, TypeScript | `@stepladder/submission` | `/node_modules` |
+| Java | `stepladder.Submission` | `CLASSPATH` |
+| C#, F# | `StepLadder.Submission` | `CustomAfterMicrosoftCommonTargets` |
+| C, C++ | `<stepladder/submission.h>`, `<stepladder/submission.hpp>` | `CPATH` |
+
+A grader that sets one of those variables itself, or passes `-cp` to Java, has to keep its value.
+The imports only run the `submission` command, so they add no way around it.
+
+The Java and .NET ones are compiled files. After changing their source in
+`server/grader-tools/src/`, run `yarn imports:build` (needs Docker) and commit the result. A unit
+test fails when they are out of date, and CI rebuilds them and compares.
 
 ## What it doesn't do
 
@@ -96,6 +131,10 @@ submission get [--max-size 10485760] result.txt result.txt
 ## Tests
 
 `graderCheck.docker.spec.ts` runs the check on graders that import shared files.
+`submissionCall.docker.spec.ts` calls functions in every language, and
+`submissionImports.docker.spec.ts` runs the same grader with each import in every image.
+`sampleGraders.docker.spec.ts` and `agentExamples.docker.spec.ts` run TestProjects and the examples in
+the agent guide.
 `gradingPair.docker.spec.ts` runs hostile submissions in real containers (see
 [CI.md](CI.md) for the command). It first shows that each forged score works in one container,
 so the tests can't pass because an attack was broken. Never run the helper script outside a

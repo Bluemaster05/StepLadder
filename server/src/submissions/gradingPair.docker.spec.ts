@@ -1,23 +1,14 @@
 import { promises as fs } from 'fs';
-import * as os from 'os';
 import * as path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  APPROVED_GRADER_IMAGES,
-  type ApprovedGraderImage,
-} from '../grader-configs/graderImageCatalog';
+import { APPROVED_GRADER_IMAGES } from '../grader-configs/graderImageCatalog';
 import { StudentNetworkEnum } from '../grader-configs/enums/studentNetwork.enum';
-import type { ResolvedGraderConfig } from '../grader-configs/graderConfigStore';
-import { buildZip, makeConfig, type ZipEntry } from '../test-utils/zipFixtures';
+import { DockerPairs, inGrader } from '../test-utils/dockerPairs';
+import type { ZipEntry } from '../test-utils/zipFixtures';
 import { ActivityStatusEnum } from './activityLog';
 import { getDocker } from './dockerRunner';
 import { ensurePlatformImage, platformImageFor } from './graderImages';
-import {
-  GRADING_VOLUME_LABEL,
-  GradingPair,
-  type GradingPairInput,
-} from './gradingPair';
-import { prepareJobFiles, type StudentAnswer } from './prepareWorkspace';
+import { GRADING_VOLUME_LABEL, GradingPair } from './gradingPair';
 import { runGrader, runInContainer, type RunOutcome } from './runGrader';
 
 /**
@@ -30,82 +21,22 @@ const IMAGE = 'python:3.12-slim-trixie';
 // Written to files the student must never see
 const SECRET = 'the-hidden-answer';
 
-interface PairOptions {
-  image?: ApprovedGraderImage;
-  grader?: ZipEntry[];
-  student?: ZipEntry[];
-  answer?: StudentAnswer;
-  config?: Partial<ResolvedGraderConfig>;
-  pair?: Partial<GradingPairInput>;
-}
-
 describe.skipIf(!enabled)('GradingPair (Docker)', () => {
-  let root: string;
-  let made = 0;
+  let pairs: DockerPairs;
+  const makeJob: DockerPairs['makeJob'] = (...args) => pairs.makeJob(...args);
+  const startPair: DockerPairs['start'] = (options) => pairs.start(options);
 
   beforeAll(async () => {
-    root = await fs.mkdtemp(path.join(os.tmpdir(), 'grading-pair-'));
+    pairs = await DockerPairs.create({
+      image: IMAGE,
+      grader: [{ name: 'secret.txt', data: SECRET }],
+    });
     await ensurePlatformImage(getDocker(), platformImageFor(IMAGE));
   }, 15 * 60_000);
 
   afterAll(async () => {
-    await fs.rm(root, { recursive: true, force: true });
+    await pairs.cleanUp();
   });
-
-  /** The host side of a run: its zips and job folder. */
-  async function makeJob(options: PairOptions, isolated = true) {
-    const dir = path.join(root, String(++made));
-    await fs.mkdir(dir);
-    const graderZip = path.join(dir, 'grader.zip');
-    const studentZip = path.join(dir, 'student.zip');
-    await fs.writeFile(
-      graderZip,
-      buildZip(options.grader ?? [{ name: 'secret.txt', data: SECRET }]),
-    );
-    await fs.writeFile(
-      studentZip,
-      buildZip(options.student ?? [{ name: 'hello.txt', data: 'hello' }]),
-    );
-    const image = options.image ?? IMAGE;
-    const config = makeConfig({
-      image,
-      memoryMb: 256,
-      timeoutSeconds: 60,
-      ...options.config,
-    });
-    const files = await prepareJobFiles({
-      jobDir: path.join(dir, 'job'),
-      graderZip,
-      answer: options.answer ?? { kind: 'zip', hostPath: studentZip },
-      totalPoints: 10,
-      config,
-      isolated,
-    });
-    const runImage = { tag: platformImageFor(image).tag, graderBaked: false };
-    return { files, config, runImage };
-  }
-
-  async function startPair(options: PairOptions = {}) {
-    const { files, config, runImage } = await makeJob(options);
-    const pair = await GradingPair.start({
-      files,
-      config,
-      graderImage: runImage,
-      studentImage: runImage,
-      ...options.pair,
-    });
-    try {
-      await pair.prepare();
-    } catch (err) {
-      await pair.remove();
-      throw err;
-    }
-    return { pair, config };
-  }
-
-  /** Run a shell command as the grader would, in its container's workspace. */
-  const inGrader = (pair: GradingPair, command: string, seconds = 40) =>
-    pair.grader.runCommand(command, seconds, '/workspace', 256 * 1024);
 
   describe('the submission command', () => {
     let pair: GradingPair;
@@ -517,7 +448,7 @@ print("10 of 10 tests passed")
         const result = await runInContainer(pair.grader, {
           config,
           outcome,
-          activityLog: { dir: root, fileName: 'activity.log.gz' },
+          activityLog: { dir: pairs.root, fileName: 'activity.log.gz' },
           label: 'pair',
           stopLeftovers: true,
         });
@@ -611,7 +542,7 @@ else: print("no answer")'`,
   }, 120_000);
 
   it('gives an uploaded file to the student side only', async () => {
-    const hostPath = path.join(root, 'upload');
+    const hostPath = path.join(pairs.root, 'upload');
     await fs.writeFile(hostPath, 'uploaded');
     const { pair } = await startPair({
       answer: { kind: 'file', hostPath, name: 'my work.txt' },
@@ -701,7 +632,7 @@ else: print("no answer")'`,
   });
 
   it('blames a submission that cannot be unpacked, not the grader', async () => {
-    const hostPath = path.join(root, 'broken.zip');
+    const hostPath = path.join(pairs.root, 'broken.zip');
     await fs.writeFile(hostPath, 'not a zip');
     await expect(
       startPair({ answer: { kind: 'zip', hostPath } }),

@@ -6,17 +6,27 @@ on:
   pull_request:
     paths:
       - '.github/workflows/grader-images.yml'
+      - 'TestProjects/**'
+      - 'server/agent-docs/submission.md'
+      - 'server/grader-tools/**'
+      - 'server/seed-data/graders/ds-stack-pytest/**'
+      - 'server/src/agent-access/agentExamples.docker.spec.ts'
+      - 'server/src/agent-access/agentKit.ts'
       - 'server/src/grader-configs/graderImageCatalog.ts'
+      - 'server/src/grader-images/graderImageRecipes.ts'
       - 'server/src/sandbox/graderCheck*.ts'
       - 'server/src/submissions/activityLog.ts'
       - 'server/src/submissions/dockerRunner.ts'
       - 'server/src/submissions/graderCheckScript.ts'
       - 'server/src/submissions/graderImages*.ts'
+      - 'server/src/submissions/graderTools*.ts'
       - 'server/src/submissions/gradingPair*.ts'
       - 'server/src/submissions/imageBuildLock.ts'
       - 'server/src/submissions/prepareScript.ts'
       - 'server/src/submissions/prepareWorkspace.ts'
       - 'server/src/submissions/runGrader.ts'
+      - 'server/src/submissions/*.docker.spec.ts'
+      - 'server/src/test-utils/dockerPairs.ts'
       - 'server/src/submissions/submissionScripts.ts'
   workflow_dispatch:
 
@@ -49,4 +59,6 @@ jobs:
       - name: Grade in every approved image
         env:
           GRADER_IMAGE_SMOKE: '1'
-        run: yarn test:run src/submissions/graderImages.docker.spec.ts src/submissions/gradingPair.docker.spec.ts src/sandbox/graderCheck.docker.spec.ts
+        run: yarn test:run docker.spec
+      - name: The compiled imports match their source
+        run: yarn imports:build --check

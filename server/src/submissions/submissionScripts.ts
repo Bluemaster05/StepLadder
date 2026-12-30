@@ -1,3 +1,5 @@
+import { callerSources } from './graderTools';
+
 /**
  * The two Python programs that let a grader use the student's container without sharing one
  * with it (see gradingPair.ts):
@@ -5,6 +7,9 @@
  * - SUBMISSION_HELPER_SCRIPT runs as root in the student container and starts what the grader
  *   asks for, as the unprivileged student user.
  * - submissionCommand() is the `submission` command on the grader container's PATH.
+ *
+ * `submission call` also uses the programs in grader-tools/callers, which run in the student
+ * container: one per student language, and build.py, which compiles them.
  *
  * They talk over a Unix socket, one connection per command, in frames: a one-byte kind, a
  * four-byte length, then the data. Python 3.9 (the oldest approved image) has to run both.
@@ -49,7 +54,7 @@ class Frames:
  * If it dies the container stops with it, and the grader's command reports the run as lost.
  */
 export const SUBMISSION_HELPER_SCRIPT = String.raw`
-import errno, json, os, select, signal, socket, struct, subprocess, sys, threading, time
+import errno, json, os, resource, select, signal, socket, struct, subprocess, sys, threading, time
 
 settings = json.loads(sys.argv[1])
 ${FRAMES}
@@ -103,7 +108,7 @@ def prepared_at():
         return 0
 
 
-def spawn(request):
+def spawn(request, results):
     argv = request["argv"]
     if request.get("python"):
         # Our own file copies: not whichever python3 the setup command put on the PATH
@@ -112,6 +117,10 @@ def spawn(request):
             argv.append(str(prepared_at()))
     env = dict(os.environ, PYTHONUNBUFFERED="1")
     env.update(request.get("env") or {})
+    if results is not None:
+        env["STEPLADDER_RESULTS"] = str(results)
+        # Or the student couldn't open it by its /dev/fd name, as Java and .NET do
+        os.fchown(results, settings["uid"], settings["gid"])
     return subprocess.Popen(
         ["/bin/sh", "-c", RUN, "sh"] + argv,
         stdin=subprocess.PIPE,
@@ -125,14 +134,16 @@ def spawn(request):
         extra_groups=[],
         umask=0o022,
         start_new_session=True,
+        pass_fds=() if results is None else (results,),
     )
 
 
-def start(request):
-    """The started process, or None and why it couldn't start. Call with the lock held."""
+def start(request, results=None):
+    """The started process, or None and why it couldn't start. Call with the lock held.
+    results is the end of a pipe the program gets besides its usual output."""
     for attempt in (1, 2):
         try:
-            return spawn(request), None
+            return spawn(request, results), None
         except OSError as err:
             if err.errno in (errno.EAGAIN, errno.ENOMEM) and attempt == 1:
                 # The student's processes used up the container's limit
@@ -259,11 +270,22 @@ def finish(process):
 
 def run(connection, frames, request):
     global active
+    results = None
     with lock:
-        process, problem = start(request)
+        if request.get("results"):
+            reading, writing = os.pipe()
+            results = os.fdopen(reading, "rb", buffering=0)
+            try:
+                process, problem = start(request, writing)
+            finally:
+                os.close(writing)
+        else:
+            process, problem = start(request)
         if process:
             active += 1
     if not process:
+        if results:
+            results.close()
         connection.setblocking(True)
         connection.sendall(frame(b"S", json.dumps({"status": "notStarted", "problem": problem}).encode()))
         return
@@ -275,6 +297,8 @@ def run(connection, frames, request):
     timed_out = False
     try:
         outputs = [Output(b"O", process.stdout, limit), Output(b"X", process.stderr, limit)]
+        if results:
+            outputs.append(Output(b"V", results, limit))
         os.set_blocking(process.stdin.fileno(), False)
         timed_out = relay(connection, frames, process, outputs, waiting, request.get("timeout"))
     finally:
@@ -288,7 +312,7 @@ def run(connection, frames, request):
                 if not size:
                     break
                 total += size
-        for pipe in (process.stdin, process.stdout, process.stderr):
+        for pipe in filter(None, (process.stdin, process.stdout, process.stderr, results)):
             pipe.close()
         with lock:
             active -= 1
@@ -337,6 +361,8 @@ def serve(connection):
 def main():
     # Ends this process, and so the container, if the worker dies before removing it
     signal.alarm(settings["lifetimeSeconds"])
+    # No core dumps: a crash would take seconds. 1 turns off the ones piped to a program too
+    resource.setrlimit(resource.RLIMIT_CORE, (1, 1))
     path = settings["socketPath"]
     if os.path.lexists(path):
         os.remove(path)
@@ -439,6 +465,8 @@ export const DEFAULT_RUN_TIMEOUT_SECONDS = 10;
 export const DEFAULT_MAX_OUTPUT_BYTES = 1024 * 1024;
 export const DEFAULT_MAX_FILE_BYTES = 10 * 1024 * 1024;
 const COPY_TIMEOUT_SECONDS = 60;
+/** To compile a student's file for `submission call`. Go is the slowest, the first time. */
+const COMPILE_TIMEOUT_SECONDS = 120;
 
 /** Exit codes of the command's own, as with coreutils timeout and docker run. */
 export const SUBMISSION_TIMED_OUT = 124;
@@ -446,10 +474,13 @@ export const SUBMISSION_FAILED = 125;
 
 /** The source of the `submission` command, which finds the helper at `socketPath`. */
 // COPY-AUDIT: claude-opus (its help and error messages, which instructors see)
-export function submissionCommand(socketPath: string): string {
+export function submissionCommand(
+  socketPath: string,
+  callers = callerSources(),
+): string {
   return String.raw`#!/usr/bin/env -S python3 -I -S
 """Runs things in the student's container. See: submission --help"""
-import argparse, json, os, select, signal, socket, struct, sys
+import argparse, json, math, os, re, select, signal, socket, struct, sys
 
 SOCKET_PATH = ${JSON.stringify(socketPath)}
 TIMED_OUT = ${SUBMISSION_TIMED_OUT}
@@ -457,6 +488,8 @@ FAILED = ${SUBMISSION_FAILED}
 ${FRAMES}
 PUT_SCRIPT = ${JSON.stringify(PUT_SCRIPT)}
 GET_SCRIPT = ${JSON.stringify(GET_SCRIPT)}
+# The programs that call the student's functions, by file name
+CALLERS = ${JSON.stringify(callers)}
 
 
 def fail(message, code=FAILED):
@@ -479,9 +512,10 @@ def write_all(fd, data):
             select.select([], [fd], [])
 
 
-def talk(request, source, write_stdout):
-    """Run one request, with input from the source fd (or none). Returns the helper's status,
-    or None if the student's container stopped before it could give one."""
+def talk(request, source, write_stdout, given=b"", write_results=None, write_stderr=None):
+    """Run one request, with the given input and then what the source fd has (or neither).
+    Returns the helper's status, or None if the student's container stopped before it could
+    give one."""
     connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     try:
         connection.connect(SOCKET_PATH)
@@ -489,6 +523,8 @@ def talk(request, source, write_stdout):
         return None
     connection.setblocking(False)
     waiting = bytearray(frame(b"R", json.dumps(request).encode()))
+    for at in range(0, len(given), CHUNK):
+        waiting += frame(b"I", given[at:at + CHUNK])
     if source is None:
         waiting += frame(b"E")
     frames = Frames()
@@ -525,7 +561,9 @@ def talk(request, source, write_stdout):
                 if kind == b"O":
                     write_stdout(body)
                 elif kind == b"X":
-                    write_all(2, body)
+                    (write_stderr or (lambda data: write_all(2, data)))(body)
+                elif kind == b"V" and write_results:
+                    write_results(body)
                 elif kind == b"S":
                     return json.loads(body)
 
@@ -561,7 +599,7 @@ def save_status(path, status):
     os.replace(partial, path)
 
 
-def run(options, command):
+def begin_status(options):
     if options.status:
         # An earlier command's status must not pass for this one's
         try:
@@ -570,6 +608,27 @@ def run(options, command):
             save_status(options.status, {"status": "running"})
         except OSError as err:
             fail("can't write the status file %s: %s" % (options.status, err.strerror))
+
+
+def how_it_ended(answer):
+    """The helper's status, as the status file has it."""
+    number = answer.get("signal")
+    return {
+        "status": answer["status"],
+        "exitCode": answer.get("exitCode"),
+        "signal": signal.Signals(number).name if number in list(signal.Signals) else number,
+        "timedOut": answer["status"] == "timedOut",
+        "durationSeconds": answer.get("durationSeconds"),
+        "stdoutTruncated": answer.get("stdoutTruncated", False),
+        "stderrTruncated": answer.get("stderrTruncated", False),
+    }
+
+
+LOST = {"status": "lost", "problem": "the student's container stopped"}
+
+
+def run(options, command):
+    begin_status(options)
     try:
         os.fstat(0)
         source = 0
@@ -585,26 +644,302 @@ def run(options, command):
         },
         source,
         lambda data: write_all(1, data),
-    ) or {"status": "lost", "problem": "the student's container stopped"}
+    ) or LOST
     kind = answer["status"]
-    number = answer.get("signal")
     if options.status:
-        save_status(options.status, {
-            "status": kind,
-            "exitCode": answer.get("exitCode"),
-            "signal": signal.Signals(number).name if number in list(signal.Signals) else number,
-            "timedOut": kind == "timedOut",
-            "durationSeconds": answer.get("durationSeconds"),
-            "stdoutTruncated": answer.get("stdoutTruncated", False),
-            "stderrTruncated": answer.get("stderrTruncated", False),
-        })
+        save_status(options.status, how_it_ended(answer))
     if kind == "exited":
         return answer["exitCode"]
     if kind == "signaled":
-        return 128 + number
+        return 128 + answer["signal"]
     if kind == "timedOut":
         return TIMED_OUT
     fail(answer["problem"])
+
+
+# ---- submission call ----
+
+MAX_DEPTH = 50
+FUNCTION = re.compile(r"[A-Za-z_$][\w$]*(?:(?:\.|::)[A-Za-z_$][\w$]*)*")
+COMPILED = {
+    ".c": "c", ".cpp": "cpp", ".cc": "cpp", ".cxx": "cpp",
+    ".java": "java", ".cs": "csharp", ".go": "go",
+}
+NODE = ["node", "--input-type=module"]
+# Node.js 24 runs TypeScript, but enums need this. Older versions don't know the options
+NODE_TYPESCRIPT = [
+    "sh", "-c",
+    'if node --experimental-transform-types -e "" 2>/dev/null; then'
+    ' set -- --experimental-transform-types --disable-warning=ExperimentalWarning "$@"; fi;'
+    ' exec node --input-type=module "$@"', "sh",
+]
+CALLER_FILES = {
+    "c": ["tokens.h", "caller.c"], "cpp": ["tokens.h", "caller.cpp"],
+    "java": ["StepladderCaller.java"], "csharp": ["StepladderCaller.cs"], "go": ["caller.go"],
+}
+# What a caller may say about a call. How the program ended says the rest
+CALL_STATUSES = {
+    "returned", "threw", "loadError", "notFound", "badArguments", "unsupportedValue",
+}
+
+
+class NotJson(ValueError):
+    pass
+
+
+def no_constant(text):
+    raise NotJson("%s is not JSON" % text)
+
+
+def tidy(value, depth=0):
+    """The value with whole numbers written the same whatever language they came from (32, not
+    32.0), or NotJson if some language's JSON reader wouldn't take it."""
+    if depth > MAX_DEPTH:
+        raise NotJson("a value is nested more than %d deep" % MAX_DEPTH)
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise NotJson("a number is too large")
+        return int(value) if value.is_integer() and abs(value) < 2 ** 53 else value
+    if isinstance(value, str):
+        try:
+            value.encode("utf-8")
+        except UnicodeEncodeError:
+            raise NotJson("a text has half a character in it")
+    elif isinstance(value, list):
+        return [tidy(item, depth + 1) for item in value]
+    elif isinstance(value, dict):
+        return {tidy(key, depth): tidy(item, depth + 1) for key, item in value.items()}
+    return value
+
+
+def read_json(text):
+    try:
+        return json.loads(text, parse_constant=no_constant)
+    except RecursionError:
+        raise NotJson("a value is nested too deep")
+
+
+def write_json(value):
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+
+def tokens(value):
+    """TOKENS: the calls as a caller without a JSON reader gets them, one value after another.
+    A line has a letter and maybe a number: n(ull), t(rue), f(alse), i 5, d 2.5, s (the size of
+    the text on the next line), l (how many values follow), m (how many keys and values)."""
+    if value is None:
+        return b"n\n"
+    if isinstance(value, bool):
+        return b"t\n" if value else b"f\n"
+    if isinstance(value, int):
+        return b"i %d\n" % value
+    if isinstance(value, float):
+        return b"d %s\n" % repr(value).encode()
+    if isinstance(value, str):
+        text = value.encode("utf-8")
+        return b"s %d\n%s\n" % (len(text), text)
+    if isinstance(value, list):
+        return b"l %d\n" % len(value) + b"".join(map(tokens, value))
+    return b"m %d\n" % len(value) + b"".join(
+        tokens(key) + tokens(item) for key, item in value.items()
+    )
+
+
+def read_calls(options, calls):
+    """The calls to make: a list of {"function", "args"}."""
+    if options.batch is None:
+        if not options.function:
+            calls.error("give the function's name after the file")
+        args = []
+        for text in options.args:
+            try:
+                args.append(read_json(text))
+            except ValueError:
+                fail("the argument %s is not JSON. Text needs quotes of its own, as in '\"%s\"',"
+                     " and options go before the file" % (text, text.strip("\"'")))
+        wanted = [{"function": options.function, "args": args}]
+    else:
+        if options.function:
+            calls.error("with --batch, the functions are in the batch file")
+        try:
+            if options.batch == "-":
+                text = sys.stdin.buffer.read()
+            else:
+                with open(options.batch, "rb") as source:
+                    text = source.read()
+            wanted = read_json(text)
+        except OSError as err:
+            fail("can't read %s: %s" % (options.batch, err.strerror))
+        except ValueError as err:
+            fail("the batch file is not JSON: %s" % err)
+    if not isinstance(wanted, list):
+        fail('the batch file must be a list of {"function": "name", "args": [...]}')
+    read = []
+    for item in wanted:
+        if (
+            not isinstance(item, dict) or not set(item) <= {"function", "args"}
+            or not isinstance(item.get("function"), str) or not isinstance(item.get("args", []), list)
+        ):
+            fail('each call must be {"function": "name", "args": [...]}, not %s' % write_json(item)[:200])
+        if not FUNCTION.fullmatch(item["function"]):
+            fail("%s is not a function's name" % item["function"])
+        try:
+            args = [tidy_argument(value) for value in item.get("args", [])]
+        except NotJson as err:
+            fail("can't pass an argument of %s: %s" % (item["function"], err))
+        read.append({"function": item["function"], "args": args})
+    return read
+
+
+def tidy_argument(value):
+    # Only the checks: 2.0 stays 2.0 on its way to the student's code
+    tidy(value)
+    return value
+
+
+def read_result(line):
+    """What a caller said about one call. The student's code could have written it, so nothing
+    about it is taken for granted; that changes no more than what its function returns could."""
+    try:
+        said = read_json(line.decode("utf-8"))
+        status = said["status"]
+        if status not in CALL_STATUSES:
+            raise NotJson(status)
+        if status == "returned":
+            return {"status": status, "value": tidy(said["value"])}
+        result = {"status": status}
+        for key in ("error", "message"):
+            if said.get(key) is not None:
+                result[key] = str(said[key]).encode("utf-8", "replace").decode()[:4000]
+        return result
+    except (ValueError, KeyError, TypeError, RecursionError) as err:
+        message = str(err) if isinstance(err, NotJson) else "it isn't JSON"
+        return {"status": "unsupportedValue", "message": "what it returned can't be sent back: " + message}
+
+
+def prepare_call(options, kind, functions):
+    """Compile a caller for these functions. Returns what build.py answered."""
+    request = {
+        "kind": kind,
+        "file": options.file,
+        "functions": functions,
+        "sources": {name: CALLERS[name] for name in CALLER_FILES[kind]},
+    }
+    said = bytearray()
+    ended = talk(
+        {
+            "python": True,
+            "argv": [CALLERS["build.py"]],
+            "timeout": ${COMPILE_TIMEOUT_SECONDS},
+            "maxOutput": 1024 * 1024,
+        },
+        None,
+        said.extend,
+        json.dumps(request).encode(),
+    ) or LOST
+    if ended["status"] in ("lost", "notStarted"):
+        return ended
+    if ended["status"] == "timedOut":
+        return {"error": "compileError", "message": "compiling took more than ${COMPILE_TIMEOUT_SECONDS} seconds"}
+    try:
+        answer = read_json(said.decode("utf-8"))
+        if "error" in answer:
+            return {"error": "notFound" if answer["error"] == "notFound" else "compileError",
+                    "message": str(answer["message"])}
+        return {"argv": [str(part) for part in answer["argv"]],
+                "failed": {str(name): [str(why[0]), str(why[1])] for name, why in answer["failed"].items()}}
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return {"error": "compileError", "message": "the compiler stopped (it may have run out of memory)"}
+
+
+def make_calls(options, calls):
+    """Make the calls in one program. Returns a result for each, and how the program ended."""
+    extension = os.path.splitext(options.file)[1].lower()
+    kind = COMPILED.get(extension)
+    results = [None] * len(calls)
+    if kind:
+        built = prepare_call(options, kind, sorted({call["function"] for call in calls}))
+        if "status" in built:
+            return [{"status": built["status"], "message": built["problem"]} for _ in calls], built
+        if "error" in built:
+            failure = {"status": built["error"], "message": built["message"]}
+            return [failure for _ in calls], {"status": failure["status"]}
+        argv = built["argv"]
+        for at, call in enumerate(calls):
+            if call["function"] in built["failed"]:
+                status, message = built["failed"][call["function"]]
+                results[at] = {"status": status if status in CALL_STATUSES else "notFound", "message": message}
+    elif extension == ".py":
+        argv = ["python3", "-c", CALLERS["caller.py"], options.file]
+    elif extension in (".js", ".mjs", ".cjs"):
+        argv = NODE + ["-e", CALLERS["caller.mjs"], options.file]
+    elif extension in (".ts", ".mts", ".cts"):
+        argv = NODE_TYPESCRIPT + ["-e", CALLERS["caller.mjs"], options.file]
+    else:
+        fail("can't call functions in %s: it isn't a Python, JavaScript, TypeScript, Java, C#, C,"
+             " C++ or Go file. Use submission run" % options.file)
+    left = [at for at, result in enumerate(results) if result is None]
+    if not left:
+        return results, {"status": results[0]["status"]} if results else {"status": "returned"}
+    wanted = [calls[at] for at in left]
+    if kind in ("c", "cpp", "java"):
+        given = tokens([[call["function"], call["args"]] for call in wanted])
+    else:
+        given = json.dumps(wanted).encode()
+    said = bytearray()
+    ended = talk(
+        {
+            "argv": argv,
+            "timeout": options.timeout,
+            "maxOutput": options.max_output,
+            "results": True,
+        },
+        None,
+        # Only a value may be on this command's own output
+        lambda data: write_all(2, data),
+        given,
+        said.extend,
+    ) or LOST
+    # A last line without an end was cut off
+    for at, line in zip(left, said.split(b"\n")[:-1]):
+        results[at] = read_result(line)
+    if ended["status"] == "exited" and len(said) >= options.max_output:
+        rest = {"status": "unsupportedValue", "message": "the results are larger than --max-output"}
+    elif ended["status"] == "exited" and ended["exitCode"] == 127:
+        rest = {"status": "notStarted", "message": "%s is not installed in the student's container" % (
+            "python3" if extension == ".py" else "node" if not kind else kind)}
+    else:
+        rest = {"status": ended["status"], "message": {
+            "exited": "the program ended before the function returned",
+            "timedOut": "it took more than %s seconds" % options.timeout,
+        }.get(ended["status"], ended.get("problem"))}
+        if ended["status"] == "signaled":
+            rest["message"] = "the program was stopped by %s" % how_it_ended(ended)["signal"]
+    return [result or rest for result in results], ended
+
+
+def call(options, parser):
+    calls = read_calls(options, parser)
+    begin_status(options)
+    results, ended = make_calls(options, calls)
+    for item, result in zip(calls, results):
+        if result["status"] != "returned":
+            why = ": ".join(filter(None, (result.get("error"), result.get("message"))))
+            print("submission: %s %s: %s" % (item["function"], result["status"], why), file=sys.stderr)
+    failure = next((result for result in results if result["status"] != "returned"), None)
+    status = failure["status"] if failure else "returned"
+    if options.status:
+        saved = dict(how_it_ended(ended), status=status, timedOut=status == "timedOut")
+        for key in ("error", "message"):
+            saved[key] = failure.get(key) if failure else None
+        save_status(options.status, saved)
+    if options.batch is not None:
+        write_all(1, write_json(results).encode("utf-8") + b"\n")
+    elif not failure:
+        write_all(1, write_json(results[0]["value"]).encode("utf-8") + b"\n")
+    if status in ("lost", "notStarted"):
+        return FAILED
+    return {"returned": 0, "timedOut": TIMED_OUT}.get(status, 1)
 
 
 def copy(argv, source, write_stdout, max_output, refuse_uploads=False):
@@ -619,7 +954,7 @@ def copy(argv, source, write_stdout, max_output, refuse_uploads=False):
         },
         source,
         write_stdout,
-    ) or {"status": "lost", "problem": "the student's container stopped"}
+    ) or LOST
     if answer["status"] in ("lost", "notStarted"):
         fail(answer["problem"])
     if answer["status"] == "timedOut":
@@ -697,6 +1032,28 @@ def main():
     runs.add_argument("--env", type=variable, action="append", default=[], metavar="NAME=VALUE")
     runs.add_argument("--status", metavar="FILE", help="write how the command ended here, as JSON")
 
+    calls = actions.add_parser(
+        "call",
+        help="call a function in the student's code",
+        usage="submission call [options] file function [arguments]\n"
+        "       submission call [options] --batch calls.json file",
+        description="Prints what the function returned, as JSON. What it prints itself goes to"
+        " stderr. Exits with another code than 0 if it returned nothing that can be compared: it"
+        " threw an error, ran out of time (%d), couldn't be compiled or isn't there." % TIMED_OUT,
+    )
+    calls.add_argument("--timeout", type=seconds, default=${DEFAULT_RUN_TIMEOUT_SECONDS}, metavar="SECONDS",
+                       help="default %(default)s, not counting the time to compile")
+    calls.add_argument("--max-output", type=size, default=${DEFAULT_MAX_OUTPUT_BYTES}, metavar="BYTES",
+                       help="kept of what is returned and of what is printed, default %(default)s")
+    calls.add_argument("--status", metavar="FILE", help="write how the call ended here, as JSON")
+    calls.add_argument("--batch", metavar="FILE",
+                       help='make many calls in one program: a list of {"function", "args"}, or - to'
+                       " read it from input. Prints a list of results")
+    calls.add_argument("file", help="relative to the submission's folder")
+    calls.add_argument("function", nargs="?", help="or Class.method")
+    calls.add_argument("args", nargs=argparse.REMAINDER, metavar="arguments",
+                       help="""as JSON: 2 '"text"' '[1, 2]'""")
+
     puts = actions.add_parser("put", help="copy a file to the student's container")
     puts.add_argument("file")
     puts.add_argument("path", help="relative to the submission's folder")
@@ -717,6 +1074,8 @@ def main():
         if not command:
             runs.error("give the command after --")
         sys.exit(run(options, command))
+    if options.action == "call":
+        sys.exit(call(options, calls))
     {"put": put, "get": get}[options.action](options)
 
 

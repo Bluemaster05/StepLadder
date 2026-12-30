@@ -23,6 +23,7 @@ import {
   type ResolvedGraderConfig,
 } from '../grader-configs/graderConfigStore';
 import { GradingError } from '../submissions/gradingError';
+import { writeImports } from '../submissions/graderTools';
 import { GRADER_EXTRACT_SCRIPT } from '../submissions/prepareScript';
 import { getGradingFilesDir } from '../common/functions/storagePaths';
 import { stackOf } from '../logging/stackOf';
@@ -33,6 +34,7 @@ import {
 } from './enums/graderImageBuild.enum';
 import {
   BUILD_EXTRACT_NAME,
+  BUILD_IMPORTS_NAME,
   BUILD_ZIP_NAME,
   type ImagePlan,
   isPlatformTag,
@@ -536,7 +538,8 @@ export class GraderImageBuilder implements OnModuleDestroy {
           path.join(context, BUILD_EXTRACT_NAME),
           GRADER_EXTRACT_SCRIPT,
         );
-        files.push(BUILD_ZIP_NAME, BUILD_EXTRACT_NAME);
+        await writeImports(path.join(context, BUILD_IMPORTS_NAME));
+        files.push(BUILD_ZIP_NAME, BUILD_EXTRACT_NAME, BUILD_IMPORTS_NAME);
       }
 
       const memory = limits.maxBuildMemoryMb * BYTES_PER_MB;

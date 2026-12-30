@@ -461,6 +461,8 @@ export class LabsService {
     id: number,
     user: JwtPayload,
     sampleId: number,
+    /** The access token's name, when a coding agent asks. */
+    agentName: string | null = null,
   ): Promise<LabRunsResponseDto> {
     const lab = await this.findOwned(id, user);
     const sample = await this.findSample(lab, sampleId);
@@ -487,7 +489,7 @@ export class LabsService {
       throw new ConflictException('This lab is already being checked');
     }
     return this.queueRuns(lab, [sample], {
-      agentName: null,
+      agentName,
       isolated: true,
       isCheck: true,
     });

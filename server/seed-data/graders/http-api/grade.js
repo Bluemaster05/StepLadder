@@ -1,11 +1,12 @@
-// REST API grader: student/app.js exports handler(req, res) for Node's built-in http
-// module. The grader serves it on localhost (no outside network is needed) and calls it.
+// REST API grader: the student's app.js exports handler(req, res) for Node's built-in http
+// module. serve.js serves it in the student's container, and the requests are made and checked
+// here. The config lets both share a network (studentNetwork), with no outside network.
 const fs = require('fs');
-const http = require('http');
 const path = require('path');
+const { submission } = require('@stepladder/submission');
 
 const input = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
-const studentFile = path.join(input.paths.student, 'app.js');
+const PORT = 3000;
 
 function escapeHtml(text) {
   return String(text)
@@ -52,7 +53,10 @@ const tests = [
     weight: 2,
     run: async (base) => {
       const r = await call(base, 'GET', '/health');
-      return [r.status === 200 && r.json?.status === 'ok', `${r.status} ${JSON.stringify(r.json)}`];
+      return [
+        r.status === 200 && r.json?.status === 'ok',
+        `${r.status} ${JSON.stringify(r.json)}`,
+      ];
     },
   },
   {
@@ -60,7 +64,10 @@ const tests = [
     weight: 2,
     run: async (base) => {
       const r = await call(base, 'GET', '/items');
-      return [r.status === 200 && Array.isArray(r.json) && r.json.length === 0, `${r.status} ${JSON.stringify(r.json)}`];
+      return [
+        r.status === 200 && Array.isArray(r.json) && r.json.length === 0,
+        `${r.status} ${JSON.stringify(r.json)}`,
+      ];
     },
   },
   {
@@ -81,7 +88,10 @@ const tests = [
     run: async (base, state) => {
       const id = state.created?.id ?? 1;
       const r = await call(base, 'GET', `/items/${id}`);
-      return [r.status === 200 && r.json?.name === 'pen', `${r.status} ${JSON.stringify(r.json)}`];
+      return [
+        r.status === 200 && r.json?.name === 'pen',
+        `${r.status} ${JSON.stringify(r.json)}`,
+      ];
     },
   },
   {
@@ -96,31 +106,40 @@ const tests = [
 const possible = tests.reduce((sum, t) => sum + t.weight, 0);
 
 async function main() {
-  if (!fs.existsSync(studentFile)) {
-    writeResult(0, possible, '<p><strong>app.js was not found.</strong> Your zip should contain app.js at the top level.</p>');
-    return;
-  }
-
-  let handler;
-  try {
-    handler = require(studentFile).handler;
-  } catch (err) {
-    console.log(`Could not load app.js: ${err.message.split('\n')[0]}`);
+  if (submission.run('test -f app.js').exitCode !== 0) {
     writeResult(
       0,
       possible,
-      `<p><strong>Your app.js could not be loaded.</strong> Only Node's built-in modules are available (no npm packages).</p><pre>${escapeHtml(err.message.split('\n')[0])}</pre>`,
+      '<p><strong>app.js was not found.</strong> Your zip should contain app.js at the top level.</p>',
     );
     return;
   }
-  if (typeof handler !== 'function') {
-    writeResult(0, possible, '<p><strong>app.js must export a <code>handler(req, res)</code> function.</strong></p>');
+
+  submission.put(path.join(input.paths.grader, 'serve.js'), 'serve.js');
+  const server = submission.start(`node serve.js ${PORT}`);
+  // No time limit of its own: an app.js that never finishes loading uses up the config's
+  const said = await server.readLine(null);
+  if (said === 'no handler') {
+    writeResult(
+      0,
+      possible,
+      '<p><strong>app.js must export a <code>handler(req, res)</code> function.</strong></p>',
+    );
     return;
   }
-
-  const server = http.createServer(handler);
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const base = `http://127.0.0.1:${server.address().port}`;
+  if (said !== 'listening') {
+    const problem = said?.startsWith('error ')
+      ? said.slice(6)
+      : 'It stopped before it was ready.';
+    console.log(`Could not load app.js: ${problem}`);
+    writeResult(
+      0,
+      possible,
+      `<p><strong>Your app.js could not be loaded.</strong> Only Node's built-in modules are available (no npm packages).</p><pre>${escapeHtml(problem)}</pre>`,
+    );
+    return;
+  }
+  const base = `http://127.0.0.1:${PORT}`;
 
   let earned = 0;
   const state = {};
@@ -136,14 +155,20 @@ async function main() {
       detail = `request failed: ${err.message}`;
     }
     if (ok) earned += test.weight;
-    console.log(`${ok ? 'PASS' : 'FAIL'} [${test.weight}] ${test.name}${detail ? ` (${detail})` : ''}`);
+    console.log(
+      `${ok ? 'PASS' : 'FAIL'} [${test.weight}] ${test.name}${detail ? ` (${detail})` : ''}`,
+    );
     rows.push(
       `<li>${ok ? '✅' : '❌'} ${escapeHtml(test.name)} <small>(${test.weight} pt${test.weight === 1 ? '' : 's'})</small>${detail ? ` <em>${escapeHtml(detail)}</em>` : ''}</li>`,
     );
   }
-  server.close();
+  await server.stop();
 
-  writeResult(earned, possible, `<p>Earned ${earned} of ${possible} test points.</p><ul>${rows.join('')}</ul>`);
+  writeResult(
+    earned,
+    possible,
+    `<p>Earned ${earned} of ${possible} test points.</p><ul>${rows.join('')}</ul>`,
+  );
   console.log(`Done: ${earned}/${possible}`);
 }
 

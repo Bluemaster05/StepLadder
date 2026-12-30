@@ -23,5 +23,6 @@
     "strictBindCallApply": false,
     "noFallthroughCasesInSwitch": false,
     "types": ["node", "vitest/globals", "express", "multer"]
-  }
+  },
+  "exclude": ["node_modules", "dist", "dist-*", "src/submissions/__fixtures__"]
 }
