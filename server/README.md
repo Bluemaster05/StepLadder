@@ -102,6 +102,8 @@ $ yarn create:admin <email> <password> "<first name>" "<last name>"
 $ yarn create:admin <email> <password> "<first name>" "<last name>" --teacher
 ```
 
+Give `-` as the password to be asked for it instead, so it isn't kept in your shell's history.
+
 ## Run tests
 
 ```bash

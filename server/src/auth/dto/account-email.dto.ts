@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEmail, IsString, MinLength } from 'class-validator';
+import { IsEmail, IsString } from 'class-validator';
 import { MaxLength } from '../../common/validation/validationDecorators';
+import { IsNewPassword } from '../../common/validation/newPassword';
 
 /** The token from a link in an email */
 export class EmailTokenDto {
@@ -26,12 +27,10 @@ export class ForgotPasswordDto {
 export class ResetPasswordDto extends EmailTokenDto {
   // Named `password` so the request log redacts it
   @ApiProperty({
-    description: 'The new password (6 to 128 characters)',
+    description: 'The new password (8 to 128 characters)',
     example: 'password123',
   })
-  @MaxLength(128)
-  @MinLength(6)
-  @IsString()
+  @IsNewPassword()
   password!: string;
 }
 
@@ -66,12 +65,10 @@ export class ChangePasswordDto {
 
   // Named `password` so the request log redacts it
   @ApiProperty({
-    description: 'The new password (6 to 128 characters)',
+    description: 'The new password (8 to 128 characters)',
     example: 'password456',
   })
-  @MaxLength(128)
-  @MinLength(6)
-  @IsString()
+  @IsNewPassword()
   password!: string;
 }
 

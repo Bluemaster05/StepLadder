@@ -1,0 +1,9 @@
+/* p: the color class it is used with sets no margin */
+p.message {
+  margin: 8px 0 0;
+}
+
+.message a {
+  color: inherit;
+  text-decoration: underline;
+}

@@ -139,6 +139,20 @@ export function EmailLayout({
 }
 
 /** The main call to action, with the link written out below it for clients that block buttons. */
+/**
+ * What a person can call themselves in an email. Anyone can sign up with someone else's
+ * address, and the "name" would then be a message from us to them, link and all.
+ */
+const PLAIN_NAME = /^(?!.*\S\.\p{L}{2})[\p{L}\p{M}\p{N}'’. -]{1,40}$/u;
+
+export function Greeting({ name }: { name: string }) {
+  return (
+    <Text style={textStyle}>
+      {PLAIN_NAME.test(name) ? `Hi ${name},` : 'Hi,'}
+    </Text>
+  );
+}
+
 export function ActionButton({
   href,
   children,

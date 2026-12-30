@@ -10,6 +10,8 @@ import { EmailToken, EmailTokenPurpose } from './entities/email-token.entity';
 import { User } from '../users/entities/user.entity';
 import { Role } from '../users/enums/role.enum';
 import type { UsersService } from '../users/users.service';
+import type { SignUpDomainsService } from '../sign-up/sign-up-domains.service';
+import { AuthLimitsService } from './auth-limits.service';
 import type { AuthService } from './auth.service';
 import type { AccountEmailsService } from './account-emails.service';
 import type { EmailTokensService } from './email-tokens.service';
@@ -32,6 +34,8 @@ describe('AccountService', () => {
     findByEmail: vi.fn(),
     setVerifiedEmail: vi.fn(),
     updatePassword: vi.fn(),
+    cancelEmailLinks: vi.fn(),
+    revokeAgentTokens: vi.fn(),
   };
   const auth = { validateUser: vi.fn() };
   const emails = {
@@ -40,7 +44,8 @@ describe('AccountService', () => {
     sendEmailChange: vi.fn(),
     sentRecently: vi.fn(),
   };
-  const tokens = { consume: vi.fn() };
+  const assertAllowed = vi.fn();
+  const tokens = { consume: vi.fn(), check: vi.fn() };
   const refreshTokens = { revokeAllForUser: vi.fn() };
 
   const tokenFor = (
@@ -69,7 +74,31 @@ describe('AccountService', () => {
       stub<AccountEmailsService>(emails),
       stub<EmailTokensService>(tokens),
       stub<RefreshTokensService>(refreshTokens),
+      new AuthLimitsService(),
+      stub<SignUpDomainsService>({ assertAllowed }),
     );
+  });
+
+  describe('requireVerifiedEmail', () => {
+    afterEach(() => vi.unstubAllEnvs());
+
+    it('lets anyone in while developing, and verified people in production', async () => {
+      await service.requireVerifiedEmail(user);
+      vi.stubEnv('NODE_ENV', 'production');
+      user.emailVerifiedAt = new Date();
+      await service.requireVerifiedEmail(user);
+      expect(emails.sendVerification).not.toHaveBeenCalled();
+    });
+
+    it('sends others a new link, a few times an hour', async () => {
+      vi.stubEnv('NODE_ENV', 'production');
+      for (let i = 0; i < 8; i++) {
+        await expect(service.requireVerifiedEmail(user)).rejects.toThrow(
+          'Verify your email',
+        );
+      }
+      expect(emails.sendVerification).toHaveBeenCalledTimes(5);
+    });
   });
 
   describe('resendVerification', () => {
@@ -148,6 +177,15 @@ describe('AccountService', () => {
       'ada@example.com',
     );
     expect(refreshTokens.revokeAllForUser).toHaveBeenCalledWith(7);
+  });
+
+  it("doesn't hash a password for a link that doesn't work", async () => {
+    // Anyone can send these, and hashing takes the server's time from people signing in
+    tokens.check.mockRejectedValueOnce(new BadRequestException());
+    await expect(service.resetPassword('made-up', 'new-pw')).rejects.toThrow(
+      BadRequestException,
+    );
+    expect(argon2.hash).not.toHaveBeenCalled();
   });
 
   describe('changePassword', () => {

@@ -55,7 +55,8 @@ Read paths from this file rather than hard-coding them: they follow the config.
 The config's **command** runs with `bash -c` in **workingDir** (relative to `/workspace`) as
 the grader user (uid 1000), with `HOME=/tmp`, under the time and memory limits, and with
 network only if **networkAccess** is `FULL`. stdout and stderr are kept (capped).
-A run over its time limit is killed and fails as timed out.
+A run over its time limit is killed and fails as timed out. Whatever the command leaves running in
+the background is killed when it exits (containers it started stop with the run).
 
 When the config has **allowDocker**, the run's container is started with the Sysbox runtime,
 a Docker daemon is started in it as root, and the config's **dockerImages** are loaded,

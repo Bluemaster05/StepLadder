@@ -226,6 +226,9 @@ async function sharedRuns(
   return runs;
 }
 
+/** Blank and comment lines between two lines of a run that still belong to it. */
+const MAX_GAP_LINES = 200;
+
 /** One side of a run as line ranges, split where it goes in or out of starter code. */
 function rangesOf(
   stream: TokenStream,
@@ -243,7 +246,7 @@ function rangesOf(
       if (!known) byLine.set(line, { block, isCommon: common[i] === 1 });
       else if (!common[i]) known.isCommon = false;
       // Blank and comment lines inside a run belong to it
-      if (previous > 0) {
+      if (previous > 0 && line - previous <= MAX_GAP_LINES) {
         for (let gap = previous + 1; gap < line; gap++) {
           if (!byLine.has(gap)) {
             byLine.set(gap, { block, isCommon: common[i] === 1 });

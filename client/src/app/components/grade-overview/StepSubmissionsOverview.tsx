@@ -69,7 +69,7 @@ export function FeedbackCommentsDisplay({ content }: { content: string }) {
     // Feedback is rendered inline, so it is cleaned again here (it isn't in an iframe)
     const clean = sanitizeInlineFeedback(trimmed);
     if (clean !== null) {
-      return <div dangerouslySetInnerHTML={{ __html: clean }} />;
+      return <div className={styles.htmlFeedback} dangerouslySetInnerHTML={{ __html: clean }} />;
     }
   }
 

@@ -356,7 +356,8 @@ export class UsersController {
   })
   @ApiResponse({
     status: 400,
-    description: 'Bad Request. The password is shorter than 6 characters.',
+    description:
+      'Bad Request. The password is shorter than 8 characters or too common.',
     type: ErrorResponseDto,
   })
   @ApiResponse({

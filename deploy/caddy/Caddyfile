@@ -27,6 +27,13 @@
 		reverse_proxy api:4000
 	}
 	handle {
+		# Browsers then only use HTTPS here for a year, unless they warn about the certificate.
+		# The API sends this itself, and both set their other security headers
+		header Strict-Transport-Security max-age=31536000
+		# Uploads go to the API
+		request_body {
+			max_size 1MB
+		}
 		reverse_proxy client:3000
 	}
 }

@@ -9,8 +9,10 @@ import { DbLogger } from './logging/dbLogger';
 import { LogSourceEnum } from './logging/enums/logSource.enum';
 import { trustProxySetting } from './common/functions/trustProxy';
 import { applyAgentBodyLimits } from './agent-access/bodyLimits';
+import { checkSecrets } from './common/functions/checkSecrets';
 
 async function bootstrap() {
+  checkSecrets();
   // Logs from startup are held until the database logger takes over
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bufferLogs: true,

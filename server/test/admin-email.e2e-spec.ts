@@ -84,6 +84,13 @@ describe('Admin email page (e2e)', () => {
       { host: 'smtp.example.com', pass: 'super-secret' },
     );
 
+    // Or an admin's session would be enough to have the password sent somewhere else
+    const elsewhere = await save({ host: 'smtp.evil.example' }, 400);
+    expect(JSON.stringify(elsewhere.body)).toContain('password');
+    await expect(app.get(MailSettingsService).resolve()).resolves.toMatchObject(
+      { host: 'smtp.example.com' },
+    );
+
     // Left out keeps it; empty removes it
     expect((await save({ host: 'smtp.example.com' })).body).toMatchObject({
       passwordSet: true,

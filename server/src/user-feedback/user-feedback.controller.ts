@@ -14,6 +14,10 @@ import {
   CreateUserFeedbackDto,
   UserFeedbackStatusDto,
 } from './dto/user-feedback.dto';
+import {
+  RateLimiter,
+  TooManyRequestsException,
+} from '../common/rateLimit/rateLimiter';
 import { UserFeedbackGuard } from './userFeedback.guard';
 import { UserFeedbackService } from './user-feedback.service';
 import { userFeedbackEnabled } from './userFeedbackEnabled';
@@ -22,6 +26,8 @@ import { userFeedbackEnabled } from './userFeedbackEnabled';
 @Controller('user-feedback')
 @ApiCookieAuth('access_token')
 export class UserFeedbackController {
+  private readonly limiter = new RateLimiter(20, 24 * 60 * 60 * 1000);
+
   constructor(private readonly userFeedback: UserFeedbackService) {}
 
   @Get('status')
@@ -51,6 +57,11 @@ export class UserFeedbackController {
     @CurrentUser() user: JwtPayload,
     @Body() dto: CreateUserFeedbackDto,
   ): Promise<void> {
+    if (!this.limiter.allow(String(user.id))) {
+      throw new TooManyRequestsException(
+        'Daily feedback limit reached. Try again tomorrow.',
+      );
+    }
     await this.userFeedback.create(user.id, dto);
   }
 }

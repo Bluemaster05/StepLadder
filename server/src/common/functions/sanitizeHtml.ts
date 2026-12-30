@@ -79,6 +79,8 @@ export function sanitizeFeedbackHtml(feedback: string): string {
   const purifier = getPurifier();
   const fragment = purifier.sanitize(feedback, {
     ...FEEDBACK_CONFIG,
+    // Some removed elements take what's inside with them, which has to be seen here
+    FORBID_CONTENTS: [],
     RETURN_DOM_FRAGMENT: true,
   });
   if (

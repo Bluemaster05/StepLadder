@@ -5,6 +5,7 @@ import modalStyles from "@/app/components/assignment/ConfirmPublishModal.module.
 import runStyles from "@/app/components/grading-runs/grading-runs.module.css";
 import { ACCOUNT_TYPES, type CreateUserFormState } from "./types";
 import styles from "./users.module.css";
+import { MIN_PASSWORD_LENGTH } from "@/lib/passwordRules";
 
 export interface CreateUserModalProps {
   isOpen: boolean;
@@ -116,13 +117,13 @@ export function CreateUserModal({ isOpen, onClose, form }: CreateUserModalProps)
           </label>
           {!form.sendSetupLink && (
             <label className={runStyles.field}>
-              Password (at least 6 characters)
+              Password (at least {MIN_PASSWORD_LENGTH} characters)
               <input
                 type="password"
                 className={runStyles.input}
                 value={form.password}
                 onChange={(e) => form.setPassword(e.target.value)}
-                minLength={6}
+                minLength={MIN_PASSWORD_LENGTH}
                 maxLength={128}
                 required
                 autoComplete="new-password"

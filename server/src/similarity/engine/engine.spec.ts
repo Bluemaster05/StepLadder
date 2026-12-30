@@ -204,6 +204,12 @@ describe('richTextToPlain', () => {
     ).toBe('let a;\nlet b;');
   });
 
+  it('is quick on an answer made to be slow', () => {
+    const started = performance.now();
+    expect(richTextToPlain('<'.repeat(1_000_000))).toHaveLength(1_000_000);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
   it('copes with old HTML answers and very deep documents', () => {
     expect(richTextToPlain('<p>Hello</p>').trim()).toBe('Hello');
     const depth = 5000;
@@ -422,6 +428,30 @@ describe('comparing two submissions', () => {
     expect(linesOf(b)).toBeGreaterThan(shared * 0.9);
     expect(linesOf(b)).toBeLessThan(shared * 1.15);
     expect(new Set(a.map((r) => r.block)).size).toBeGreaterThanOrEqual(2);
+  });
+
+  it('stays quick on a match with a huge gap in it', async () => {
+    const [start, end] = ['a(1); b(2); c(3);', 'd(4); e(5); f(6);'];
+    const file = (text: string) => ({
+      path: 'a.js',
+      kind: 'CODE' as const,
+      text,
+    });
+    const gap = '\n'.repeat(400_000);
+    const once = start + gap + end;
+    const started = performance.now();
+    await compareFiles(
+      file(once),
+      file(Array(200).fill(`${start}\n${end}`).join('\n')),
+      NOTHING_COMMON,
+    );
+    const { a } = await compareFiles(file(once), file(once), NOTHING_COMMON);
+    // Both ends are marked, and the emptiness between them isn't
+    expect(a.map((r) => [r.start, r.end])).toEqual([
+      [1, 1],
+      [400_001, 400_001],
+    ]);
+    expect(performance.now() - started).toBeLessThan(3000);
   });
 
   it('stays quick on a file that repeats itself', async () => {

@@ -4,6 +4,7 @@ import { useState } from "react";
 import runStyles from "@/app/components/grading-runs/grading-runs.module.css";
 import type { EditUserFormState } from "./types";
 import styles from "./users.module.css";
+import { MIN_PASSWORD_LENGTH } from "@/lib/passwordRules";
 
 export interface EditUserFieldsProps {
   form: EditUserFormState;
@@ -59,13 +60,13 @@ export function EditUserFields({ form, subtextClassName }: EditUserFieldsProps) 
       ) : (
         <>
           <label className={runStyles.field}>
-            New password for {form.currentEmail} (at least 6 characters)
+            New password for {form.currentEmail} (at least {MIN_PASSWORD_LENGTH} characters)
             <input
               type={showPassword ? "text" : "password"}
               className={runStyles.input}
               value={form.value}
               onChange={(e) => form.setValue(e.target.value)}
-              minLength={6}
+              minLength={MIN_PASSWORD_LENGTH}
               maxLength={128}
               required
               autoFocus

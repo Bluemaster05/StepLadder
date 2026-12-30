@@ -33,12 +33,12 @@ function StudentAssignmentPageContent() {
     expandOnlyStep,
     reload,
   } = useAssignmentSteps(assignmentId);
-  const submission = useStepSubmissions(assignmentId, assignment, steps, setSteps);
+  const attachments = useAssignmentAttachments(assignmentId);
+  const submission = useStepSubmissions(assignmentId, assignment, steps, setSteps, attachments.reload);
   const [completingStepId, setCompletingStepId] = useState<number | null>(null);
   const { onBrowseFiles, filesModal } = useSubmissionFilesModal();
   const today = useToday();
   useStepActivity(expandedStepIds, assignment !== null && !assignment.course?.archivedAt);
-  const attachments = useAssignmentAttachments(assignmentId);
 
   const handleCompleteStep = async (step: StepDisplayItem) => {
     try {
@@ -70,7 +70,7 @@ function StudentAssignmentPageContent() {
           await reload();
           return;
         }
-        await reload();
+        await Promise.all([reload(), attachments.reload()]);
       }
 
       if (nextStep) {

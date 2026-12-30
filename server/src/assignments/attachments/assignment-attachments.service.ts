@@ -12,6 +12,7 @@ import {
 } from '../entities/assignment-attachment.entity';
 import { Assignment } from '../entities/assignment.entity';
 import { Step } from '../../steps/entities/step.entity';
+import { lockedStepIds } from '../../steps/lockedSteps';
 import { User } from '../../users/entities/user.entity';
 import { JwtPayload } from '../../common/types/JwtPayload.interface';
 import { getAssignmentAttachmentsFolder } from '../../common/functions/storagePaths';
@@ -53,8 +54,8 @@ export class AssignmentAttachmentsService {
 
   /**
    * Attachments of an assignment the user can open, oldest first: the assignment's own
-   * and its steps' (each with its stepId). Students don't get those of draft steps, or of
-   * any step before the assignment opens.
+   * and its steps' (each with its stepId). Students don't get those of draft steps, of steps
+   * still locked for them, or of any step before the assignment opens.
    */
   async list(
     assignmentId: number,
@@ -81,7 +82,12 @@ export class AssignmentAttachmentsService {
       },
       { orderBy: { createdAt: 'asc', id: 'asc' } },
     );
-    return attachments.map((a) => AssignmentAttachmentResponseDto.from(a));
+    const locked = isStaff
+      ? new Set<number>()
+      : await lockedStepIds(this.em, user.id, assignment);
+    return attachments
+      .filter((a) => !a.step || !locked.has(a.step.id))
+      .map((a) => AssignmentAttachmentResponseDto.from(a));
   }
 
   /** Keeps an upload as an attachment. Only the course's teacher gets this far. */
@@ -245,11 +251,15 @@ export class AssignmentAttachmentsService {
       { id: attachmentId, assignment: assignmentId },
       { populate: ['step'] },
     );
-    // Students can't reach the attachments of a draft step, or of one that hasn't opened
+    // Students can't reach the attachments of a draft step, or of one they can't open yet
     const isHidden =
       !!attachment?.step &&
-      (attachment.step.isDraft || !isOpen(assignment)) &&
-      !(await this.assignmentsService.isCourseStaff(assignment, user));
+      !(await this.assignmentsService.isCourseStaff(assignment, user)) &&
+      (attachment.step.isDraft ||
+        !isOpen(assignment) ||
+        (await lockedStepIds(this.em, user.id, assignment)).has(
+          attachment.step.id,
+        ));
     if (!attachment || isHidden) {
       throw new NotFoundException(
         `Attachment ${attachmentId} not found on assignment ${assignmentId}`,

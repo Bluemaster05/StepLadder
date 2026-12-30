@@ -64,7 +64,6 @@ export interface CheckpointTree {
 function entryPath(name: string): string {
   return name
     .replace(/^\.\/?/, '')
-    .replace(/\/+$/, '')
     .split('/')
     .filter((part) => part !== '' && part !== '.')
     .join('/');

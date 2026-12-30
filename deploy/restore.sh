@@ -36,9 +36,21 @@ echo "The files from before are in $aside. Delete them once you're happy."
 
 # The saved mail password can only be read with the secret it was saved with
 old_secret=$(sed -n 's/^JWT_SECRET=//p' "$backup/env" 2>/dev/null || true)
-if [ -n "$old_secret" ] && [ "$old_secret" != "$(env_get JWT_SECRET)" ]; then
+problem=$(secret_problem "$old_secret")
+if [ -n "$old_secret" ] && [ -n "$problem" ]; then
+  # Anyone who knows or guesses it could sign in as an admin
+  echo "The backup's JWT_SECRET $problem, so it wasn't kept. Enter the mail password again on"
+  echo "the Email page."
+elif [ -n "$old_secret" ] && [ "$old_secret" != "$(env_get JWT_SECRET)" ]; then
   env_set JWT_SECRET "$old_secret"
   echo "JWT_SECRET is now the one from the backup."
+fi
+
+demo=$(docker compose exec -T postgres psql -U stepladder -d stepladder -Atc \
+  "select count(*) from \"user\" where email like '%@example.com'")
+if [ "$demo" -gt 0 ]; then
+  echo "Warning: $demo accounts end in @example.com. If they came with the demo data, some are"
+  echo "admins and their password is public: delete them before anyone else can reach this server."
 fi
 
 if [ "$version" = "$(env_get STEPLADDER_VERSION)" ]; then
