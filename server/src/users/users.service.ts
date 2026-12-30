@@ -325,12 +325,12 @@ export class UsersService {
     );
   }
 
-  /** The roles in stored form; refuses any combination other than teacher plus admin. */
+  /** The roles in stored form; refuses any combination not in ALLOWED_ROLE_SETS. */
   private allowedRoles(roles: Role[]): Role[] {
     const allowed = normalizeRoles(roles);
     if (!allowed) {
       throw new BadRequestException(
-        'A user has one role, except that a teacher may also be a platform admin',
+        'Platform viewer must be combined with student or teacher, and only a teacher can also be a platform admin. No other role combinations are allowed.',
       );
     }
     return allowed;
@@ -357,23 +357,27 @@ export class UsersService {
       $and: [matching, { roles: { $contains: [role] } }],
     });
 
-    const [items, all, students, teachers, admins] = await Promise.all([
-      this.em.find(User, query.role ? withRole(query.role) : matching, {
-        // id breaks ties so pages never overlap
-        orderBy: [...byName(), { id: 'asc' }],
-        limit: pageSize,
-        offset: (page - 1) * pageSize,
-      }),
-      this.em.count(User, matching),
-      this.em.count(User, withRole(Role.STUDENT)),
-      this.em.count(User, withRole(Role.TEACHER)),
-      this.em.count(User, withRole(Role.PLATFORM_ADMIN)),
-    ]);
+    const [items, all, students, teachers, viewers, admins] = await Promise.all(
+      [
+        this.em.find(User, query.role ? withRole(query.role) : matching, {
+          // id breaks ties so pages never overlap
+          orderBy: [...byName(), { id: 'asc' }],
+          limit: pageSize,
+          offset: (page - 1) * pageSize,
+        }),
+        this.em.count(User, matching),
+        this.em.count(User, withRole(Role.STUDENT)),
+        this.em.count(User, withRole(Role.TEACHER)),
+        this.em.count(User, withRole(Role.PLATFORM_VIEWER)),
+        this.em.count(User, withRole(Role.PLATFORM_ADMIN)),
+      ],
+    );
 
     const counts = {
       all,
       STUDENT: students,
       TEACHER: teachers,
+      PLATFORM_VIEWER: viewers,
       PLATFORM_ADMIN: admins,
     };
     const total = counts[query.role ?? 'all'];

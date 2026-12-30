@@ -19,7 +19,9 @@ export default function TeacherGraderConfigsPage() {
       onImport={page.onImport}
       importing={page.importing}
       busyConfigId={page.busyConfigId}
-      isAdmin={page.isAdmin}
+      canCreate={page.canCreate}
+      isPlatformWide={page.isPlatformWide}
+      canEditLimits={page.canEditLimits}
       limits={page.limits}
       limitsDraft={page.limitsDraft}
       onLimitsDraftChange={page.onLimitsDraftChange}

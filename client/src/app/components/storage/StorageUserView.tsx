@@ -24,8 +24,10 @@ export interface StorageUserViewProps {
   onRetry: (() => void) | undefined;
   /** "lab:<id>" while a Delete old runs is being sent */
   pendingAction: string | null;
-  onPruneLabRuns: (labId: number) => void;
-  labHref: (labId: number) => string;
+  /** Left out for platform viewers, who can't delete runs */
+  onPruneLabRuns?: (labId: number) => void;
+  /** Null when the user can't open other people's labs */
+  labHref: ((labId: number) => string) | null;
   /** "My storage" for a teacher's own page, the person's name for an admin */
   title: string;
   /** Where "Storage" goes back to, for admins */
@@ -138,7 +140,7 @@ export function StorageUserView({
             <ImagesTable
               images={storage.images}
               now={now}
-              usageHref={(usage) => (usage.type === 'LAB' && usage.id !== null ? labHref(usage.id) : null)}
+              usageHref={(usage) => (usage.type === 'LAB' && usage.id !== null ? (labHref?.(usage.id) ?? null) : null)}
             />
           </section>
 

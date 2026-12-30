@@ -513,6 +513,16 @@ describe('UsersService', () => {
           current: false,
           conflict: null,
         },
+        {
+          roles: [Role.STUDENT, Role.PLATFORM_VIEWER],
+          current: false,
+          conflict: null,
+        },
+        {
+          roles: [Role.TEACHER, Role.PLATFORM_VIEWER],
+          current: false,
+          conflict: null,
+        },
       ]);
     });
 
@@ -532,6 +542,8 @@ describe('UsersService', () => {
         ['TEACHER', reason],
         ['PLATFORM_ADMIN', reason],
         ['TEACHER+PLATFORM_ADMIN', reason],
+        ['STUDENT+PLATFORM_VIEWER', null],
+        ['TEACHER+PLATFORM_VIEWER', reason],
       ]);
       expect(loadCount).toHaveBeenCalledTimes(1);
     });
@@ -551,6 +563,8 @@ describe('UsersService', () => {
         ['TEACHER', null],
         ['PLATFORM_ADMIN', reason],
         ['TEACHER+PLATFORM_ADMIN', null],
+        ['STUDENT+PLATFORM_VIEWER', reason],
+        ['TEACHER+PLATFORM_VIEWER', null],
       ]);
       expect(em.count).toHaveBeenCalledTimes(1);
     });
@@ -571,6 +585,8 @@ describe('UsersService', () => {
         ['TEACHER', reason],
         ['PLATFORM_ADMIN', null],
         ['TEACHER+PLATFORM_ADMIN', null],
+        ['STUDENT+PLATFORM_VIEWER', reason],
+        ['TEACHER+PLATFORM_VIEWER', reason],
       ]);
     });
 

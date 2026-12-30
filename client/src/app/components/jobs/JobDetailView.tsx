@@ -58,6 +58,8 @@ export interface JobDetailViewProps {
   onCancelCron: () => void;
   /** Where to change a setting the job uses, if it has one */
   relatedLink: JobRelatedLink | null;
+  /** False for platform viewers, who see the schedule but can't change or run it */
+  canManage: boolean;
   backHref: string;
 }
 
@@ -97,6 +99,7 @@ export function JobDetailView({
   onSaveCron,
   onCancelCron,
   relatedLink,
+  canManage,
   backHref,
 }: JobDetailViewProps) {
   const now = useNow(true);
@@ -161,34 +164,36 @@ export function JobDetailView({
               ? `${jobScheduleLabel(job)} · next run ${formatUntil(job.nextRunAt, now)}`
               : 'Schedule disabled · manual only'}
         </span>
-        <div className={styles.detailActions}>
-          {confirmingRun ? (
-            <>
+        {canManage && (
+          <div className={styles.detailActions}>
+            {confirmingRun ? (
+              <>
+                <button
+                  type="button"
+                  className={`${styles.button} ${styles.buttonPrimary}`}
+                  onClick={() => {
+                    setConfirmingRun(false);
+                    onRunNow();
+                  }}
+                >
+                  Confirm run
+                </button>
+                <button type="button" className={styles.button} onClick={() => setConfirmingRun(false)}>
+                  Cancel
+                </button>
+              </>
+            ) : (
               <button
                 type="button"
                 className={`${styles.button} ${styles.buttonPrimary}`}
-                onClick={() => {
-                  setConfirmingRun(false);
-                  onRunNow();
-                }}
+                disabled={running || starting}
+                onClick={() => setConfirmingRun(true)}
               >
-                Confirm run
+                {starting ? 'Starting...' : running ? 'Running...' : 'Run now'}
               </button>
-              <button type="button" className={styles.button} onClick={() => setConfirmingRun(false)}>
-                Cancel
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              className={`${styles.button} ${styles.buttonPrimary}`}
-              disabled={running || starting}
-              onClick={() => setConfirmingRun(true)}
-            >
-              {starting ? 'Starting...' : running ? 'Running...' : 'Run now'}
-            </button>
-          )}
-        </div>
+            )}
+          </div>
+        )}
       </div>
 
       {relatedLink && (
@@ -331,155 +336,165 @@ export function JobDetailView({
           <h2 id="schedule-title" className={styles.sectionTitle}>
             Schedule
           </h2>
-          <div className={jobStyles.scheduleFields}>
-            <label className={styles.checkboxField}>
-              <input
-                type="checkbox"
-                checked={job.enabled}
-                disabled={saving}
-                onChange={(e) => onEnabledChange(e.target.checked)}
-              />
-              Run on a schedule
-            </label>
-          </div>
-
-          <fieldset className={jobStyles.modeGroup} disabled={saving || !job.enabled}>
-            <legend className={jobStyles.modeLegend}>Runs</legend>
-            <label className={styles.checkboxField}>
-              <input
-                type="radio"
-                name="schedule-mode"
-                checked={!usesCron}
-                onChange={() => (job.cron ? onScheduleChange(job.everyMinutes) : onCancelCron())}
-              />
-              Fixed interval
-            </label>
-            <label className={styles.checkboxField}>
-              <input type="radio" name="schedule-mode" checked={usesCron} onChange={onEditCron} />
-              Cron schedule
-            </label>
-          </fieldset>
-
-          {!usesCron && (
-            <div className={jobStyles.scheduleFields}>
-              <label className={styles.field}>
-                How often
-                <select
-                  className={styles.select}
-                  value={job.everyMinutes}
-                  disabled={saving || !job.enabled}
-                  onChange={(e) => onScheduleChange(Number(e.target.value))}
-                >
-                  {!isPreset && (
-                    <option value={job.everyMinutes}>{scheduleLabel(job.everyMinutes)}</option>
-                  )}
-                  {SCHEDULE_PRESETS.map((preset) => (
-                    <option key={preset.everyMinutes} value={preset.everyMinutes}>
-                      {preset.label}
-                      {preset.everyMinutes === job.defaultEveryMinutes ? ' (default)' : ''}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-          )}
-
-          {usesCron && !cronDraft && job.cron && (
-            <div className={jobStyles.cronSummary}>
-              <div>
-                <span className={styles.cellMain}>{describeCron(job.cron) ?? job.cron}</span>
-                <span className={styles.cellSub}>
-                  <code className={styles.mono}>{job.cron}</code> · {job.timezone ?? 'UTC'}
-                </span>
-              </div>
-              <button
-                type="button"
-                className={styles.button}
-                disabled={saving || !job.enabled}
-                onClick={onEditCron}
-              >
-                Edit
-              </button>
-            </div>
-          )}
-
-          {cronDraft && (
-            <form
-              className={jobStyles.cronEditor}
-              onSubmit={(e) => {
-                e.preventDefault();
-                onSaveCron();
-              }}
-            >
-              <div className={jobStyles.cronPresets} role="group" aria-label="Common schedules">
-                {CRON_PRESETS.map((preset) => (
-                  <button
-                    key={preset.cron}
-                    type="button"
-                    className={`${jobStyles.cronPreset} ${
-                      cronDraft.cron.trim() === preset.cron ? jobStyles.cronPresetActive : ''
-                    }`}
-                    onClick={() => onCronDraftChange({ ...cronDraft, cron: preset.cron })}
-                  >
-                    {preset.label}
-                  </button>
-                ))}
-              </div>
+          {canManage && (
+            <>
               <div className={jobStyles.scheduleFields}>
-                <label className={styles.field}>
-                  Cron expression
+                <label className={styles.checkboxField}>
                   <input
-                    className={`${styles.input} ${styles.mono}`}
-                    value={cronDraft.cron}
-                    onChange={(e) => onCronDraftChange({ ...cronDraft, cron: e.target.value })}
-                    spellCheck={false}
-                    autoComplete="off"
-                    aria-describedby="cron-help"
+                    type="checkbox"
+                    checked={job.enabled}
+                    disabled={saving}
+                    onChange={(e) => onEnabledChange(e.target.checked)}
                   />
-                </label>
-                <label className={styles.field}>
-                  Timezone
-                  <SearchableSelect
-                    inputClassName={styles.select}
-                    placeholder="Search timezones, e.g. New York"
-                    value={cronDraft.timezone}
-                    options={timezoneOptions(cronDraft.timezone).map((zone) => ({
-                      value: zone,
-                      // "America/New_York" is found by typing "new york"
-                      label: zone.replace(/_/g, ' '),
-                    }))}
-                    emptyText="No timezones match"
-                    onChange={(timezone) => onCronDraftChange({ ...cronDraft, timezone })}
-                  />
+                  Run on a schedule
                 </label>
               </div>
-              <p id="cron-help" className={`${styles.notice} ${jobStyles.cronHelp}`}>
-                {draftDescription ? (
-                  <>
-                    <strong>{draftDescription}</strong> ({cronDraft.timezone})
-                  </>
-                ) : (
-                  <span className={styles.errorText}>Invalid cron expression.</span>
-                )}
-                <br />
-                Fields: minute, hour, day of month, month, day of week. At most every 15 minutes.
-              </p>
-              <div className={jobStyles.cronActions}>
-                <button
-                  type="submit"
-                  className={`${styles.button} ${styles.buttonPrimary}`}
-                  disabled={saving || !draftDescription || draftUnchanged}
+
+              <fieldset className={jobStyles.modeGroup} disabled={saving || !job.enabled}>
+                <legend className={jobStyles.modeLegend}>Runs</legend>
+                <label className={styles.checkboxField}>
+                  <input
+                    type="radio"
+                    name="schedule-mode"
+                    checked={!usesCron}
+                    onChange={() => (job.cron ? onScheduleChange(job.everyMinutes) : onCancelCron())}
+                  />
+                  Fixed interval
+                </label>
+                <label className={styles.checkboxField}>
+                  <input type="radio" name="schedule-mode" checked={usesCron} onChange={onEditCron} />
+                  Cron schedule
+                </label>
+              </fieldset>
+
+              {!usesCron && (
+                <div className={jobStyles.scheduleFields}>
+                  <label className={styles.field}>
+                    How often
+                    <select
+                      className={styles.select}
+                      value={job.everyMinutes}
+                      disabled={saving || !job.enabled}
+                      onChange={(e) => onScheduleChange(Number(e.target.value))}
+                    >
+                      {!isPreset && (
+                        <option value={job.everyMinutes}>{scheduleLabel(job.everyMinutes)}</option>
+                      )}
+                      {SCHEDULE_PRESETS.map((preset) => (
+                        <option key={preset.everyMinutes} value={preset.everyMinutes}>
+                          {preset.label}
+                          {preset.everyMinutes === job.defaultEveryMinutes ? ' (default)' : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              )}
+
+              {usesCron && !cronDraft && job.cron && (
+                <div className={jobStyles.cronSummary}>
+                  <div>
+                    <span className={styles.cellMain}>{describeCron(job.cron) ?? job.cron}</span>
+                    <span className={styles.cellSub}>
+                      <code className={styles.mono}>{job.cron}</code> · {job.timezone ?? 'UTC'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className={styles.button}
+                    disabled={saving || !job.enabled}
+                    onClick={onEditCron}
+                  >
+                    Edit
+                  </button>
+                </div>
+              )}
+
+              {cronDraft && (
+                <form
+                  className={jobStyles.cronEditor}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    onSaveCron();
+                  }}
                 >
-                  {saving ? 'Saving...' : 'Save schedule'}
-                </button>
-                <button type="button" className={styles.button} onClick={onCancelCron}>
-                  Cancel
-                </button>
-              </div>
-            </form>
+                  <div className={jobStyles.cronPresets} role="group" aria-label="Common schedules">
+                    {CRON_PRESETS.map((preset) => (
+                      <button
+                        key={preset.cron}
+                        type="button"
+                        className={`${jobStyles.cronPreset} ${
+                          cronDraft.cron.trim() === preset.cron ? jobStyles.cronPresetActive : ''
+                        }`}
+                        onClick={() => onCronDraftChange({ ...cronDraft, cron: preset.cron })}
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className={jobStyles.scheduleFields}>
+                    <label className={styles.field}>
+                      Cron expression
+                      <input
+                        className={`${styles.input} ${styles.mono}`}
+                        value={cronDraft.cron}
+                        onChange={(e) => onCronDraftChange({ ...cronDraft, cron: e.target.value })}
+                        spellCheck={false}
+                        autoComplete="off"
+                        aria-describedby="cron-help"
+                      />
+                    </label>
+                    <label className={styles.field}>
+                      Timezone
+                      <SearchableSelect
+                        inputClassName={styles.select}
+                        placeholder="Search timezones, e.g. New York"
+                        value={cronDraft.timezone}
+                        options={timezoneOptions(cronDraft.timezone).map((zone) => ({
+                          value: zone,
+                          // "America/New_York" is found by typing "new york"
+                          label: zone.replace(/_/g, ' '),
+                        }))}
+                        emptyText="No timezones match"
+                        onChange={(timezone) => onCronDraftChange({ ...cronDraft, timezone })}
+                      />
+                    </label>
+                  </div>
+                  <p id="cron-help" className={`${styles.notice} ${jobStyles.cronHelp}`}>
+                    {draftDescription ? (
+                      <>
+                        <strong>{draftDescription}</strong> ({cronDraft.timezone})
+                      </>
+                    ) : (
+                      <span className={styles.errorText}>Invalid cron expression.</span>
+                    )}
+                    <br />
+                    Fields: minute, hour, day of month, month, day of week. At most every 15 minutes.
+                  </p>
+                  <div className={jobStyles.cronActions}>
+                    <button
+                      type="submit"
+                      className={`${styles.button} ${styles.buttonPrimary}`}
+                      disabled={saving || !draftDescription || draftUnchanged}
+                    >
+                      {saving ? 'Saving...' : 'Save schedule'}
+                    </button>
+                    <button type="button" className={styles.button} onClick={onCancelCron}>
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
+            </>
           )}
 
           <dl className={styles.facts}>
+            {!canManage && (
+              <>
+                <dt>Runs</dt>
+                <dd>{job.enabled ? jobScheduleLabel(job) : 'Off'}</dd>
+              </>
+            )}
             <dt>Next run</dt>
             <dd>
               {running

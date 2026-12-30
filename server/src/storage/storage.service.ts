@@ -286,7 +286,7 @@ export class StorageService {
 
   // ---------------- Reading ----------------
 
-  /** The whole platform, for platform admins. */
+  /** The whole platform, for platform admins and viewers. */
   async overview(): Promise<StorageOverviewDto> {
     const ctx = await this.context('everyone');
     const files = ctx.files;
@@ -331,7 +331,7 @@ export class StorageService {
     };
   }
 
-  /** One person's storage. Platform admins for anyone; everyone else for themselves. */
+  /** One person's storage. Platform admins and viewers for anyone; everyone else for themselves. */
   async forUser(userId: number): Promise<StorageUserDto> {
     const ctx = await this.context([userId]);
     const user = ctx.users.get(userId);

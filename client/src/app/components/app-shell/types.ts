@@ -1,6 +1,6 @@
 import type { components } from "@/lib/api/client-settings/schema";
 import type { CourseResponseDto } from "@/lib/api/courses.api";
-import { isStaffAccount } from "@/lib/routeAccess";
+import { canViewPlatform, isStaffAccount } from "@/lib/routeAccess";
 import { formatUserName } from "@/lib/userName";
 
 type UserResponse = components["schemas"]["UserResponseDto"];
@@ -17,6 +17,8 @@ export interface ShellUser {
   roles: string[];
   /** Teacher or platform admin: gets the teacher dashboard, grading runs and grader configs */
   isStaff: boolean;
+  /** Platform admin or viewer: gets the platform monitoring pages */
+  canViewPlatform: boolean;
   /** Whether they used the link sent to their email. True until the profile loads */
   emailVerified: boolean;
 }
@@ -53,6 +55,7 @@ export const DEFAULT_SHELL_USER: ShellUser = {
   lastName: "",
   roles: ["student"],
   isStaff: false,
+  canViewPlatform: false,
   emailVerified: true,
 };
 
@@ -64,6 +67,7 @@ export function toShellUser(profile: UserResponse): ShellUser {
     lastName: profile.lastName,
     roles: profile.roles.map((role) => role.toLowerCase()),
     isStaff: isStaffAccount(profile.roles),
+    canViewPlatform: canViewPlatform(profile.roles),
     emailVerified: !!profile.emailVerifiedAt,
   };
 }

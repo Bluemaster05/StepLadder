@@ -2033,7 +2033,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List recorded API requests, newest first (platform admins only)
+         * List recorded API requests, newest first (platform admins and viewers)
          * @description Which requests are recorded depends on the request log mode. Paginate with nextCursor.
          */
         get: operations["AdminLogsController_listRequests"];
@@ -2052,7 +2052,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One recorded request with its headers, bodies and the logs it produced (platform admins only) */
+        /** One recorded request with its headers, bodies and the logs it produced (platform admins and viewers) */
         get: operations["AdminLogsController_findRequest"];
         put?: never;
         post?: never;
@@ -2069,7 +2069,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List errors and warnings from the API and grading workers, newest first (platform admins only) */
+        /** List errors and warnings from the API and grading workers, newest first (platform admins and viewers) */
         get: operations["AdminLogsController_listAppLogs"];
         put?: never;
         post?: never;
@@ -2086,7 +2086,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One log with its stack trace (platform admins only) */
+        /** One log with its stack trace (platform admins and viewers) */
         get: operations["AdminLogsController_findAppLog"];
         put?: never;
         post?: never;
@@ -2103,7 +2103,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Request log mode and log retention (platform admins only) */
+        /** Request log mode and log retention (platform admins and viewers) */
         get: operations["AdminLogsController_settings"];
         put?: never;
         post?: never;
@@ -2121,7 +2121,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Request latency percentiles, overall and over time, for all endpoints or one (platform admins only) */
+        /** Request latency percentiles, overall and over time, for all endpoints or one (platform admins and viewers) */
         get: operations["AdminPerformanceController_requests"];
         put?: never;
         post?: never;
@@ -2138,7 +2138,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Latency of each endpoint, most total time first (platform admins only) */
+        /** Latency of each endpoint, most total time first (platform admins and viewers) */
         get: operations["AdminPerformanceController_endpoints"];
         put?: never;
         post?: never;
@@ -2172,7 +2172,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** CPU, memory, event loop delay, database round trip and grading load over time (platform admins only) */
+        /** CPU, memory, event loop delay, database round trip and grading load over time (platform admins and viewers) */
         get: operations["AdminPerformanceController_server"];
         put?: never;
         post?: never;
@@ -2189,7 +2189,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Every platform job with its schedule and last run (platform admins only) */
+        /** Every platform job with its schedule and last run (platform admins and viewers) */
         get: operations["AdminJobsController_list"];
         put?: never;
         post?: never;
@@ -2206,7 +2206,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One platform job (platform admins only) */
+        /** One platform job (platform admins and viewers) */
         get: operations["AdminJobsController_find"];
         put?: never;
         post?: never;
@@ -2224,7 +2224,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A job's runs, newest first (platform admins only) */
+        /** A job's runs, newest first (platform admins and viewers) */
         get: operations["AdminJobsController_runs"];
         put?: never;
         post?: never;
@@ -2261,7 +2261,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Disk, Docker and database use, by category, person, course and lab (platform admins only) */
+        /** Disk, Docker and database use, by category, person, course and lab (platform admins and viewers) */
         get: operations["AdminStorageController_overview"];
         put?: never;
         post?: never;
@@ -2278,7 +2278,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One person's storage (platform admins only) */
+        /** One person's storage (platform admins and viewers) */
         get: operations["AdminStorageController_forUser"];
         put?: never;
         post?: never;
@@ -3043,7 +3043,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The feedback users sent, newest first (platform admins only) */
+        /** The feedback users sent, newest first (platform admins and viewers) */
         get: operations["AdminUserFeedbackController_list"];
         put?: never;
         post?: never;
@@ -3448,10 +3448,10 @@ export interface components {
             error: string;
         };
         /**
-         * @description The account roles. Allowed sets: STUDENT, TEACHER, PLATFORM_ADMIN, or TEACHER and PLATFORM_ADMIN together.
+         * @description The account roles. Allowed sets: STUDENT, TEACHER or PLATFORM_ADMIN alone, TEACHER with PLATFORM_ADMIN, or STUDENT or TEACHER with PLATFORM_VIEWER.
          * @enum {string}
          */
-        Role: "STUDENT" | "TEACHER" | "PLATFORM_ADMIN";
+        Role: "STUDENT" | "TEACHER" | "PLATFORM_VIEWER" | "PLATFORM_ADMIN";
         CreateUserDto: {
             /**
              * @description The first name of the user (1 to 100 characters)
@@ -3474,7 +3474,7 @@ export interface components {
              */
             password?: string;
             /**
-             * @description The account roles. Allowed sets: STUDENT, TEACHER, PLATFORM_ADMIN, or TEACHER and PLATFORM_ADMIN together.
+             * @description The account roles. Allowed sets: STUDENT, TEACHER or PLATFORM_ADMIN alone, TEACHER with PLATFORM_ADMIN, or STUDENT or TEACHER with PLATFORM_VIEWER.
              * @example [
              *       "TEACHER"
              *     ]
@@ -3554,6 +3554,7 @@ export interface components {
             all: number;
             STUDENT: number;
             TEACHER: number;
+            PLATFORM_VIEWER: number;
             PLATFORM_ADMIN: number;
         };
         UserListResponseDto: {
@@ -3587,7 +3588,7 @@ export interface components {
         };
         UpdateUserRolesDto: {
             /**
-             * @description The account roles. Allowed sets: STUDENT, TEACHER, PLATFORM_ADMIN, or TEACHER and PLATFORM_ADMIN together.
+             * @description The account roles. Allowed sets: STUDENT, TEACHER or PLATFORM_ADMIN alone, TEACHER with PLATFORM_ADMIN, or STUDENT or TEACHER with PLATFORM_VIEWER.
              * @example [
              *       "TEACHER",
              *       "PLATFORM_ADMIN"
@@ -8463,7 +8464,7 @@ export interface operations {
                     "application/json": components["schemas"]["UserResponseDto"];
                 };
             };
-            /** @description Bad Request. Invalid input, or roles other than one role or TEACHER and PLATFORM_ADMIN together. */
+            /** @description Bad Request. Invalid input, or roles that cannot go together. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -8566,7 +8567,7 @@ export interface operations {
             query?: {
                 /** @description Only users whose email or full name contains this */
                 search?: string;
-                /** @description Only users with this role (a teacher who is also an admin matches both) */
+                /** @description Only users with this role (someone with two roles matches both) */
                 role?: components["schemas"]["Role"];
                 /** @description Page number, from 1 (default 1) */
                 page?: number;
@@ -8801,7 +8802,7 @@ export interface operations {
                     "application/json": components["schemas"]["UserResponseDto"];
                 };
             };
-            /** @description Bad Request. The roles must be one role, or TEACHER and PLATFORM_ADMIN together. */
+            /** @description Bad Request. The roles cannot go together. */
             400: {
                 headers: {
                     [name: string]: unknown;

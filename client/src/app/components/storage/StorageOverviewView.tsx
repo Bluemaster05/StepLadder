@@ -38,13 +38,16 @@ export interface StorageOverviewViewProps {
   onPruneDangling: () => void;
   onRemoveImage: (imageId: string) => void;
   onPruneLabRuns: (labId: number) => void;
+  /** False for platform viewers, who can't measure again or free space */
+  canManage: boolean;
   userHref: (userId: number) => string;
-  labHref: (labId: number) => string;
+  /** Null when the user can't open other people's labs */
+  labHref: ((labId: number) => string) | null;
 }
 
 const TOP_TABLES = 8;
 
-/** Platform admin Storage page: files, Docker images, database, by person, course and lab. */
+/** The platform's Storage page, for admins and viewers: files, Docker images, database, by person, course and lab. */
 export function StorageOverviewView({
   overview,
   loading,
@@ -55,6 +58,7 @@ export function StorageOverviewView({
   onPruneDangling,
   onRemoveImage,
   onPruneLabRuns,
+  canManage,
   userHref,
   labHref,
 }: StorageOverviewViewProps) {
@@ -71,7 +75,7 @@ export function StorageOverviewView({
   const pruningLabId = pendingAction?.startsWith('lab:') ? Number(pendingAction.slice(4)) : null;
   const usageHref = (usage: ImageUsageDto) =>
     usage.type === 'LAB' && usage.id !== null
-      ? labHref(usage.id)
+      ? (labHref?.(usage.id) ?? null)
       : usage.type === 'CONFIG' && usage.id !== null
         ? `/teacher/grader-configs/${usage.id}`
         : null;
@@ -109,14 +113,16 @@ export function StorageOverviewView({
           <div className={styles.titleLine} aria-hidden="true" />
         </div>
         <div className={storageStyles.headerActions}>
-          <button
-            type="button"
-            className={styles.button}
-            disabled={refreshing || pendingAction === 'refresh'}
-            onClick={onRefresh}
-          >
-            {refreshing ? 'Measuring...' : 'Measure again'}
-          </button>
+          {canManage && (
+            <button
+              type="button"
+              className={styles.button}
+              disabled={refreshing || pendingAction === 'refresh'}
+              onClick={onRefresh}
+            >
+              {refreshing ? 'Measuring...' : 'Measure again'}
+            </button>
+          )}
           <span className={storageStyles.measured}>
             <LoadingText loading={loading && !overview} width="min(44ch, 70vw)">
               Files measured{' '}
@@ -175,7 +181,7 @@ export function StorageOverviewView({
                 { label: 'Build cache', bytes: docker.buildCacheBytes, tone: 'second' },
               ]}
               disk={docker.disk}
-              unknownNote="Free space unknown: measure again with the worker running"
+              unknownNote={canManage ? 'Free space unknown: measure again with the worker running' : 'Free space unknown'}
             />
           </div>
           <div className={styles.counters}>
@@ -198,7 +204,7 @@ export function StorageOverviewView({
               Docker image cache
             </h2>
             <p className={storageStyles.sectionNote}>
-              Removing an image is safe; the next run rebuilds it if needed.
+              {canManage && 'Removing an image is safe; the next run rebuilds it if needed.'}
               <span className={storageStyles.phoneOnly}>
                 {' '}
                 &apos;Frees&apos; excludes layers shared with other images.
@@ -229,7 +235,7 @@ export function StorageOverviewView({
                   </span>
                 )}
               </div>
-              {confirmCleanup ? (
+              {!canManage ? null : confirmCleanup ? (
                 <span className={storageStyles.confirmActions}>
                   <button
                     type="button"
@@ -261,7 +267,7 @@ export function StorageOverviewView({
                 images={overview.images}
                 now={now}
                 filterable
-                onRemove={onRemoveImage}
+                onRemove={canManage ? onRemoveImage : undefined}
                 removingId={removingId}
                 usageHref={usageHref}
               />
@@ -269,7 +275,9 @@ export function StorageOverviewView({
               <div className={styles.emptyState}>
                 {docker.refreshing
                   ? 'The worker is measuring Docker...'
-                  : "Docker hasn't been measured yet. Measure again with a grading worker running."}
+                  : canManage
+                    ? "Docker hasn't been measured yet. Measure again with a grading worker running."
+                    : "Docker hasn't been measured yet."}
               </div>
             )}
           </section>
@@ -402,7 +410,7 @@ export function StorageOverviewView({
               labs={overview.labs}
               showOwner
               pruningLabId={pruningLabId}
-              onPruneRuns={onPruneLabRuns}
+              onPruneRuns={canManage ? onPruneLabRuns : undefined}
               labHref={labHref}
             />
           </section>

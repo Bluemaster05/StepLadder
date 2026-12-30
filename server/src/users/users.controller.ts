@@ -43,7 +43,7 @@ export class UsersController {
   @ApiResponse({
     status: 400,
     description:
-      'Bad Request. Invalid input, or roles other than one role or TEACHER and PLATFORM_ADMIN together.',
+      'Bad Request. Invalid input, or roles that cannot go together.',
     type: ErrorResponseDto,
   })
   @ApiResponse({
@@ -217,8 +217,7 @@ export class UsersController {
   })
   @ApiResponse({
     status: 400,
-    description:
-      'Bad Request. The roles must be one role, or TEACHER and PLATFORM_ADMIN together.',
+    description: 'Bad Request. The roles cannot go together.',
     type: ErrorResponseDto,
   })
   @ApiResponse({

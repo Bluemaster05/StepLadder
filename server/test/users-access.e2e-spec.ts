@@ -240,6 +240,7 @@ describe('Users access rules (e2e)', () => {
         all: 5,
         STUDENT: 3,
         TEACHER: 2,
+        PLATFORM_VIEWER: 0,
         PLATFORM_ADMIN: 1,
       });
     });

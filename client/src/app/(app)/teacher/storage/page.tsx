@@ -2,11 +2,13 @@
 
 import { GuardedContent } from '@/app/components/guarded-content';
 import { StorageOverviewView } from '@/app/components/storage';
-import { useRequirePlatformAdmin } from '@/lib/hooks/useRequirePlatformAdmin';
+import { useCanManagePlatform } from '@/lib/hooks/useAccountRoles';
+import { useRequirePlatformViewer } from '@/lib/hooks/useRequirePlatformAccess';
 import { useAdminStoragePage } from '@/lib/hooks/useAdminStoragePage';
 
 function AdminStorage() {
   const page = useAdminStoragePage();
+  const canManage = useCanManagePlatform();
   return (
     <StorageOverviewView
       overview={page.overview}
@@ -18,16 +20,17 @@ function AdminStorage() {
       onPruneDangling={page.onPruneDangling}
       onRemoveImage={page.onRemoveImage}
       onPruneLabRuns={page.onPruneLabRuns}
+      canManage={canManage}
       userHref={page.userHref}
-      labHref={page.labHref}
+      labHref={canManage ? page.labHref : null}
     />
   );
 }
 
-// The whole platform's storage is for platform admins; teachers use /teacher/storage/mine
+// The whole platform's storage is for platform admins and viewers; teachers use /teacher/storage/mine
 export default function AdminStoragePage() {
   return (
-    <GuardedContent status={useRequirePlatformAdmin()}>
+    <GuardedContent status={useRequirePlatformViewer()}>
       <AdminStorage />
     </GuardedContent>
   );
