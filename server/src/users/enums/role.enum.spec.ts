@@ -8,6 +8,8 @@ describe('role helpers', () => {
       [[Role.TEACHER]],
       [[Role.PLATFORM_ADMIN]],
       [[Role.TEACHER, Role.PLATFORM_ADMIN]],
+      [[Role.STUDENT, Role.PLATFORM_VIEWER]],
+      [[Role.TEACHER, Role.PLATFORM_VIEWER]],
     ])('allows %j', (roles) => {
       expect(normalizeRoles(roles)).toEqual(roles);
     });
@@ -23,6 +25,10 @@ describe('role helpers', () => {
       [[Role.STUDENT, Role.TEACHER]],
       [[Role.STUDENT, Role.PLATFORM_ADMIN]],
       [[Role.STUDENT, Role.TEACHER, Role.PLATFORM_ADMIN]],
+      [[Role.PLATFORM_VIEWER]],
+      [[Role.PLATFORM_VIEWER, Role.PLATFORM_ADMIN]],
+      [[Role.TEACHER, Role.PLATFORM_VIEWER, Role.PLATFORM_ADMIN]],
+      [[Role.STUDENT, Role.TEACHER, Role.PLATFORM_VIEWER]],
     ])('refuses %j', (roles) => {
       expect(normalizeRoles(roles)).toBeNull();
     });

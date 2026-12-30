@@ -4,12 +4,14 @@ import styles from "./users.module.css";
 const ROLE_DOT: Record<Role, string> = {
   STUDENT: styles.roleDotStudent,
   TEACHER: styles.roleDotTeacher,
+  PLATFORM_VIEWER: styles.roleDotViewer,
   PLATFORM_ADMIN: styles.roleDotAdmin,
 };
 
 const ROLE_NAME: Record<Role, string> = {
   STUDENT: "Student",
   TEACHER: "Teacher",
+  PLATFORM_VIEWER: "Platform viewer",
   PLATFORM_ADMIN: "Platform admin",
 };
 

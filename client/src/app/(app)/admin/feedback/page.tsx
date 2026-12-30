@@ -1,11 +1,13 @@
 'use client';
 
 import { AdminUserFeedbackView } from '@/app/components/user-feedback';
+import { useCanManagePlatform } from '@/lib/hooks/useAccountRoles';
 import { useAdminUserFeedbackPage } from '@/lib/hooks/useAdminUserFeedbackPage';
 
-/** Platform admins: the feedback users sent about StepLadder. */
+/** Platform admins and viewers: the feedback users sent about StepLadder. */
 export default function AdminFeedbackPage() {
   const page = useAdminUserFeedbackPage();
+  const canManage = useCanManagePlatform();
 
   return (
     <AdminUserFeedbackView
@@ -21,7 +23,7 @@ export default function AdminFeedbackPage() {
       pageSize={page.pageSize}
       onPageChange={page.onPageChange}
       deletingId={page.deletingId}
-      onDelete={page.onDelete}
+      onDelete={canManage ? page.onDelete : undefined}
     />
   );
 }

@@ -9,7 +9,7 @@ import {
   StepGraderBuildDto,
 } from './dto/grader-image-build.dto';
 
-// Teachers and platform admins only (checked in the service)
+// Teachers and platform admins (checked in the service); platform viewers can open a build
 @Controller('grader-image-builds')
 export class GraderImagesController {
   constructor(private readonly builds: GraderImageBuildsService) {}

@@ -12,6 +12,7 @@ import {
   type PlatformLimitsDraft,
 } from './types';
 import { Pager, usePagedList } from '@/app/components/pager';
+import { PlatformLimitsFacts } from './PlatformLimitsFacts';
 import { CapacityCalculatorModal } from './CapacityCalculatorModal';
 import { formatGb } from './capacity';
 import styles from './grader-configs.module.css';
@@ -34,8 +35,12 @@ export interface GraderConfigsListViewProps {
   onImport: (file: File) => void;
   importing: boolean;
   busyConfigId: number | null;
-  // Platform admins only
-  isAdmin: boolean;
+  /** Whether the user can have configs of their own: a student who is a platform viewer can't */
+  canCreate: boolean;
+  /** Platform admins and viewers: usage covers every course, and the platform limits show */
+  isPlatformWide: boolean;
+  /** Platform admins only; viewers see the limits as text */
+  canEditLimits: boolean;
   limits: GraderLimitsDto | null;
   limitsDraft: PlatformLimitsDraft;
   onLimitsDraftChange: (patch: Partial<PlatformLimitsDraft>) => void;
@@ -55,7 +60,9 @@ export function GraderConfigsListView({
   onImport,
   importing,
   busyConfigId,
-  isAdmin,
+  canCreate,
+  isPlatformWide,
+  canEditLimits,
   limits,
   limitsDraft,
   onLimitsDraftChange,
@@ -83,38 +90,42 @@ export function GraderConfigsListView({
         <div className={styles.titleRow}>
           <h1 className={styles.title}>Grader configs</h1>
           <div className={styles.titleLine} aria-hidden="true" />
-          <label className={`${styles.button} ${importing ? styles.buttonDisabled : ''}`}>
-            {importing ? 'Importing...' : 'Import JSON'}
-            <input
-              type="file"
-              accept="application/json,.json"
-              className={styles.visuallyHidden}
-              disabled={importing}
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                // Cleared so picking the same file again still triggers an import
-                e.target.value = '';
-                if (file) onImport(file);
-              }}
-            />
-          </label>
-          <AppLink href={newHref} className={`${styles.button} ${styles.buttonPrimary}`}>
-            New config
-          </AppLink>
+          {canCreate && (
+            <>
+              <label className={`${styles.button} ${importing ? styles.buttonDisabled : ''}`}>
+                {importing ? 'Importing...' : 'Import JSON'}
+                <input
+                  type="file"
+                  accept="application/json,.json"
+                  className={styles.visuallyHidden}
+                  disabled={importing}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    // Cleared so picking the same file again still triggers an import
+                    e.target.value = '';
+                    if (file) onImport(file);
+                  }}
+                />
+              </label>
+              <AppLink href={newHref} className={`${styles.button} ${styles.buttonPrimary}`}>
+                New config
+              </AppLink>
+            </>
+          )}
         </div>
         <p className={styles.subtitle}>
           Container environments, commands, and resource limits for autograded steps.
         </p>
       </div>
 
-      <div className={isAdmin ? styles.formLayout : undefined}>
+      <div className={isPlatformWide ? styles.formLayout : undefined}>
         <div>
           {loading && configs.length === 0 ? (
             <ConfigCardSkeletons
               label="Loading grader configs..."
               count={4}
               metaLines={2}
-              buttons={['58px', '52px', '92px']}
+              buttons={canCreate ? ['58px', '52px', '92px'] : ['58px']}
             />
           ) : error ? (
             <LoadError message={error} onRetry={onRetry} />
@@ -150,7 +161,7 @@ export function GraderConfigsListView({
                         </span>
                         <span className={styles.configMeta}>{summarizeConfig(config)}</span>
                         <span className={styles.configMeta}>
-                          Used by {config.usageCount} {isAdmin ? '' : 'of your '}autograded step
+                          Used by {config.usageCount} {isPlatformWide ? '' : 'of your '}autograded step
                           {config.usageCount === 1 ? '' : 's'}
                         </span>
                       </div>
@@ -163,14 +174,16 @@ export function GraderConfigsListView({
                             Edit
                           </AppLink>
                         )}
-                        <button
-                          type="button"
-                          className={styles.button}
-                          onClick={() => onDuplicate(config.id)}
-                          disabled={busy}
-                        >
-                          Duplicate
-                        </button>
+                        {canCreate && (
+                          <button
+                            type="button"
+                            className={styles.button}
+                            onClick={() => onDuplicate(config.id)}
+                            disabled={busy}
+                          >
+                            Duplicate
+                          </button>
+                        )}
                         {canDelete &&
                           (confirmDeleteId === config.id ? (
                             <>
@@ -214,16 +227,18 @@ export function GraderConfigsListView({
           )}
         </div>
 
-        {isAdmin && !limits && loading && <FieldPanelSkeleton fields={8} columns={1} />}
-        {isAdmin && limits && (
+        {isPlatformWide && !limits && loading && <FieldPanelSkeleton fields={8} columns={1} />}
+        {isPlatformWide && limits && (
           <section className={`${styles.section} ${styles.panel} ${styles.limitsSection}`} aria-labelledby="limits-title">
             <h2 id="limits-title" className={styles.sectionTitle}>
-              Platform limits (platform admins)
+              {canEditLimits ? 'Platform limits (platform admins)' : 'Platform limits'}
             </h2>
-            <p className={styles.panelIntro}>
-              Runner concurrency, CPU caps, and upper bounds for configs, uploads, image builds, and
-              playground shells. Concurrency changes apply live without restarting.
-            </p>
+            {canEditLimits && (
+              <p className={styles.panelIntro}>
+                Runner concurrency, CPU caps, and upper bounds for configs, uploads, image builds, and
+                playground shells. Concurrency changes apply live without restarting.
+              </p>
+            )}
 
             {limits.hostResources && limits.recommendedCapacity && (
               <div className={styles.recommendationBox}>
@@ -252,37 +267,39 @@ export function GraderConfigsListView({
                   · <strong>{limits.recommendedCapacity.maxSandboxSessions}</strong> shells
                 </p>
                 <p className={styles.hint}>{limits.recommendedCapacity.summary}</p>
-                <div className={styles.recommendationActions}>
-                  <button
-                    type="button"
-                    className={styles.button}
-                    onClick={() => {
-                      const rec = limits.recommendedCapacity;
-                      if (!rec) return;
-                      onLimitsDraftChange({
-                        gradingConcurrency: String(rec.gradingConcurrency),
-                        sandboxConcurrency: String(rec.sandboxConcurrency),
-                        graderCpuLimit: String(rec.graderCpuLimit),
-                        maxSandboxSessions: String(rec.maxSandboxSessions),
-                        maxGraderMemoryMb: String(rec.maxGraderMemoryMb),
-                        maxBuildMemoryMb: String(rec.maxBuildMemoryMb),
-                      });
-                    }}
-                  >
-                    Apply recommended
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.button}
-                    onClick={() => setCalculatorOpen(true)}
-                  >
-                    Capacity calculator
-                  </button>
-                </div>
+                {canEditLimits && (
+                  <div className={styles.recommendationActions}>
+                    <button
+                      type="button"
+                      className={styles.button}
+                      onClick={() => {
+                        const rec = limits.recommendedCapacity;
+                        if (!rec) return;
+                        onLimitsDraftChange({
+                          gradingConcurrency: String(rec.gradingConcurrency),
+                          sandboxConcurrency: String(rec.sandboxConcurrency),
+                          graderCpuLimit: String(rec.graderCpuLimit),
+                          maxSandboxSessions: String(rec.maxSandboxSessions),
+                          maxGraderMemoryMb: String(rec.maxGraderMemoryMb),
+                          maxBuildMemoryMb: String(rec.maxBuildMemoryMb),
+                        });
+                      }}
+                    >
+                      Apply recommended
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.button}
+                      onClick={() => setCalculatorOpen(true)}
+                    >
+                      Capacity calculator
+                    </button>
+                  </div>
+                )}
               </div>
             )}
 
-            {!limits.hostResources && (
+            {canEditLimits && !limits.hostResources && (
               <div className={styles.recommendationActions}>
                 <button
                   type="button"
@@ -294,161 +311,165 @@ export function GraderConfigsListView({
               </div>
             )}
 
-            <div className={styles.limitsForm}>
-              <h3 className={styles.limitsGroupTitle}>Runner capacity &amp; CPU</h3>
-              <label className={styles.field}>
-                <span className={styles.label}>Student grading concurrency</span>
-                <input
-                  className={styles.input}
-                  type="number"
-                  min={1}
-                  max={64}
-                  value={limitsDraft.gradingConcurrency}
-                  onChange={(e) => onLimitsDraftChange({ gradingConcurrency: e.target.value })}
-                />
-                <span className={styles.hint}>Student submissions graded at once (applies live).</span>
-              </label>
-              <label className={styles.field}>
-                <span className={styles.label}>Playground run concurrency</span>
-                <input
-                  className={styles.input}
-                  type="number"
-                  min={1}
-                  max={32}
-                  value={limitsDraft.sandboxConcurrency}
-                  onChange={(e) => onLimitsDraftChange({ sandboxConcurrency: e.target.value })}
-                />
-                <span className={styles.hint}>Lab test runs graded at once (applies live).</span>
-              </label>
-              <label className={styles.field}>
-                <span className={styles.label}>CPU limit per container (vCPUs)</span>
-                <input
-                  className={styles.input}
-                  type="number"
-                  min={0.25}
-                  max={64}
-                  step={0.25}
-                  value={limitsDraft.graderCpuLimit}
-                  onChange={(e) => onLimitsDraftChange({ graderCpuLimit: e.target.value })}
-                />
-                <span className={styles.hint}>
-                  Hard CPU cap per grading or playground container (e.g. 1 or 1.5). Stops runaway
-                  runs from starving other jobs.
-                </span>
-              </label>
-              <label className={styles.field}>
-                <span className={styles.label}>Playground shells open at once</span>
-                <input
-                  className={styles.input}
-                  type="number"
-                  min={0}
-                  max={100}
-                  value={limitsDraft.maxSandboxSessions}
-                  onChange={(e) => onLimitsDraftChange({ maxSandboxSessions: e.target.value })}
-                />
-                <span className={styles.hint}>
-                  Live teacher terminals across the site (each holds a container up to an hour).
-                </span>
-              </label>
+            {canEditLimits ? (
+              <div className={styles.limitsForm}>
+                <h3 className={styles.limitsGroupTitle}>Runner capacity &amp; CPU</h3>
+                <label className={styles.field}>
+                  <span className={styles.label}>Student grading concurrency</span>
+                  <input
+                    className={styles.input}
+                    type="number"
+                    min={1}
+                    max={64}
+                    value={limitsDraft.gradingConcurrency}
+                    onChange={(e) => onLimitsDraftChange({ gradingConcurrency: e.target.value })}
+                  />
+                  <span className={styles.hint}>Student submissions graded at once (applies live).</span>
+                </label>
+                <label className={styles.field}>
+                  <span className={styles.label}>Playground run concurrency</span>
+                  <input
+                    className={styles.input}
+                    type="number"
+                    min={1}
+                    max={32}
+                    value={limitsDraft.sandboxConcurrency}
+                    onChange={(e) => onLimitsDraftChange({ sandboxConcurrency: e.target.value })}
+                  />
+                  <span className={styles.hint}>Lab test runs graded at once (applies live).</span>
+                </label>
+                <label className={styles.field}>
+                  <span className={styles.label}>CPU limit per container (vCPUs)</span>
+                  <input
+                    className={styles.input}
+                    type="number"
+                    min={0.25}
+                    max={64}
+                    step={0.25}
+                    value={limitsDraft.graderCpuLimit}
+                    onChange={(e) => onLimitsDraftChange({ graderCpuLimit: e.target.value })}
+                  />
+                  <span className={styles.hint}>
+                    Hard CPU cap per grading or playground container (e.g. 1 or 1.5). Stops runaway
+                    runs from starving other jobs.
+                  </span>
+                </label>
+                <label className={styles.field}>
+                  <span className={styles.label}>Playground shells open at once</span>
+                  <input
+                    className={styles.input}
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={limitsDraft.maxSandboxSessions}
+                    onChange={(e) => onLimitsDraftChange({ maxSandboxSessions: e.target.value })}
+                  />
+                  <span className={styles.hint}>
+                    Live teacher terminals across the site (each holds a container up to an hour).
+                  </span>
+                </label>
 
-              <h3 className={styles.limitsGroupTitle}>Grader &amp; upload caps</h3>
-              <label className={styles.field}>
-                <span className={styles.label}>Longest time limit (seconds)</span>
-                <input
-                  className={styles.input}
-                  type="number"
-                  min={1}
-                  value={limitsDraft.maxGraderTimeoutSeconds}
-                  onChange={(e) => onLimitsDraftChange({ maxGraderTimeoutSeconds: e.target.value })}
-                />
-              </label>
-              <label className={styles.field}>
-                <span className={styles.label}>Most memory (MB)</span>
-                <input
-                  className={styles.input}
-                  type="number"
-                  min={64}
-                  value={limitsDraft.maxGraderMemoryMb}
-                  onChange={(e) => onLimitsDraftChange({ maxGraderMemoryMb: e.target.value })}
-                />
-              </label>
-              <label className={styles.field}>
-                <span className={styles.label}>Max upload size (MB)</span>
-                <input
-                  className={styles.input}
-                  type="number"
-                  min={1}
-                  value={limitsDraft.maxUploadMb}
-                  onChange={(e) => onLimitsDraftChange({ maxUploadMb: e.target.value })}
-                />
-              </label>
+                <h3 className={styles.limitsGroupTitle}>Grader &amp; upload caps</h3>
+                <label className={styles.field}>
+                  <span className={styles.label}>Longest time limit (seconds)</span>
+                  <input
+                    className={styles.input}
+                    type="number"
+                    min={1}
+                    value={limitsDraft.maxGraderTimeoutSeconds}
+                    onChange={(e) => onLimitsDraftChange({ maxGraderTimeoutSeconds: e.target.value })}
+                  />
+                </label>
+                <label className={styles.field}>
+                  <span className={styles.label}>Most memory (MB)</span>
+                  <input
+                    className={styles.input}
+                    type="number"
+                    min={64}
+                    value={limitsDraft.maxGraderMemoryMb}
+                    onChange={(e) => onLimitsDraftChange({ maxGraderMemoryMb: e.target.value })}
+                  />
+                </label>
+                <label className={styles.field}>
+                  <span className={styles.label}>Max upload size (MB)</span>
+                  <input
+                    className={styles.input}
+                    type="number"
+                    min={1}
+                    value={limitsDraft.maxUploadMb}
+                    onChange={(e) => onLimitsDraftChange({ maxUploadMb: e.target.value })}
+                  />
+                </label>
 
-              <h3 className={styles.limitsGroupTitle}>Image build caps</h3>
-              <label className={styles.field}>
-                <span className={styles.label}>Longest image build (seconds)</span>
-                <input
-                  className={styles.input}
-                  type="number"
-                  min={30}
-                  max={86400}
-                  value={limitsDraft.maxBuildSeconds}
-                  onChange={(e) => onLimitsDraftChange({ maxBuildSeconds: e.target.value })}
-                />
-              </label>
-              <label className={styles.field}>
-                <span className={styles.label}>Image build memory (MB)</span>
-                <input
-                  className={styles.input}
-                  type="number"
-                  min={256}
-                  max={65536}
-                  value={limitsDraft.maxBuildMemoryMb}
-                  onChange={(e) => onLimitsDraftChange({ maxBuildMemoryMb: e.target.value })}
-                />
-              </label>
-              <label className={styles.field}>
-                <span className={styles.label}>Largest built image (MB)</span>
-                <input
-                  className={styles.input}
-                  type="number"
-                  min={256}
-                  max={262144}
-                  value={limitsDraft.maxImageMb}
-                  onChange={(e) => onLimitsDraftChange({ maxImageMb: e.target.value })}
-                />
-              </label>
+                <h3 className={styles.limitsGroupTitle}>Image build caps</h3>
+                <label className={styles.field}>
+                  <span className={styles.label}>Longest image build (seconds)</span>
+                  <input
+                    className={styles.input}
+                    type="number"
+                    min={30}
+                    max={86400}
+                    value={limitsDraft.maxBuildSeconds}
+                    onChange={(e) => onLimitsDraftChange({ maxBuildSeconds: e.target.value })}
+                  />
+                </label>
+                <label className={styles.field}>
+                  <span className={styles.label}>Image build memory (MB)</span>
+                  <input
+                    className={styles.input}
+                    type="number"
+                    min={256}
+                    max={65536}
+                    value={limitsDraft.maxBuildMemoryMb}
+                    onChange={(e) => onLimitsDraftChange({ maxBuildMemoryMb: e.target.value })}
+                  />
+                </label>
+                <label className={styles.field}>
+                  <span className={styles.label}>Largest built image (MB)</span>
+                  <input
+                    className={styles.input}
+                    type="number"
+                    min={256}
+                    max={262144}
+                    value={limitsDraft.maxImageMb}
+                    onChange={(e) => onLimitsDraftChange({ maxImageMb: e.target.value })}
+                  />
+                </label>
 
-              <h3 className={styles.limitsGroupTitle}>Playground access</h3>
-              <label className={styles.checkboxOption}>
-                <input
-                  type="checkbox"
-                  checked={limitsDraft.sandboxShellEnabled}
-                  onChange={(e) => onLimitsDraftChange({ sandboxShellEnabled: e.target.checked })}
-                />
-                Teachers can open playground shells
-              </label>
-              <label className={styles.checkboxOption}>
-                <input
-                  type="checkbox"
-                  checked={limitsDraft.agentAccessEnabled}
-                  onChange={(e) => onLimitsDraftChange({ agentAccessEnabled: e.target.checked })}
-                />
-                Teachers&apos; coding agents can use the playground (access tokens)
-              </label>
-              <button
-                type="button"
-                className={`${styles.button} ${styles.buttonPrimary}`}
-                onClick={onSaveLimits}
-                disabled={savingLimits}
-              >
-                {savingLimits ? 'Saving...' : 'Save limits'}
-              </button>
-            </div>
+                <h3 className={styles.limitsGroupTitle}>Playground access</h3>
+                <label className={styles.checkboxOption}>
+                  <input
+                    type="checkbox"
+                    checked={limitsDraft.sandboxShellEnabled}
+                    onChange={(e) => onLimitsDraftChange({ sandboxShellEnabled: e.target.checked })}
+                  />
+                  Teachers can open playground shells
+                </label>
+                <label className={styles.checkboxOption}>
+                  <input
+                    type="checkbox"
+                    checked={limitsDraft.agentAccessEnabled}
+                    onChange={(e) => onLimitsDraftChange({ agentAccessEnabled: e.target.checked })}
+                  />
+                  Teachers&apos; coding agents can use the playground (access tokens)
+                </label>
+                <button
+                  type="button"
+                  className={`${styles.button} ${styles.buttonPrimary}`}
+                  onClick={onSaveLimits}
+                  disabled={savingLimits}
+                >
+                  {savingLimits ? 'Saving...' : 'Save limits'}
+                </button>
+              </div>
+            ) : (
+              <PlatformLimitsFacts limits={limits} />
+            )}
           </section>
         )}
       </div>
 
-      {isAdmin && limits && calculatorOpen && (
+      {canEditLimits && limits && calculatorOpen && (
         <CapacityCalculatorModal
           hostResources={limits.hostResources}
           limits={limits}

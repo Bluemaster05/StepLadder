@@ -76,6 +76,7 @@ describe('when the server fails', () => {
 
   it('a list stays up when an action on it fails, and trying again clears the error', async () => {
     const job = { key: 'prune', name: 'Prune logs', enabled: true, everyMinutes: 60, nextRunAt: new Date().toISOString() };
+    vi.mocked(getProfile).mockResolvedValue(ok({ roles: ['PLATFORM_ADMIN'] }));
     vi.mocked(listJobs).mockResolvedValue(ok([job]));
     vi.mocked(runJobNow).mockResolvedValue(failed('The server is restarting'));
     renderWithSnackbars(<AdminJobsPage />);

@@ -2,11 +2,13 @@
 
 import { useParams } from 'next/navigation';
 import { JobDetailView } from '@/app/components/jobs';
+import { useCanManagePlatform } from '@/lib/hooks/useAccountRoles';
 import { useAdminJobDetail } from '@/lib/hooks/useAdminJobDetail';
 
 export default function AdminJobPage() {
   const params = useParams<{ jobKey: string }>();
   const detail = useAdminJobDetail(decodeURIComponent(params?.jobKey ?? ''));
+  const canManage = useCanManagePlatform();
 
   return (
     <JobDetailView
@@ -30,7 +32,8 @@ export default function AdminJobPage() {
       onCronDraftChange={detail.onCronDraftChange}
       onSaveCron={detail.onSaveCron}
       onCancelCron={detail.onCancelCron}
-      relatedLink={detail.relatedLink}
+      relatedLink={canManage ? detail.relatedLink : null}
+      canManage={canManage}
       backHref={detail.backHref}
     />
   );

@@ -2,10 +2,12 @@
 
 import { Suspense } from 'react';
 import { AdminLogsView } from '@/app/components/admin-logs';
+import { useCanManagePlatform } from '@/lib/hooks/useAccountRoles';
 import { useAdminLogsPage } from '@/lib/hooks/useAdminLogsPage';
 
 function AdminLogsPageContent() {
   const page = useAdminLogsPage();
+  const canManage = useCanManagePlatform();
 
   return (
     <AdminLogsView
@@ -24,9 +26,10 @@ function AdminLogsPageContent() {
       onLiveChange={page.onLiveChange}
       lastUpdatedAt={page.lastUpdatedAt}
       requestHref={page.requestHref}
-      gradingRunHref={page.gradingRunHref}
+      gradingRunHref={canManage ? page.gradingRunHref : null}
       expandedLog={page.expandedLog}
       onToggleLog={page.onToggleLog}
+      canManage={canManage}
       settings={page.settings}
       settingsOpen={page.settingsOpen}
       onOpenSettings={page.onOpenSettings}

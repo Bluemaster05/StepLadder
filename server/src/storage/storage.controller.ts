@@ -8,7 +8,7 @@ import {
   Post,
 } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
-import { Roles } from '../auth/roles.decorator';
+import { PlatformViewers, Roles } from '../auth/roles.decorator';
 import { Role } from '../users/enums/role.enum';
 import { CurrentUser } from '../common/decorators/currentUser.decorator';
 import { type JwtPayload } from '../common/types/JwtPayload.interface';
@@ -28,9 +28,10 @@ export class AdminStorageController {
   constructor(private readonly storage: StorageService) {}
 
   @Get()
+  @PlatformViewers()
   @ApiOperation({
     summary:
-      'Disk, Docker and database use, by category, person, course and lab (platform admins only)',
+      'Disk, Docker and database use, by category, person, course and lab (platform admins and viewers)',
   })
   @ApiResponse({ status: 200, type: StorageOverviewDto })
   @ApiResponse({ status: 403, type: ErrorResponseDto })
@@ -39,7 +40,10 @@ export class AdminStorageController {
   }
 
   @Get('users/:userId')
-  @ApiOperation({ summary: "One person's storage (platform admins only)" })
+  @PlatformViewers()
+  @ApiOperation({
+    summary: "One person's storage (platform admins and viewers)",
+  })
   @ApiParam({ name: 'userId', type: Number })
   @ApiResponse({ status: 200, type: StorageUserDto })
   @ApiResponse({ status: 404, type: ErrorResponseDto })
