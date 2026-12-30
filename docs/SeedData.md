@@ -75,6 +75,8 @@ the worker and Docker, as usual).
 | `rivera@example.com` | Maria Rivera | Teacher *(medium+)* | Intro to Programming, Data Structures |
 | `chen@example.com` | Wei Chen | Teacher *(medium+)* | Software Engineering, Senior Project (Winter 2027, future) |
 | `okafor@example.com` | Chidi Okafor | Teacher and platform admin *(medium+)* | Database Systems (set up, nothing published yet). Has the teacher view of their own course plus the admin pages (logs, all grading runs, app-default grader config). |
+| `teacherviewer@example.com` | Terry Viewer | Teacher and platform viewer | None. Has the teacher view plus the read-only platform pages (Grader configs, Jobs, Logs, Performance, Storage, Feedback). |
+| `studentviewer@example.com` | Sasha Viewer | Student and platform viewer | None. The student view plus the same read-only platform pages. |
 | `newteacher@example.com` | Noel Newman | Teacher *(medium+)* | None: the empty state for a brand-new teacher |
 
 ### Students and TAs

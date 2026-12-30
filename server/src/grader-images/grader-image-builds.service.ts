@@ -6,7 +6,12 @@ import {
 } from '@nestjs/common';
 import { EntityManager, type FilterQuery } from '@mikro-orm/postgresql';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
-import { hasAnyRole, hasRole, Role } from '../users/enums/role.enum';
+import {
+  canViewPlatform,
+  hasAnyRole,
+  hasRole,
+  Role,
+} from '../users/enums/role.enum';
 import { stackOf } from '../logging/stackOf';
 import { queuePositions } from '../common/functions/queuePositions';
 import { Step } from '../steps/entities/step.entity';
@@ -464,15 +469,13 @@ export class GraderImageBuildsService {
     return used.length > 0;
   }
 
-  /** One build with its Dockerfile and log. */
+  /** One build with its Dockerfile and log. Platform admins and viewers can open any. */
   async findOne(id: number, user: JwtPayload): Promise<GraderImageBuildDto> {
-    this.requireAuthor(user);
+    if (!canViewPlatform(user)) this.requireAuthor(user);
     const em = this.em.fork();
     const row = await em.findOne(GraderImageBuild, { id });
     const allowed =
-      row &&
-      (hasRole(user, Role.PLATFORM_ADMIN) ||
-        (await this.isVisible(em, user, row)));
+      row && (canViewPlatform(user) || (await this.isVisible(em, user, row)));
     if (!row || !allowed) {
       throw new NotFoundException(`Image build with id ${id} not found`);
     }

@@ -105,6 +105,7 @@ function gradingRuns(params: URLSearchParams, fixed: FixedRunScope = {}): void {
 
 function logs(params: URLSearchParams): void {
   const filters = logFiltersFromSearchParams(params);
+  void getAppShell();
   if (filters.tab === 'requests') {
     listRequestLogs.prefetch({ ...toRequestLogsQuery(filters, Date.now()), limit: 50 });
   } else {
@@ -116,6 +117,7 @@ function logs(params: URLSearchParams): void {
 function performance(params: URLSearchParams): void {
   const { range, endpoint } = performanceFiltersFromSearchParams(params);
   const bounds = rangeBounds(range, Date.now());
+  void getAppShell();
   getRequestPerformance.prefetch({ ...bounds, ...endpoint });
   if (!endpoint) getEndpointPerformance.prefetch(bounds);
   getServerPerformance.prefetch(bounds);
@@ -350,6 +352,7 @@ const PAGES: [path: string, load: LoadPage][] = [
   [
     '/teacher/grader-configs/:config',
     (id) => {
+      void getAppShell();
       getGraderConfig.prefetch(id('config'));
       getGraderLimits.prefetch();
       getGraderConfigUsage.prefetch(id('config'), { page: 1, pageSize: 15 });
@@ -391,10 +394,17 @@ const PAGES: [path: string, load: LoadPage][] = [
       getUserRoleOptions.prefetch(id('user'));
     },
   ],
-  ['/teacher/jobs', () => listJobs.prefetch()],
+  [
+    '/teacher/jobs',
+    () => {
+      void getAppShell();
+      listJobs.prefetch();
+    },
+  ],
   [
     '/teacher/jobs/:job',
     (_id, _params, part) => {
+      void getAppShell();
       getJob.prefetch(part('job'));
       listJobRuns.prefetch(part('job'), { page: 1, pageSize: 20 });
     },
@@ -428,9 +438,21 @@ const PAGES: [path: string, load: LoadPage][] = [
       getUserStorage.prefetch(id('user'));
     },
   ],
-  ['/admin/feedback', () => listUserFeedback.prefetch({ page: 1, pageSize: 25 })],
+  [
+    '/admin/feedback',
+    () => {
+      void getAppShell();
+      listUserFeedback.prefetch({ page: 1, pageSize: 25 });
+    },
+  ],
   ['/teacher/logs', (_, params) => logs(params)],
-  ['/teacher/logs/requests/:request', (id) => getRequestLog.prefetch(id('request'))],
+  [
+    '/teacher/logs/requests/:request',
+    (id) => {
+      void getAppShell();
+      getRequestLog.prefetch(id('request'));
+    },
+  ],
   ['/teacher/performance', (_, params) => performance(params)],
 ];
 

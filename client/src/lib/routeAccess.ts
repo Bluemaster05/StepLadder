@@ -1,7 +1,10 @@
 /** An account-wide role in the access token. Course roles (TA or student) aren't in it. */
-export type AccountRole = 'STUDENT' | 'TEACHER' | 'PLATFORM_ADMIN';
+export type AccountRole = 'STUDENT' | 'TEACHER' | 'PLATFORM_VIEWER' | 'PLATFORM_ADMIN';
 
-const ACCOUNT_ROLES: AccountRole[] = ['STUDENT', 'TEACHER', 'PLATFORM_ADMIN'];
+const ACCOUNT_ROLES: AccountRole[] = ['STUDENT', 'TEACHER', 'PLATFORM_VIEWER', 'PLATFORM_ADMIN'];
+
+/** Who may open the platform monitoring pages. Viewers are students or teachers who only read them. */
+const PLATFORM_VIEW_ROLES: AccountRole[] = ['PLATFORM_ADMIN', 'PLATFORM_VIEWER'];
 
 /**
  * Which account roles may open each section, most specific first. Teachers only ever see
@@ -11,14 +14,16 @@ const ACCOUNT_ROLES: AccountRole[] = ['STUDENT', 'TEACHER', 'PLATFORM_ADMIN'];
  * teachers; an admin who also teaches matches through TEACHER.
  */
 const ROUTE_ROLES: { prefix: string; roles: AccountRole[] }[] = [
-  { prefix: '/teacher/logs', roles: ['PLATFORM_ADMIN'] },
-  { prefix: '/teacher/performance', roles: ['PLATFORM_ADMIN'] },
+  { prefix: '/teacher/logs', roles: PLATFORM_VIEW_ROLES },
+  { prefix: '/teacher/performance', roles: PLATFORM_VIEW_ROLES },
   { prefix: '/teacher/users', roles: ['PLATFORM_ADMIN'] },
-  { prefix: '/teacher/jobs', roles: ['PLATFORM_ADMIN'] },
+  { prefix: '/teacher/jobs', roles: PLATFORM_VIEW_ROLES },
   { prefix: '/teacher/email', roles: ['PLATFORM_ADMIN'] },
   { prefix: '/teacher/sign-up', roles: ['PLATFORM_ADMIN'] },
   { prefix: '/teacher/storage/mine', roles: ['TEACHER', 'PLATFORM_ADMIN'] },
-  { prefix: '/teacher/storage', roles: ['PLATFORM_ADMIN'] },
+  { prefix: '/teacher/storage', roles: PLATFORM_VIEW_ROLES },
+  { prefix: '/teacher/grader-configs/new', roles: ['TEACHER', 'PLATFORM_ADMIN'] },
+  { prefix: '/teacher/grader-configs', roles: ['TEACHER', ...PLATFORM_VIEW_ROLES] },
   { prefix: '/teacher/dashboard', roles: ['TEACHER'] },
   { prefix: '/teacher/courses', roles: ['TEACHER'] },
   { prefix: '/teacher/assignments', roles: ['TEACHER'] },
@@ -26,10 +31,16 @@ const ROUTE_ROLES: { prefix: string; roles: AccountRole[] }[] = [
   { prefix: '/teacher/playground', roles: ['TEACHER'] },
   { prefix: '/teacher/transfer', roles: ['TEACHER'] },
   { prefix: '/teacher', roles: ['TEACHER', 'PLATFORM_ADMIN'] },
+  { prefix: '/admin/feedback', roles: PLATFORM_VIEW_ROLES },
   { prefix: '/admin', roles: ['PLATFORM_ADMIN'] },
   { prefix: '/student', roles: ['STUDENT'] },
   { prefix: '/ta', roles: ['STUDENT'] },
 ];
+
+/** Whether the account may open the platform monitoring pages: platform admins and viewers. */
+export function canViewPlatform(roles: readonly string[]): boolean {
+  return PLATFORM_VIEW_ROLES.some((role) => roles.includes(role));
+}
 
 /** Whether the account can use the teacher pages: teachers and platform admins. */
 export function isStaffAccount(roles: readonly string[]): boolean {

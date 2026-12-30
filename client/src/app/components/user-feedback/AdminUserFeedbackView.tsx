@@ -36,7 +36,8 @@ export interface AdminUserFeedbackViewProps {
   onPageChange: (page: number) => void;
   /** The feedback being deleted */
   deletingId: number | null;
-  onDelete: (id: number) => void;
+  /** Left out for platform viewers, who can't delete feedback */
+  onDelete?: (id: number) => void;
 }
 
 const FILTERS: { filter: FeedbackTypeFilter; label: string }[] = [
@@ -44,7 +45,7 @@ const FILTERS: { filter: FeedbackTypeFilter; label: string }[] = [
   ...FEEDBACK_TYPES.map(({ type, tabLabel }) => ({ filter: type, label: tabLabel })),
 ];
 
-/** The feedback users sent about StepLadder, for platform admins. */
+/** The feedback users sent about StepLadder, for platform admins and viewers. */
 export function AdminUserFeedbackView({
   items,
   counts,
@@ -100,11 +101,11 @@ export function AdminUserFeedbackView({
             {skeletonRows(5).map((row) => (
               <div key={row} className={styles.item} style={skeletonOrder(row)}>
                 <div className={styles.itemHeader}>
-                  <Skeleton variant="block" width="72px" height="24px" />
+                  <Skeleton variant="block" width="72px" height="19px" />
                   <Skeleton width="28ch" />
                   <div className={styles.itemEnd}>
                     <Skeleton width="12ch" />
-                    <Skeleton variant="block" width="72px" height="36px" />
+                    {onDelete && <Skeleton variant="block" width="72px" height="36px" />}
                   </div>
                 </div>
                 <p className={styles.itemMessage}>
@@ -137,7 +138,7 @@ export function AdminUserFeedbackView({
                   <time className={styles.sentAt} dateTime={item.createdAt}>
                     {formatSentAt(item.createdAt)}
                   </time>
-                  {confirmDeleteId === item.id ? (
+                  {!onDelete ? null : confirmDeleteId === item.id ? (
                     <div className={styles.confirm}>
                       <button
                         type="button"

@@ -203,6 +203,7 @@ export function formatRequestDuration(ms: number): string {
 const ROLE_LABELS: Record<string, string> = {
   STUDENT: 'Student',
   TEACHER: 'Teacher',
+  PLATFORM_VIEWER: 'Platform viewer',
   PLATFORM_ADMIN: 'Platform admin',
 };
 

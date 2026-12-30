@@ -41,6 +41,7 @@ const FILTERS: { filter: UserRoleFilter; label: string }[] = [
   { filter: "all", label: "All" },
   { filter: "STUDENT", label: "Students" },
   { filter: "TEACHER", label: "Teachers" },
+  { filter: "PLATFORM_VIEWER", label: "Platform viewers" },
   { filter: "PLATFORM_ADMIN", label: "Platform admins" },
 ];
 

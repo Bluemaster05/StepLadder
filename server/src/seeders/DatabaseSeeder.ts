@@ -33,6 +33,8 @@ export class DatabaseSeeder extends Seeder {
     const b = new SeedBuilder(em, await loadRecordedResults());
     await b.init();
     b.user('platformadmin@example.com', Role.PLATFORM_ADMIN);
+    b.user('studentviewer@example.com', Role.STUDENT, Role.PLATFORM_VIEWER);
+    b.user('teacherviewer@example.com', Role.TEACHER, Role.PLATFORM_VIEWER);
 
     const courses = await seedWebServices(b, profile);
     if (includes(profile, 'medium')) {

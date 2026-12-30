@@ -1,10 +1,10 @@
 'use client';
 
 import { GuardedContent } from '@/app/components/guarded-content';
-import { useRequirePlatformAdmin } from '@/lib/hooks/useRequirePlatformAdmin';
+import { useRequirePlatformViewer } from '@/lib/hooks/useRequirePlatformAccess';
 
-// For platform admins only, like the logs: only skeletons show until the role is confirmed
+// For platform admins and viewers, like the logs: only skeletons show until the role is confirmed
 
 export default function AdminPerformanceLayout({ children }: { children: React.ReactNode }) {
-  return <GuardedContent status={useRequirePlatformAdmin()}>{children}</GuardedContent>;
+  return <GuardedContent status={useRequirePlatformViewer()}>{children}</GuardedContent>;
 }

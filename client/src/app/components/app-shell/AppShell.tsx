@@ -21,6 +21,7 @@ const ASSIGNMENTS_HREF = "/teacher/assignments";
 const STUDENTS_HREF = "/teacher/students";
 const SEND_FEEDBACK_HREF = "/feedback";
 const ADMIN_FEEDBACK_HREF = "/admin/feedback";
+const MY_STORAGE_HREF = "/teacher/storage/mine";
 
 interface NavEntry {
   key: string;
@@ -58,6 +59,14 @@ function NavGlyph({ children }: { children: ReactNode }) {
   );
 }
 
+const STORAGE_GLYPH = (
+  <>
+    <ellipse cx="12" cy="5" rx="8" ry="3" />
+    <path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5" />
+    <path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" />
+  </>
+);
+
 /** Courses the sidebar lists before "Show all" */
 const SIDEBAR_COURSES = 8;
 
@@ -71,7 +80,7 @@ export interface AppShellProps {
   assignmentLoading: boolean;
   /** The user has at least one archived course, so the sidebar links to Archived courses */
   hasArchivedCourses: boolean;
-  /** This server collects feedback: everyone gets a link to send it, platform admins one to read it */
+  /** This server collects feedback: everyone gets a link to send it, platform admins and viewers one to read it */
   feedbackEnabled: boolean;
   currentAssignmentInfo: CurrentAssignmentInfo | null;
   onLogout: () => void;
@@ -112,7 +121,8 @@ export function AppShell({
     `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`.toUpperCase() ||
     user.name.charAt(0).toUpperCase();
   const accountLabel = user.roles
-    .map((role) => (role === "platform_admin" ? "Admin" : role.charAt(0).toUpperCase() + role.slice(1)))
+    .map((role) => role.replace("platform_", ""))
+    .map((role) => role.charAt(0).toUpperCase() + role.slice(1))
     .join(", ");
 
   // Active role detection from path or user profile
@@ -126,8 +136,9 @@ export function AppShell({
           ? "teacher"
           : "student";
 
-  // Staff pages (grading runs, grader configs) are for teachers and platform admins
-  const isTeacherUser = pathname.startsWith("/teacher") || user.isStaff;
+  // Staff pages (grading runs, grader configs) are for teachers and platform admins. The path is
+  // only a guess until the profile loads: a student who is a platform viewer opens some of them
+  const isTeacherUser = user.isStaff || (isUserLoading && pathname.startsWith("/teacher"));
   // Admins who don't teach have no courses: their own dashboard, and no Courses menu
   const isAdminOnly =
     user.roles.includes("platform_admin") && !user.roles.includes("teacher");
@@ -153,44 +164,47 @@ export function AppShell({
   // A submission's page shows its runs, so it sits under grading runs
   const submissionIdMatch = pathname.match(/^\/(?:teacher|ta)\/submissions\/(\d+)/);
   const isGradingRuns = pathname.includes("/grading-runs") || submissionIdMatch !== null;
-  // Grader configs are for teachers (and platform admins) only
-  const graderConfigsHref = isTeacherUser ? "/teacher/grader-configs" : null;
+  // Grader configs are for teachers, platform admins and platform viewers
+  const graderConfigsHref = isTeacherUser || user.canViewPlatform ? "/teacher/grader-configs" : null;
   const isGraderConfigs = pathname.startsWith("/teacher/grader-configs");
   // The grading playground is for teachers, so admins only get it if they teach
   const playgroundHref = isTeacherUser && !isAdminOnly ? "/teacher/playground" : null;
   const isPlayground = pathname.startsWith("/teacher/playground");
   const labRunMatch = pathname.match(/^\/teacher\/playground\/\d+\/runs\/(\d+)/);
   const runIdMatch = pathname.match(/\/grading-runs\/(\d+)/);
-  // Logs are for platform admins only
-  const logsHref = user.roles.includes("platform_admin") ? "/teacher/logs" : null;
+  // Logs are for platform admins and viewers
+  const logsHref = user.canViewPlatform ? "/teacher/logs" : null;
   const isLogs = pathname.startsWith("/teacher/logs");
   const requestLogIdMatch = pathname.match(/\/logs\/requests\/(\d+)/);
   // So are response times and server load
-  const performanceHref = user.roles.includes("platform_admin") ? "/teacher/performance" : null;
+  const performanceHref = user.canViewPlatform ? "/teacher/performance" : null;
   const isPerformance = pathname.startsWith("/teacher/performance");
-  // So is managing user accounts
+  // Managing user accounts is for platform admins only
   const usersHref = user.roles.includes("platform_admin") ? "/teacher/users" : null;
   const isUsers = pathname.startsWith("/teacher/users");
   // And which email domains can sign up
   const signUpHref = user.roles.includes("platform_admin") ? "/teacher/sign-up" : null;
   const isSignUp = pathname.startsWith("/teacher/sign-up");
-  // And platform jobs
-  const jobsHref = user.roles.includes("platform_admin") ? "/teacher/jobs" : null;
+  // Platform jobs are for viewers too
+  const jobsHref = user.canViewPlatform ? "/teacher/jobs" : null;
   const isJobs = pathname.startsWith("/teacher/jobs");
-  // And the mail server and the emails the app sends
+  // The mail server and the emails the app sends are for platform admins only
   const emailHref = user.roles.includes("platform_admin") ? "/teacher/email" : null;
   const isEmail = pathname.startsWith("/teacher/email");
-  // Storage: the whole platform for admins, their own for teachers
-  const storageHref = user.roles.includes("platform_admin")
+  // Storage: the whole platform for admins and viewers, their own for teachers
+  const storageHref = user.canViewPlatform
     ? "/teacher/storage"
     : isTeacherUser
-      ? "/teacher/storage/mine"
+      ? MY_STORAGE_HREF
       : null;
   const isStorage = pathname.startsWith("/teacher/storage");
+  // A teacher who is a viewer still cleans up their own labs, which the platform page won't let them
+  const myStorageHref = isTeacherUser && user.roles.includes("platform_viewer") ? MY_STORAGE_HREF : null;
+  const isMyStorage = pathname === MY_STORAGE_HREF;
   // Moving courses and labs between servers is for teachers: admins have none of their own
   const transferHref = isTeacherUser && !isAdminOnly ? "/teacher/transfer" : null;
   const isTransfer = pathname.startsWith("/teacher/transfer");
-  // Feedback about StepLadder: anyone can send it, platform admins read it
+  // Feedback about StepLadder: anyone can send it, platform admins and viewers read it
   const isSendFeedback = pathname === SEND_FEEDBACK_HREF;
   const isAdminFeedback = pathname === ADMIN_FEEDBACK_HREF;
   // Every assignment across the courses a teacher teaches or TAs
@@ -471,14 +485,11 @@ export function AppShell({
   }
   if (storageHref) {
     manageItems.push(
-      navLink("storage", storageHref, "Storage", isStorage, (
-        <>
-          <ellipse cx="12" cy="5" rx="8" ry="3" />
-          <path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5" />
-          <path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" />
-        </>
-      )),
+      navLink("storage", storageHref, "Storage", isStorage && !(myStorageHref && isMyStorage), STORAGE_GLYPH),
     );
+  }
+  if (myStorageHref) {
+    manageItems.push(navLink("my-storage", myStorageHref, "My storage", isMyStorage, STORAGE_GLYPH));
   }
 
   if (transferHref) {
@@ -494,7 +505,7 @@ export function AppShell({
     );
   }
 
-  if (feedbackEnabled && user.roles.includes("platform_admin")) {
+  if (feedbackEnabled && user.canViewPlatform) {
     manageItems.push(
       navLink("feedback", ADMIN_FEEDBACK_HREF, "Feedback", isAdminFeedback, (
         <>
@@ -750,7 +761,7 @@ export function AppShell({
                       </AppLink>
                       <span className={styles.breadcrumbSeparator}>/</span>
                       <span className={styles.breadcrumbCurrent}>
-                        {pathname === "/teacher/storage/mine" ? "Mine" : "Person"}
+                        {isMyStorage ? "Mine" : "Person"}
                       </span>
                     </>
                   )

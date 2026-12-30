@@ -1,6 +1,8 @@
 export enum Role {
   STUDENT = 'STUDENT',
   TEACHER = 'TEACHER',
+  /** Added to a student or teacher: sees the platform monitoring pages, changes nothing */
+  PLATFORM_VIEWER = 'PLATFORM_VIEWER',
   PLATFORM_ADMIN = 'PLATFORM_ADMIN',
 }
 
@@ -12,14 +14,23 @@ export interface HasRoles {
 const ROLE_ORDER = Object.values(Role);
 
 /**
- * The role sets an account may have. A teacher may also be a platform admin; every
- * other combination is refused. Each set is in enum order, the order roles are stored in.
+ * The role sets an account may have. A teacher may also be a platform admin, and a student or
+ * teacher may also be a platform viewer. An admin can already see everything a viewer can, so
+ * those two never go together; every other combination is refused. Each set is in enum order, the order roles are stored in.
  */
 export const ALLOWED_ROLE_SETS: readonly (readonly Role[])[] = [
   [Role.STUDENT],
   [Role.TEACHER],
   [Role.PLATFORM_ADMIN],
   [Role.TEACHER, Role.PLATFORM_ADMIN],
+  [Role.STUDENT, Role.PLATFORM_VIEWER],
+  [Role.TEACHER, Role.PLATFORM_VIEWER],
+];
+
+/** Who may read the platform monitoring pages: see canViewPlatform */
+export const PLATFORM_VIEW_ROLES: readonly Role[] = [
+  Role.PLATFORM_ADMIN,
+  Role.PLATFORM_VIEWER,
 ];
 
 export function isRole(value: unknown): value is Role {
@@ -42,6 +53,11 @@ export function hasRole(user: HasRoles, role: Role): boolean {
 
 export function hasAnyRole(user: HasRoles, ...roles: Role[]): boolean {
   return roles.some((role) => user.roles.includes(role));
+}
+
+/** Whether the user may read platform-wide monitoring data. Changing anything needs PLATFORM_ADMIN. */
+export function canViewPlatform(user: HasRoles): boolean {
+  return hasAnyRole(user, ...PLATFORM_VIEW_ROLES);
 }
 
 /**

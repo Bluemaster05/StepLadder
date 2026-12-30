@@ -12,8 +12,10 @@ export interface LabsTableProps {
   showOwner: boolean;
   /** The lab a Delete old runs is being sent for */
   pruningLabId: number | null;
-  onPruneRuns: (labId: number) => void;
-  labHref: (labId: number) => string;
+  /** Leave out to show the table without Delete old runs */
+  onPruneRuns?: (labId: number) => void;
+  /** Null when the user can't open other people's labs */
+  labHref: ((labId: number) => string) | null;
 }
 
 /** Playground labs by size, with "Delete old runs" (keeps each sample's newest run). */
@@ -43,18 +45,24 @@ export function LabsTable({ labs, showOwner, pruningLabId, onPruneRuns, labHref 
               <th scope="col" className={storageStyles.numeric}>
                 Total
               </th>
-              <th scope="col">
-                <span className={storageStyles.visuallyHidden}>Actions</span>
-              </th>
+              {onPruneRuns && (
+                <th scope="col">
+                  <span className={storageStyles.visuallyHidden}>Actions</span>
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
             {pageItems.map((lab) => (
               <tr key={lab.id}>
                 <td data-label="Lab">
-                  <AppLink href={labHref(lab.id)} className={styles.rowLink} isRow>
+                  {labHref ? (
+                    <AppLink href={labHref(lab.id)} className={styles.rowLink} isRow>
+                      <span className={styles.cellMain}>{lab.name}</span>
+                    </AppLink>
+                  ) : (
                     <span className={styles.cellMain}>{lab.name}</span>
-                  </AppLink>
+                  )}
                   {showOwner && lab.ownerName && <span className={styles.cellSub}>{lab.ownerName}</span>}
                 </td>
                 <td data-label="Samples" className={storageStyles.numeric}>
@@ -73,39 +81,41 @@ export function LabsTable({ labs, showOwner, pruningLabId, onPruneRuns, labHref 
                 <td data-label="Total" className={storageStyles.numeric}>
                   <span className={styles.cellMain}>{formatBytes(labTotalBytes(lab))}</span>
                 </td>
-                <td data-label="" className={storageStyles.actionCell}>
-                  {confirmId === lab.id ? (
-                    <span className={storageStyles.confirmActions}>
+                {onPruneRuns && (
+                  <td data-label="" className={storageStyles.actionCell}>
+                    {confirmId === lab.id ? (
+                      <span className={storageStyles.confirmActions}>
+                        <button
+                          type="button"
+                          className={`${styles.button} ${styles.buttonPrimary}`}
+                          onClick={() => {
+                            setConfirmId(null);
+                            onPruneRuns(lab.id);
+                          }}
+                        >
+                          Delete {lab.oldRuns} runs
+                        </button>
+                        <button type="button" className={styles.button} onClick={() => setConfirmId(null)}>
+                          Cancel
+                        </button>
+                      </span>
+                    ) : (
                       <button
                         type="button"
-                        className={`${styles.button} ${styles.buttonPrimary}`}
-                        onClick={() => {
-                          setConfirmId(null);
-                          onPruneRuns(lab.id);
-                        }}
+                        className={styles.button}
+                        disabled={lab.oldRuns === 0 || pruningLabId === lab.id}
+                        title="Deletes finished runs and their checkpoints, keeping each sample's newest run"
+                        onClick={() => setConfirmId(lab.id)}
                       >
-                        Delete {lab.oldRuns} runs
+                        {pruningLabId === lab.id
+                          ? 'Deleting...'
+                          : lab.oldRuns > 0
+                            ? `Delete old runs (${formatBytes(lab.oldRunsBytes)})`
+                            : 'No old runs'}
                       </button>
-                      <button type="button" className={styles.button} onClick={() => setConfirmId(null)}>
-                        Cancel
-                      </button>
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      className={styles.button}
-                      disabled={lab.oldRuns === 0 || pruningLabId === lab.id}
-                      title="Deletes finished runs and their checkpoints, keeping each sample's newest run"
-                      onClick={() => setConfirmId(lab.id)}
-                    >
-                      {pruningLabId === lab.id
-                        ? 'Deleting...'
-                        : lab.oldRuns > 0
-                          ? `Delete old runs (${formatBytes(lab.oldRunsBytes)})`
-                          : 'No old runs'}
-                    </button>
-                  )}
-                </td>
+                    )}
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>

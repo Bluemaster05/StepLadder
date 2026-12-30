@@ -53,3 +53,4 @@
 2. As a platform admin, I want to be able to view all the platform statistics so that I can see how the platform is being used. ✅
 3. As a platform admin, I want to be able to change platform level settings so that I can manage the platform. ✅ (grading limits, logging, email, sign-up domains, playground shells, and coding agent access)
 4. As a platform admin, I want to see how much storage the platform uses and clear old grader images so that the server doesn't run out of disk. ✅
+5. As a platform admin, I want to let a student or teacher see the platform monitoring pages without changing anything so that someone else can help watch the app. ✅ (platform viewer role, set on the Users page)

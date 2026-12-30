@@ -98,11 +98,16 @@ $ yarn create:teacher <email> <password> "<first name>" "<last name>"
 # platform admin
 $ yarn create:admin <email> <password> "<first name>" "<last name>"
 
-# teacher who is also a platform admin (the only allowed combination of roles)
+# teacher who is also a platform admin
 $ yarn create:admin <email> <password> "<first name>" "<last name>" --teacher
 ```
 
 Give `-` as the password to be asked for it instead, so it isn't kept in your shell's history.
+
+A platform admin can also make a student or teacher a **platform viewer** (Manage > Users, then
+the account type). Viewers can read Grader configs, Jobs, Logs, Performance, Storage and Feedback
+for the whole platform, but can't change anything there. A new admin route is closed to them until
+it is marked `@PlatformViewers()`.
 
 ## Run tests
 

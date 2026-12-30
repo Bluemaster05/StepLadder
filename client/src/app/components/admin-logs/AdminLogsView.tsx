@@ -55,9 +55,12 @@ export interface AdminLogsViewProps {
   onLiveChange: (live: boolean) => void;
   lastUpdatedAt: number | null;
   requestHref: (id: number) => string;
-  gradingRunHref: (runId: number) => string;
+  /** Null when the user can't open grading runs */
+  gradingRunHref: ((runId: number) => string) | null;
   expandedLog: ExpandedLog | null;
   onToggleLog: (id: number) => void;
+  /** False for platform viewers, who can't change the log settings */
+  canManage: boolean;
   settings: LoggingSettingsDto | null;
   settingsOpen: boolean;
   onOpenSettings: () => void;
@@ -337,7 +340,7 @@ function LogsTable({
   expandedLog: ExpandedLog | null;
   onToggleLog: (id: number) => void;
   onShowRequest: (requestId: string) => void;
-  gradingRunHref: (runId: number) => string;
+  gradingRunHref: ((runId: number) => string) | null;
 }) {
   return (
     <div className={runStyles.tableWrapper}>
@@ -391,11 +394,14 @@ function LogsTable({
                         {log.request ?? `Request ${shortRequestId(log.requestId)}`}
                       </button>
                     )}
-                    {log.gradingRunId !== null && (
-                      <AppLink href={gradingRunHref(log.gradingRunId)} className={runStyles.backLink}>
+                    {log.gradingRunId !== null &&
+                      (gradingRunHref ? (
+                        <AppLink href={gradingRunHref(log.gradingRunId)} className={runStyles.backLink}>
+                          <span className={runStyles.cellSub}>Grading run #{log.gradingRunId}</span>
+                        </AppLink>
+                      ) : (
                         <span className={runStyles.cellSub}>Grading run #{log.gradingRunId}</span>
-                      </AppLink>
-                    )}
+                      ))}
                     {!log.requestId && log.gradingRunId === null && (
                       <span className={runStyles.cellSub}>–</span>
                     )}
@@ -455,6 +461,7 @@ export function AdminLogsView({
   gradingRunHref,
   expandedLog,
   onToggleLog,
+  canManage,
   settings,
   settingsOpen,
   onOpenSettings,
@@ -493,14 +500,16 @@ export function AdminLogsView({
         <div className={runStyles.titleRow}>
           <h1 className={runStyles.title}>Logs</h1>
           <div className={runStyles.titleLine} aria-hidden="true" />
-          <button
-            type="button"
-            className={runStyles.button}
-            onClick={onOpenSettings}
-            disabled={!settings}
-          >
-            Settings
-          </button>
+          {canManage && (
+            <button
+              type="button"
+              className={runStyles.button}
+              onClick={onOpenSettings}
+              disabled={!settings}
+            >
+              Settings
+            </button>
+          )}
         </div>
         <p className={runStyles.subtitle}>
           <LoadingText loading={isFirstLoad && !settings} width="44ch">

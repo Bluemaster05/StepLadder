@@ -21,6 +21,8 @@ export interface JobsViewProps {
   /** The job a Run now is being sent for */
   startingKey: string | null;
   onRunNow: (key: string) => void;
+  /** False for platform viewers, who don't get Run now */
+  canManage: boolean;
   jobHref: (key: string) => string;
 }
 
@@ -32,8 +34,8 @@ const JOB_CELLS: SkeletonCell[] = [
   { label: '', width: '84px', kind: 'button', className: jobStyles.actionCell },
 ];
 
-/** Every platform job, for platform admins: when it runs, how its last run went, Run now. */
-export function JobsView({ jobs, loading, error, onRetry, startingKey, onRunNow, jobHref }: JobsViewProps) {
+/** Every platform job, for platform admins and viewers: when it runs, how its last run went, Run now. */
+export function JobsView({ jobs, loading, error, onRetry, startingKey, onRunNow, canManage, jobHref }: JobsViewProps) {
   const now = useNow(true);
   // UI-only: Run now starts real work, so it asks first
   const [confirmKey, setConfirmKey] = useState<string | null>(null);
@@ -61,13 +63,15 @@ export function JobsView({ jobs, loading, error, onRetry, startingKey, onRunNow,
                 <th scope="col">Schedule</th>
                 <th scope="col">Last run</th>
                 <th scope="col">Next run</th>
-                <th scope="col">
-                  <span className={jobStyles.visuallyHidden}>Actions</span>
-                </th>
+                {canManage && (
+                  <th scope="col">
+                    <span className={jobStyles.visuallyHidden}>Actions</span>
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
-              {isFirstLoad && <SkeletonTableRows cells={JOB_CELLS} rows={10} subClassName={styles.cellSub} />}
+              {isFirstLoad && <SkeletonTableRows cells={canManage ? JOB_CELLS : JOB_CELLS.slice(0, -1)} rows={10} subClassName={styles.cellSub} />}
               {jobs.map((job) => {
                 const result = formatJobResult(job.lastRun?.result ?? null);
                 return (
@@ -108,34 +112,36 @@ export function JobsView({ jobs, loading, error, onRetry, startingKey, onRunNow,
                         <span className={styles.cellSub}>Manual only</span>
                       )}
                     </td>
-                    <td data-label="" className={jobStyles.actionCell}>
-                      {confirmKey === job.key ? (
-                        <span className={jobStyles.confirmActions}>
+                    {canManage && (
+                      <td data-label="" className={jobStyles.actionCell}>
+                        {confirmKey === job.key ? (
+                          <span className={jobStyles.confirmActions}>
+                            <button
+                              type="button"
+                              className={`${styles.button} ${styles.buttonPrimary}`}
+                              onClick={() => {
+                                setConfirmKey(null);
+                                onRunNow(job.key);
+                              }}
+                            >
+                              Confirm run
+                            </button>
+                            <button type="button" className={styles.button} onClick={() => setConfirmKey(null)}>
+                              Cancel
+                            </button>
+                          </span>
+                        ) : (
                           <button
                             type="button"
-                            className={`${styles.button} ${styles.buttonPrimary}`}
-                            onClick={() => {
-                              setConfirmKey(null);
-                              onRunNow(job.key);
-                            }}
+                            className={styles.button}
+                            disabled={Boolean(job.runningSince) || startingKey === job.key}
+                            onClick={() => setConfirmKey(job.key)}
                           >
-                            Confirm run
+                            {startingKey === job.key ? 'Starting...' : 'Run now'}
                           </button>
-                          <button type="button" className={styles.button} onClick={() => setConfirmKey(null)}>
-                            Cancel
-                          </button>
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          className={styles.button}
-                          disabled={Boolean(job.runningSince) || startingKey === job.key}
-                          onClick={() => setConfirmKey(job.key)}
-                        >
-                          {startingKey === job.key ? 'Starting...' : 'Run now'}
-                        </button>
-                      )}
-                    </td>
+                        )}
+                      </td>
+                    )}
                   </tr>
                 );
               })}

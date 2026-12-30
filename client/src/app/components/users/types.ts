@@ -4,7 +4,7 @@ import { formatUserName } from "@/lib/userName";
 export type { Role };
 
 /** The role sets an account may have; the server refuses any other combination. */
-export type AccountType = "STUDENT" | "TEACHER" | "PLATFORM_ADMIN" | "TEACHER_ADMIN";
+export type AccountType = "STUDENT" | "TEACHER" | "PLATFORM_ADMIN" | "TEACHER_ADMIN" | "STUDENT_VIEWER" | "TEACHER_VIEWER";
 
 export const ACCOUNT_TYPES: { type: AccountType; label: string; roles: Role[] }[] = [
   { type: "STUDENT", label: "Student", roles: ["STUDENT"] },
@@ -14,6 +14,16 @@ export const ACCOUNT_TYPES: { type: AccountType; label: string; roles: Role[] }[
     type: "TEACHER_ADMIN",
     label: "Teacher and platform admin",
     roles: ["TEACHER", "PLATFORM_ADMIN"],
+  },
+  {
+    type: "STUDENT_VIEWER",
+    label: "Student and platform viewer",
+    roles: ["STUDENT", "PLATFORM_VIEWER"],
+  },
+  {
+    type: "TEACHER_VIEWER",
+    label: "Teacher and platform viewer",
+    roles: ["TEACHER", "PLATFORM_VIEWER"],
   },
 ];
 
@@ -27,6 +37,9 @@ export function accountTypeLabel(type: AccountType): string {
 
 export function accountTypeOf(roles: Role[]): AccountType {
   if (roles.includes("TEACHER") && roles.includes("PLATFORM_ADMIN")) return "TEACHER_ADMIN";
+  if (roles.includes("PLATFORM_VIEWER")) {
+    return roles.includes("TEACHER") ? "TEACHER_VIEWER" : "STUDENT_VIEWER";
+  }
   if (roles.includes("PLATFORM_ADMIN")) return "PLATFORM_ADMIN";
   if (roles.includes("TEACHER")) return "TEACHER";
   return "STUDENT";
@@ -57,7 +70,7 @@ export function toUserItem(user: UserResponseDto, currentUserId: number | null):
   };
 }
 
-/** Filter tabs: a teacher who is also an admin shows under both Teachers and Platform admins. */
+/** Filter tabs: someone with two roles shows under both. */
 export type UserRoleFilter = "all" | Role;
 
 /** Users matching the search, in total and per role (from the server, not just the loaded page) */

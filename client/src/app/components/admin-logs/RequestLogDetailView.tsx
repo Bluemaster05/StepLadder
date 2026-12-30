@@ -24,7 +24,8 @@ export interface RequestLogDetailViewProps {
   /** Loads it again; undefined when that would not help. */
   onRetry: (() => void) | undefined;
   backHref: string;
-  gradingRunHref: (runId: number) => string;
+  /** Null when the user can't open grading runs */
+  gradingRunHref: ((runId: number) => string) | null;
   /** The logs page, showing every log of one request */
   allLogsHref: (requestId: string) => string;
 }
@@ -174,11 +175,14 @@ export function RequestLogDetailView({
                             <span>{LOG_SOURCE_LABELS[log.source]}</span>
                             {log.context && <span className={runStyles.mono}>{log.context}</span>}
                             <span className={runStyles.cellSub}>{formatDateTime(log.createdAt)}</span>
-                            {log.gradingRunId !== null && (
-                              <AppLink href={gradingRunHref(log.gradingRunId)} className={runStyles.backLink}>
-                                Grading run #{log.gradingRunId}
-                              </AppLink>
-                            )}
+                            {log.gradingRunId !== null &&
+                              (gradingRunHref ? (
+                                <AppLink href={gradingRunHref(log.gradingRunId)} className={runStyles.backLink}>
+                                  Grading run #{log.gradingRunId}
+                                </AppLink>
+                              ) : (
+                                <span className={runStyles.cellSub}>Grading run #{log.gradingRunId}</span>
+                              ))}
                           </div>
                           <div className={styles.logMessage}>{log.message}</div>
                           {log.stack && (

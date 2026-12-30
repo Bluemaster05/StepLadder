@@ -10,7 +10,12 @@ import {
 import { EntityManager, wrap } from '@mikro-orm/postgresql';
 import { pageOf, PageQueryDto } from '../common/dto/page.dto';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
-import { hasAnyRole, hasRole, Role } from '../users/enums/role.enum';
+import {
+  canViewPlatform,
+  hasAnyRole,
+  hasRole,
+  Role,
+} from '../users/enums/role.enum';
 import { User } from '../users/entities/user.entity';
 import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { GraderConfig } from './entities/grader-config.entity';
@@ -61,8 +66,8 @@ const BYTES_PER_MB = 1024 * 1024;
 
 /**
  * Grader configs for teachers: each teacher manages their own and can view (and copy) the
- * app-wide default; platform admins edit the default and the platform caps. TAs and
- * students have no access.
+ * app-wide default; platform admins edit the default and the platform caps. Platform viewers
+ * read what admins can. Other TAs and students have no access.
  */
 @Injectable()
 export class GraderConfigsService implements OnModuleDestroy {
@@ -83,6 +88,11 @@ export class GraderConfigsService implements OnModuleDestroy {
     }
   }
 
+  /** Reading is also for platform viewers, who may be students. */
+  private requireReader(user: JwtPayload) {
+    if (!canViewPlatform(user)) this.requireAuthor(user);
+  }
+
   private isAdmin(user: JwtPayload) {
     return hasRole(user, Role.PLATFORM_ADMIN);
   }
@@ -90,20 +100,21 @@ export class GraderConfigsService implements OnModuleDestroy {
   private canEdit(config: GraderConfig, user: JwtPayload) {
     return config.isSystemDefault
       ? this.isAdmin(user)
-      : config.owner?.id === user.id;
+      : config.owner?.id === user.id &&
+          hasAnyRole(user, Role.TEACHER, Role.PLATFORM_ADMIN);
   }
 
   private async findVisible(
     id: number,
     user: JwtPayload,
   ): Promise<GraderConfig> {
-    this.requireAuthor(user);
+    this.requireReader(user);
     const config = await this.em.findOne(GraderConfig, { id });
     const visible =
       config &&
       (config.isSystemDefault ||
         config.owner?.id === user.id ||
-        this.isAdmin(user));
+        canViewPlatform(user));
     if (!config || !visible) {
       throw new NotFoundException(`Grader config with id ${id} not found`);
     }
@@ -116,7 +127,7 @@ export class GraderConfigsService implements OnModuleDestroy {
     configs: GraderConfig[],
     defaultId: number,
   ): Promise<Map<number, number>> {
-    const scope = this.isAdmin(user) ? 'true' : 'c."teacher_id" = ?';
+    const scope = canViewPlatform(user) ? 'true' : 'c."teacher_id" = ?';
     const rows = await this.em.execute<
       { config_id: number | null; n: number }[]
     >(
@@ -127,7 +138,7 @@ export class GraderConfigsService implements OnModuleDestroy {
       join "course" c on c."id" = a."course_id"
       where gt."type" = ? and ${scope}
       group by st."grader_config_id"`,
-      this.isAdmin(user)
+      canViewPlatform(user)
         ? [GradingTypeEnum.AUTOGRADE]
         : [GradingTypeEnum.AUTOGRADE, user.id],
     );
@@ -186,7 +197,7 @@ export class GraderConfigsService implements OnModuleDestroy {
 
   /** The app default first, then the user's own configs by name. */
   async list(user: JwtPayload): Promise<GraderConfigResponseDto[]> {
-    this.requireAuthor(user);
+    this.requireReader(user);
     const defaultConfig = await getSystemDefaultConfig(this.em);
     const own = await this.em.find(
       GraderConfig,
@@ -229,7 +240,7 @@ export class GraderConfigsService implements OnModuleDestroy {
     user: JwtPayload,
     page?: { limit: number; offset: number },
   ): Promise<GraderConfigUsageStepDto[]> {
-    const scope = this.isAdmin(user) ? 'true' : 'c."teacher_id" = ?';
+    const scope = canViewPlatform(user) ? 'true' : 'c."teacher_id" = ?';
     const configMatch = config.isSystemDefault
       ? '(st."grader_config_id" is null or st."grader_config_id" = ?)'
       : 'st."grader_config_id" = ?';
@@ -245,7 +256,7 @@ export class GraderConfigsService implements OnModuleDestroy {
       [
         GradingTypeEnum.AUTOGRADE,
         config.id,
-        ...(this.isAdmin(user) ? [] : [user.id]),
+        ...(canViewPlatform(user) ? [] : [user.id]),
         ...(page ? [page.limit, page.offset] : []),
       ],
     );
@@ -406,6 +417,7 @@ export class GraderConfigsService implements OnModuleDestroy {
     id: number,
     user: JwtPayload,
   ): Promise<GraderConfigResponseDto> {
+    this.requireAuthor(user);
     const source = await this.findVisible(id, user);
     const copy = this.em.create(GraderConfig, {
       ...this.current(source),
@@ -419,6 +431,7 @@ export class GraderConfigsService implements OnModuleDestroy {
   }
 
   async remove(id: number, user: JwtPayload): Promise<void> {
+    this.requireAuthor(user);
     const config = await this.findVisible(id, user);
     if (config.isSystemDefault) {
       throw new ConflictException("The app default config can't be deleted");
@@ -470,10 +483,9 @@ export class GraderConfigsService implements OnModuleDestroy {
   }
 
   async limits(user: JwtPayload): Promise<GraderLimitsDto> {
-    this.requireAuthor(user);
+    this.requireReader(user);
     const settings = await getPlatformSettings(this.em);
-    const isAdmin = hasRole(user, Role.PLATFORM_ADMIN);
-    const hostResources = isAdmin
+    const hostResources = canViewPlatform(user)
       ? await this.detectHostResources()
       : undefined;
     const recommendedCapacity = hostResources

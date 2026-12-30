@@ -8030,6 +8030,7 @@
           "enumItems": [
             "STUDENT",
             "TEACHER",
+            "PLATFORM_VIEWER",
             "PLATFORM_ADMIN"
           ],
           "mappedType": "array"
@@ -8107,8 +8108,8 @@
       "checks": [
         {
           "name": "request_log_user_roles_check",
-          "expression": "\"user_roles\" <@ array['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_ADMIN'::text]",
-          "definition": "check (\"user_roles\" <@ array['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_ADMIN'::text])",
+          "expression": "\"user_roles\" <@ array['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_VIEWER'::text, 'PLATFORM_ADMIN'::text]",
+          "definition": "check (\"user_roles\" <@ array['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_VIEWER'::text, 'PLATFORM_ADMIN'::text])",
           "columnName": "user_roles"
         }
       ],
@@ -11871,6 +11872,7 @@
           "enumItems": [
             "STUDENT",
             "TEACHER",
+            "PLATFORM_VIEWER",
             "PLATFORM_ADMIN"
           ],
           "mappedType": "array"
@@ -11918,13 +11920,13 @@
       "checks": [
         {
           "name": "user_roles_allowed_check",
-          "expression": "\"roles\" in (array['STUDENT']::text[], array['TEACHER']::text[], array['PLATFORM_ADMIN']::text[], array['TEACHER', 'PLATFORM_ADMIN']::text[])",
-          "definition": "check (\"roles\" in (array['STUDENT']::text[], array['TEACHER']::text[], array['PLATFORM_ADMIN']::text[], array['TEACHER', 'PLATFORM_ADMIN']::text[]))"
+          "expression": "\"roles\" in (array['STUDENT']::text[], array['TEACHER']::text[], array['PLATFORM_ADMIN']::text[], array['TEACHER', 'PLATFORM_ADMIN']::text[], array['STUDENT', 'PLATFORM_VIEWER']::text[], array['TEACHER', 'PLATFORM_VIEWER']::text[])",
+          "definition": "check (\"roles\" in (array['STUDENT']::text[], array['TEACHER']::text[], array['PLATFORM_ADMIN']::text[], array['TEACHER', 'PLATFORM_ADMIN']::text[], array['STUDENT', 'PLATFORM_VIEWER']::text[], array['TEACHER', 'PLATFORM_VIEWER']::text[]))"
         },
         {
           "name": "user_roles_check",
-          "expression": "\"roles\" <@ array['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_ADMIN'::text]",
-          "definition": "check (\"roles\" <@ array['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_ADMIN'::text])",
+          "expression": "\"roles\" <@ array['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_VIEWER'::text, 'PLATFORM_ADMIN'::text]",
+          "definition": "check (\"roles\" <@ array['STUDENT'::text, 'TEACHER'::text, 'PLATFORM_VIEWER'::text, 'PLATFORM_ADMIN'::text])",
           "columnName": "roles"
         }
       ],

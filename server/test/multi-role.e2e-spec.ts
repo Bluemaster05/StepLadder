@@ -269,6 +269,8 @@ describe('Teacher who is also a platform admin (e2e)', () => {
         [Role.TEACHER],
         [Role.PLATFORM_ADMIN],
         [Role.TEACHER, Role.PLATFORM_ADMIN],
+        [Role.STUDENT, Role.PLATFORM_VIEWER],
+        [Role.TEACHER, Role.PLATFORM_VIEWER],
       ]);
       expect(options[0]).toMatchObject({ current: true, conflict: null });
       const teacherOption = options[1];
