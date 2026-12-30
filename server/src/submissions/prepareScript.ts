@@ -122,17 +122,19 @@ def copy_in(source, relative):
 
 def main():
     student = inside(args["studentDir"])
-    grader = inside(args["graderDir"])
     os.makedirs(student, exist_ok=True)
-    os.makedirs(grader, exist_ok=True)
 
-    if args.get("graderFrom"):
-        # Already unpacked (and unwrapped) when the image was built
-        copy_grader(args["graderFrom"], grader)
-    else:
-        extract(args["graderZip"], grader, "grading file")
-        if args["unwrapSingleFolder"]:
-            unwrap_single_folder(grader)
+    # A student container (see gradingPair.ts) gets no grader and no input file
+    if args["graderDir"]:
+        grader = inside(args["graderDir"])
+        os.makedirs(grader, exist_ok=True)
+        if args.get("graderFrom"):
+            # Already unpacked (and unwrapped) when the image was built
+            copy_grader(args["graderFrom"], grader)
+        else:
+            extract(args["graderZip"], grader, "grading file")
+            if args["unwrapSingleFolder"]:
+                unwrap_single_folder(grader)
 
     if args["studentZip"]:
         extract(args["studentZip"], student, "submission")
@@ -144,7 +146,8 @@ def main():
 
     if args["textAnswer"]:
         copy_in(args["textAnswer"]["from"], args["textAnswer"]["to"])
-    copy_in(args["inputFrom"], args["inputFilePath"])
+    if args["inputFrom"]:
+        copy_in(args["inputFrom"], args["inputFilePath"])
 
     # Only the grader may produce results, not files that came in the zips
     for relative in args["resultFiles"]:
