@@ -23,7 +23,8 @@ import type { GradingPair } from './gradingPair';
 const enabled = process.env.GRADER_SYSBOX_SMOKE === '1';
 const PYTHON = 'python:3.12-slim-trixie';
 const BUSYBOX = 'busybox:1.37';
-const SERVE = 'mkdir -p /www && echo from-docker > /www/index.html && httpd -f';
+const SERVE =
+  'mkdir -p /www && echo from-docker > /www/index.html && httpd -f -h /www';
 
 const GRADER: ZipEntry[] = [{ name: 'secret.txt', data: 'the answer' }];
 
@@ -145,7 +146,7 @@ else:
           expect(
             await grade(
               pair,
-              'echo hi > /tmp/a && submission put /tmp/a a.txt && submission run "cat a.txt > b.txt" && submission get b.txt /tmp/b && cat /tmp/b',
+              'echo hi > /tmp/a && submission put /tmp/a a.txt && submission run -- sh -c "cat a.txt > b.txt" && submission get b.txt /tmp/b && cat /tmp/b',
             ),
           ).toBe('hi');
           expect(await grade(pair, 'docker image ls -q | wc -l')).toBe('1');
@@ -161,13 +162,13 @@ else:
         },
         async (pair) => {
           await grade(pair, startService);
-          expect(await grade(pair, 'submission run python3 attack.py')).toBe(
+          expect(await grade(pair, 'submission run -- python3 attack.py')).toBe(
             '[] False 1000',
           );
           expect(
             await grade(
               pair,
-              'submission run "docker info >/dev/null 2>&1 || echo refused; ls /stepladder-helper 2>/dev/null || echo closed"',
+              'submission run -- sh -c "docker info >/dev/null 2>&1 || echo refused; ls /stepladder-helper 2>/dev/null || echo closed"',
             ),
           ).toBe('refused\nclosed');
         },
@@ -201,7 +202,7 @@ else:
           expect(
             await grade(
               pair,
-              `cat > /tmp/page.sh <<'END'\n${fetchPage()}\nEND\nsubmission put /tmp/page.sh page.sh && submission run sh page.sh`,
+              `cat > /tmp/page.sh <<'END'\n${fetchPage()}\nEND\nsubmission put /tmp/page.sh page.sh && submission run -- sh page.sh`,
             ),
           ).toBe('from-docker');
         },
@@ -212,7 +213,7 @@ else:
         expect(
           await grade(
             pair,
-            `cat > /tmp/page.sh <<'END'\n${fetchPage(5)}\nEND\nsubmission put /tmp/page.sh page.sh && submission run sh page.sh`,
+            `cat > /tmp/page.sh <<'END'\n${fetchPage(5)}\nEND\nsubmission put /tmp/page.sh page.sh && submission run -- sh page.sh`,
           ),
         ).toBe('unreachable');
       });
@@ -228,7 +229,7 @@ else:
           expect(
             await grade(
               pair,
-              `submission run python3 -m http.server 8080 >/dev/null 2>&1 & ${fetchPage()}`,
+              `submission run -- python3 -m http.server 8080 >/dev/null 2>&1 & ${fetchPage()}`,
             ),
           ).toBe('from-student');
         },
@@ -239,9 +240,9 @@ else:
       await withPair(
         { config: { networkAccess: NetworkAccessEnum.FULL } },
         async (pair) => {
-          expect(await grade(pair, 'submission run "ls /sys/class/net"')).toBe(
-            'lo',
-          );
+          expect(
+            await grade(pair, 'submission run -- sh -c "ls /sys/class/net"'),
+          ).toBe('lo');
         },
       );
     });
@@ -273,13 +274,13 @@ else:
       await withPair({}, async (pair) => {
         await grade(
           pair,
-          'echo x > left.txt && submission run "touch left.txt"',
+          'echo x > left.txt && submission run -- sh -c "touch left.txt"',
         );
         await pair.reset();
         expect(
           await grade(
             pair,
-            'ls; submission run ls; docker info >/dev/null && echo up',
+            'ls; submission run -- ls; docker info >/dev/null && echo up',
           ),
         ).toBe('teachers\nhello.txt\nup');
       });
@@ -327,7 +328,7 @@ else:
     it('the grader check passes a grader that keeps student code out', async () => {
       expect(
         await check(
-          `docker run --rm ${BUSYBOX} true\nsubmission run python3 main.py`,
+          `docker run --rm ${BUSYBOX} true\nsubmission run -- python3 main.py`,
           [main, { name: 'Dockerfile', data: `FROM ${BUSYBOX}\n` }],
         ),
       ).toEqual({ problem: null, notCovered: [], notCoveredCount: 0 });
