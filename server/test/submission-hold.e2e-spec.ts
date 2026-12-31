@@ -74,7 +74,10 @@ describe('Submissions to a grader that has not passed the grader check (e2e)', (
   const waitingNotices = async (user: User) =>
     em
       .fork()
-      .count(Notification, { user: user.id, title: { $like: '%waiting on%' } });
+      .count(Notification, {
+        user: user.id,
+        title: { $like: '%on hold for%' },
+      });
 
   beforeAll(async () => {
     ctx = await createTestApp();
