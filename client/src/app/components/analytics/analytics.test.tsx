@@ -177,6 +177,8 @@ const props: AssignmentAnalyticsViewProps = {
   onExport: vi.fn(),
   stepHref: (id) => `/steps/${id}`,
   studentHref: (id) => `/students/${id}`,
+  isFerpaHidden: false,
+  onToggleFerpa: vi.fn(),
 };
 
 describe('AssignmentAnalyticsView', () => {
@@ -199,6 +201,43 @@ describe('AssignmentAnalyticsView', () => {
     render(<AssignmentAnalyticsView {...props} onTabChange={onTabChange} />);
     await userEvent.click(screen.getByRole('button', { name: 'Need attention' }));
     expect(onTabChange).toHaveBeenCalledWith('students');
+  });
+
+  it('hides what is about one student and keeps the class numbers', () => {
+    const timeline = {
+      ...props.timeline,
+      loading: false,
+      data: {
+        items: [
+          {
+            id: 5,
+            firstName: 'Ann',
+            lastName: 'Adams',
+            email: 'ann@example.com',
+            events: [{ stepId: 10, at: '2026-10-05T10:00:00Z', percent: 73, completedStep: true }],
+          },
+        ],
+        total: 1,
+        page: 1,
+        pageSize: 15,
+        totalPages: 1,
+        from: '2026-10-05T10:00:00Z',
+        to: '2026-10-05T10:00:00Z',
+      },
+    };
+    const finished: AssignmentAnalyticsDto = { ...data, students: [{ ...data.students[0], progress: 'FINISHED' }] };
+    for (const tab of ['time', 'students'] as const) {
+      const view = (isFerpaHidden: boolean) => (
+        <AssignmentAnalyticsView {...props} data={finished} timeline={timeline} tab={tab} isFerpaHidden={isFerpaHidden} />
+      );
+      const { container, rerender, unmount } = render(view(false));
+      expect(container.innerHTML).toMatch(/Adams/);
+      rerender(view(true));
+      expect(container.innerHTML).not.toMatch(/Adams|ann@example|students\/5|73%/);
+      expect(screen.getByText('Average grade')).toBeTruthy();
+      expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Export CSV' }).disabled).toBe(true);
+      unmount();
+    }
   });
 
   it('shows a failed load with a retry instead of an empty page', async () => {

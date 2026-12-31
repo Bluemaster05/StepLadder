@@ -4,6 +4,7 @@ import { Suspense } from 'react';
 import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { AssignmentAnalyticsView, type AssignmentAnalyticsTab } from '@/app/components/analytics';
 import { useAssignmentAnalytics } from '@/lib/hooks/useAnalytics';
+import { useHideFerpa } from '@/lib/hooks/useHideFerpa';
 
 const TABS: readonly AssignmentAnalyticsTab[] = ['overview', 'steps', 'time', 'students'];
 
@@ -17,10 +18,12 @@ function AssignmentAnalyticsPageContent() {
   const requested = useSearchParams().get('tab');
   const tab = TABS.find((t) => t === requested) ?? 'overview';
   const analytics = useAssignmentAnalytics(assignmentId, tab === 'students');
+  const ferpa = useHideFerpa();
 
   return (
     <AssignmentAnalyticsView
       {...analytics}
+      {...ferpa}
       tab={tab}
       onTabChange={(next) =>
         router.replace(next === 'overview' ? pathname : `${pathname}?tab=${next}`, { scroll: false })

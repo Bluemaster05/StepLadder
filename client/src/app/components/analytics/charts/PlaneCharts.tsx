@@ -1,6 +1,7 @@
 import type { TimelineDto } from '@/lib/api/analytics.api';
 import { formatUserName } from '@/lib/userName';
 import { formatDay, formatMoment, heatStyle, plural } from '../types';
+import { Blurred, useFerpaOrder } from '../Ferpa';
 import { TONE_CLASS, type Tone } from './ChartCard';
 import styles from './charts.module.css';
 
@@ -8,7 +9,7 @@ export interface ScatterPoint {
   id: number;
   x: number;
   y: number;
-  tip: string;
+  tip?: string;
   /** Drawn inside a bigger dot */
   label?: string;
 }
@@ -209,10 +210,12 @@ export interface TimelineChartProps {
   dueDate: string | null;
   /** By step id */
   stepNames: Map<number, { number: number; label: string }>;
+  isFerpaHidden: boolean;
 }
 
 /** Every attempt as a mark on its student's line, all on one scale. */
-export function TimelineChart({ timeline, dueDate, stepNames }: TimelineChartProps) {
+export function TimelineChart({ timeline, dueDate, stepNames, isFerpaHidden }: TimelineChartProps) {
+  const rows = useFerpaOrder(timeline.items, isFerpaHidden);
   const start = Date.parse(timeline.from ?? '');
   const due = dueDate ? Date.parse(dueDate) : null;
   const end = Math.max(Date.parse(timeline.to ?? ''), start + 1, due !== null && due > start ? due : 0);
@@ -223,9 +226,11 @@ export function TimelineChart({ timeline, dueDate, stepNames }: TimelineChartPro
 
   return (
     <div className={styles.timeline}>
-      {timeline.items.map((row) => (
+      {rows.map((row) => (
         <div key={row.id} className={styles.row}>
-          <span className={styles.rowLabel}>{formatUserName(row, 'Student')}</span>
+          <span className={`${styles.rowLabel} ${isFerpaHidden ? styles.rowLabelBlurred : ''}`}>
+            {isFerpaHidden ? <Blurred kind="name" /> : formatUserName(row, 'Student')}
+          </span>
           <span className={styles.timeTrack}>
             {dueAt && <i className={styles.timeDue} style={{ left: dueAt }} />}
             {row.events.map((event, i) => {
@@ -235,16 +240,20 @@ export function TimelineChart({ timeline, dueDate, stepNames }: TimelineChartPro
                   key={i}
                   className={`${styles.timeMark} ${event.completedStep ? styles.timeMarkDone : ''}`}
                   style={{ left: at(Date.parse(event.at)) }}
-                  data-tip={[
-                    step?.label ?? 'Step',
-                    [
-                      event.completedStep ? 'Completed' : 'Attempt',
-                      event.percent !== null && `${event.percent}%`,
-                    ]
-                      .filter(Boolean)
-                      .join(', '),
-                    formatMoment(event.at),
-                  ].join('\n')}
+                  data-tip={
+                    isFerpaHidden
+                      ? undefined
+                      : [
+                          step?.label ?? 'Step',
+                          [
+                            event.completedStep ? 'Completed' : 'Attempt',
+                            event.percent !== null && `${event.percent}%`,
+                          ]
+                            .filter(Boolean)
+                            .join(', '),
+                          formatMoment(event.at),
+                        ].join('\n')
+                  }
                 >
                   {step?.number}
                 </i>

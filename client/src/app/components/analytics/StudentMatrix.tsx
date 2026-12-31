@@ -7,6 +7,7 @@ import { Pager, usePagedList } from '@/app/components/pager';
 import { formatUserName } from '@/lib/userName';
 import { Choice, FlagChips } from './AnalyticsParts';
 import { FLAG_LABEL, TEXT } from './copy';
+import { Blurred, useFerpaOrder } from './Ferpa';
 import { formatMinutes, formatPercent, heatStyle, needsAttention } from './types';
 import styles from './analytics.module.css';
 
@@ -45,6 +46,8 @@ export interface StudentMatrixProps {
   studentHref: (studentId: number) => string;
   /** Starts with only the students who need attention */
   initialFlagged?: boolean;
+  /** Blurs names, numbers and flags. The colors stay, to show the class as a whole. */
+  isFerpaHidden?: boolean;
 }
 
 type SortKey = 'name' | 'percent' | 'minutes' | 'attempts' | 'trend' | 'flags';
@@ -76,21 +79,25 @@ export function StudentMatrix({
   metrics,
   studentHref,
   initialFlagged = false,
+  isFerpaHidden = false,
 }: StudentMatrixProps) {
   const [metric, setMetric] = useState<MatrixMetric>(metrics[0]);
   const [search, setSearch] = useState('');
   const [flag, setFlag] = useState<StudentFlag | 'ANY' | 'ALL'>(initialFlagged ? 'ANY' : 'ALL');
   const [sort, setSort] = useState<{ key: SortKey; isDown: boolean }>({ key: 'name', isDown: false });
 
-  const query = search.trim().toLowerCase();
+  const rows = useFerpaOrder(students, isFerpaHidden);
+  // Searching for a name would show whose row is left
+  const query = isFerpaHidden ? '' : search.trim().toLowerCase();
   const compare = (a: MatrixStudent, b: MatrixStudent): number => {
     if (sort.key === 'name') {
+      if (isFerpaHidden) return 0;
       return `${a.lastName} ${a.firstName}`.localeCompare(`${b.lastName} ${b.firstName}`);
     }
     if (sort.key === 'flags') return a.flags.length - b.flags.length;
     return compareNullable(a[sort.key], b[sort.key]);
   };
-  const visible = students
+  const visible = rows
     .filter(
       (s) =>
         (flag === 'ALL' || (flag === 'ANY' ? needsAttention(s.flags) : s.flags.includes(flag))) &&
@@ -138,9 +145,10 @@ export function StudentMatrix({
         <input
           type="search"
           className={styles.search}
-          placeholder="Search by name or email"
+          placeholder={isFerpaHidden ? TEXT.searchHidden : 'Search by name or email'}
           aria-label="Search students"
-          value={search}
+          disabled={isFerpaHidden}
+          value={isFerpaHidden ? '' : search}
           onChange={(e) => setSearch(e.target.value)}
         />
         {usedFlags.length > 0 && (
@@ -180,20 +188,28 @@ export function StudentMatrix({
               {pageItems.map((student) => (
                 <tr key={student.id}>
                   <th scope="row">
-                    <AppLink href={studentHref(student.id)} className={styles.nameLink}>
-                      {formatUserName(student, 'Student')}
-                    </AppLink>
+                    {isFerpaHidden ? (
+                      <Blurred kind="name" />
+                    ) : (
+                      <AppLink href={studentHref(student.id)} className={styles.nameLink}>
+                        {formatUserName(student, 'Student')}
+                      </AppLink>
+                    )}
                   </th>
-                  <td>{formatPercent(student.percent)}</td>
+                  <td>{isFerpaHidden ? <Blurred /> : formatPercent(student.percent)}</td>
                   {hasTrend && (
                     <td>
-                      {student.trend == null
+                      {isFerpaHidden
+                        ? <Blurred />
+                        : student.trend == null
                         ? '—'
                         : `${student.trend > 0 ? '+' : student.trend < 0 ? '−' : ''}${Math.abs(Math.round(student.trend))}`}
                     </td>
                   )}
-                  {metrics.includes('attempts') && <td className={styles.wideOnly}>{student.attempts || '—'}</td>}
-                  <td className={styles.wideOnly}>{formatMinutes(student.minutes)}</td>
+                  {metrics.includes('attempts') && (
+                    <td className={styles.wideOnly}>{isFerpaHidden ? <Blurred /> : student.attempts || '—'}</td>
+                  )}
+                  <td className={styles.wideOnly}>{isFerpaHidden ? <Blurred /> : formatMinutes(student.minutes)}</td>
                   {student.cells.map((cell, i) => {
                     const value = valueOf(cell, metric);
                     return (
@@ -201,15 +217,15 @@ export function StudentMatrix({
                         <span
                           className={value === null ? (cell.isUntouched ? styles.cellNone : styles.cellOpen) : styles.cellHeat}
                           style={value === null ? undefined : heatStyle(heatOf(value, metric, columnMax[i]))}
-                          title={`${columns[i].label}: ${cell.stateLabel}`}
+                          title={isFerpaHidden ? undefined : `${columns[i].label}: ${cell.stateLabel}`}
                         >
-                          {value === null ? (cell.isUntouched ? '' : '·') : show(value, metric)}
+                          {value === null ? (cell.isUntouched ? '' : '·') : isFerpaHidden ? <Blurred /> : show(value, metric)}
                         </span>
                       </td>
                     );
                   })}
                   <td>
-                    <FlagChips flags={student.flags} />
+                    {isFerpaHidden ? <Blurred kind="label" /> : <FlagChips flags={student.flags} />}
                   </td>
                 </tr>
               ))}

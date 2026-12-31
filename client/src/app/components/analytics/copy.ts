@@ -37,6 +37,13 @@ export const FLAG_REASON: Record<StudentFlag, string> = {
 };
 
 export const TEXT = {
+  // Hiding what is about a single student
+  hideFerpa: 'Hide FERPA data',
+  showFerpa: 'Show FERPA data',
+  hiddenValue: 'Hidden',
+  searchHidden: 'Disabled while data is hidden',
+  exportHidden: 'Show FERPA data to export CSV.',
+
   // Numbers across the top
   averageGrade: 'Average grade',
   finished: 'Finished',

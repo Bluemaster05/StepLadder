@@ -14,6 +14,7 @@ import { ChartCard } from './charts/ChartCard';
 import { ColumnChart } from './charts/ColumnChart';
 import { PercentLines } from './charts/PlaneCharts';
 import { FLAG_LABEL, FLAG_REASON, STATE_LABEL, TEXT } from './copy';
+import { Blurred, FerpaToggle, useFerpaOrder, type FerpaProps } from './Ferpa';
 import {
   formatMinutes,
   formatMoment,
@@ -27,7 +28,7 @@ import {
 import assignmentStyles from '@/app/components/assignment/AssignmentPage.module.css';
 import styles from './analytics.module.css';
 
-export interface StepAnalyticsViewProps {
+export interface StepAnalyticsViewProps extends FerpaProps {
   data: StepAnalyticsDto | null;
   loading: boolean;
   loadError: string | null;
@@ -45,6 +46,8 @@ export function StepAnalyticsView({
   assignmentHref,
   stepHref,
   studentHref,
+  isFerpaHidden,
+  onToggleFerpa,
 }: StepAnalyticsViewProps) {
   return (
     <div className={styles.page}>
@@ -70,6 +73,7 @@ export function StepAnalyticsView({
                 Next
               </AppLink>
             )}
+            <FerpaToggle isFerpaHidden={isFerpaHidden} onToggleFerpa={onToggleFerpa} />
           </>
         }
       />
@@ -80,13 +84,21 @@ export function StepAnalyticsView({
       ) : data.studentCount === 0 ? (
         <div className={assignmentStyles.notice}>{TEXT.noStudents}</div>
       ) : (
-        <Content data={data} studentHref={studentHref} />
+        <Content data={data} studentHref={studentHref} isFerpaHidden={isFerpaHidden} />
       )}
     </div>
   );
 }
 
-function Content({ data, studentHref }: { data: StepAnalyticsDto; studentHref: (id: number) => string }) {
+function Content({
+  data,
+  studentHref,
+  isFerpaHidden,
+}: {
+  data: StepAnalyticsDto;
+  studentHref: (id: number) => string;
+  isFerpaHidden: boolean;
+}) {
   const { step, studentCount } = data;
   const completed = {
     label: 'Completed',
@@ -144,12 +156,17 @@ function Content({ data, studentHref }: { data: StepAnalyticsDto; studentHref: (
         {step.takesSubmission && <AttemptCharts data={data} />}
         <TimeChart data={data} />
         {step.takesSubmission && <FeedbackCard data={data} />}
-        {step.takesSubmission && <GradingCard data={data} />}
+        {step.takesSubmission && <GradingCard data={data} isFerpaHidden={isFerpaHidden} />}
         {step.takesSubmission && (
           <ActivityCharts activity={data.activity} dueDate={data.assignment.dueDate} />
         )}
       </div>
-      <StepStudents students={data.students} isScored={step.takesSubmission} studentHref={studentHref} />
+      <StepStudents
+        students={data.students}
+        isScored={step.takesSubmission}
+        studentHref={studentHref}
+        isFerpaHidden={isFerpaHidden}
+      />
     </>
   );
 }
@@ -310,7 +327,7 @@ function FeedbackCard({ data }: { data: StepAnalyticsDto }) {
   );
 }
 
-function GradingCard({ data }: { data: StepAnalyticsDto }) {
+function GradingCard({ data, isFerpaHidden }: { data: StepAnalyticsDto; isFerpaHidden: boolean }) {
   const { errors, retryGap, gradingWait, quickRetries, retries } = data;
   return (
     <ChartCard title="Retries and grading">
@@ -338,7 +355,8 @@ function GradingCard({ data }: { data: StepAnalyticsDto }) {
         <ul className={styles.errors}>
           {errors.map((error) => (
             <li key={error.reason}>
-              <span>{error.reason}</span>
+              {/* Can quote one student's code or file names */}
+              <span>{isFerpaHidden ? <Blurred kind="text" /> : error.reason}</span>
               <span className={styles.mistakeCount}>
                 {plural(error.attempts, 'attempt')} · {plural(error.students, 'student')}
               </span>
@@ -370,16 +388,20 @@ function StepStudents({
   students,
   isScored,
   studentHref,
+  isFerpaHidden,
 }: {
   students: StepStudentDto[];
   isScored: boolean;
   studentHref: (id: number) => string;
+  isFerpaHidden: boolean;
 }) {
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<StudentSort>('name');
   const [isStuckOnly, setIsStuckOnly] = useState(false);
-  const query = search.trim().toLowerCase();
-  const visible = students
+  const rows = useFerpaOrder(students, isFerpaHidden);
+  // Searching for a name would show whose row is left
+  const query = isFerpaHidden ? '' : search.trim().toLowerCase();
+  const visible = rows
     .filter(
       (s) =>
         (!isStuckOnly || s.isStuck) && (!query || `${formatUserName(s)} ${s.email}`.toLowerCase().includes(query))
@@ -422,9 +444,10 @@ function StepStudents({
         <input
           type="search"
           className={styles.search}
-          placeholder="Search by name or email"
+          placeholder={isFerpaHidden ? TEXT.searchHidden : 'Search by name or email'}
           aria-label="Search students"
-          value={search}
+          disabled={isFerpaHidden}
+          value={isFerpaHidden ? '' : search}
           onChange={(e) => setSearch(e.target.value)}
         />
         {stuckCount > 0 && (
@@ -459,25 +482,29 @@ function StepStudents({
               {pageItems.map((s) => (
                 <tr key={s.id}>
                   <th scope="row">
-                    <AppLink href={studentHref(s.id)} className={styles.nameLink}>
-                      {formatUserName(s, 'Student')}
-                    </AppLink>
+                    {isFerpaHidden ? (
+                      <Blurred kind="name" />
+                    ) : (
+                      <AppLink href={studentHref(s.id)} className={styles.nameLink}>
+                        {formatUserName(s, 'Student')}
+                      </AppLink>
+                    )}
                   </th>
-                  <td data-label="Status" className={s.isStuck ? styles.problem : undefined}>
-                    {s.isStuck ? 'Stuck' : STATE_LABEL[s.state]}
+                  <td data-label="Status" className={s.isStuck && !isFerpaHidden ? styles.problem : undefined}>
+                    {isFerpaHidden ? <Blurred kind="label" /> : s.isStuck ? 'Stuck' : STATE_LABEL[s.state]}
                   </td>
-                  {isScored && <td data-label="Attempts">{s.attempts || '—'}</td>}
+                  {isScored && <td data-label="Attempts">{isFerpaHidden ? <Blurred /> : s.attempts || '—'}</td>}
                   {isScored && (
                     <td data-label="Attempt grades">
-                      <Trail grades={s.trail} />
+                      {isFerpaHidden ? <Blurred /> : <Trail grades={s.trail} />}
                     </td>
                   )}
-                  {isScored && <td data-label="Final grade">{formatPercent(s.percent)}</td>}
+                  {isScored && <td data-label="Final grade">{isFerpaHidden ? <Blurred /> : formatPercent(s.percent)}</td>}
                   <td data-label="Time">
-                    {formatMinutes(s.minutes)}
-                    {s.minutes !== null && !s.isMeasured && <span className={styles.estimate}> est.</span>}
+                    {isFerpaHidden ? <Blurred /> : formatMinutes(s.minutes)}
+                    {!isFerpaHidden && s.minutes !== null && !s.isMeasured && <span className={styles.estimate}> est.</span>}
                   </td>
-                  <td data-label="Last active">{formatMoment(s.lastActiveAt)}</td>
+                  <td data-label="Last active">{isFerpaHidden ? <Blurred kind="label" /> : formatMoment(s.lastActiveAt)}</td>
                 </tr>
               ))}
             </tbody>
