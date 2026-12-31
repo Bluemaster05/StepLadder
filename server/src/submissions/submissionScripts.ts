@@ -1,0 +1,706 @@
+/**
+ * The two Python programs that let a grader use the student's container without sharing one
+ * with it (see gradingPair.ts):
+ *
+ * - SUBMISSION_HELPER_SCRIPT runs as root in the student container and starts what the grader
+ *   asks for, as the unprivileged student user.
+ * - submissionCommand() is the `submission` command on the grader container's PATH.
+ *
+ * They talk over a Unix socket, one connection per command, in frames: a one-byte kind, a
+ * four-byte length, then the data. Python 3.9 (the oldest approved image) has to run both.
+ */
+const FRAMES = String.raw`
+HEADER = struct.Struct("!cI")
+CHUNK = 64 * 1024
+
+
+def frame(kind, data=b""):
+    return HEADER.pack(kind, len(data)) + data
+
+
+class Frames:
+    """Splits what arrives on a socket back into frames."""
+
+    def __init__(self):
+        self.data = bytearray()
+
+    def feed(self, data):
+        self.data += data
+
+    def __iter__(self):
+        while len(self.data) >= HEADER.size:
+            kind, size = HEADER.unpack_from(self.data)
+            end = HEADER.size + size
+            if len(self.data) < end:
+                return
+            body = bytes(self.data[HEADER.size:end])
+            del self.data[:end]
+            yield kind, body
+`;
+
+/**
+ * The student container's only long-lived process. Args, as JSON: socketPath, uid, gid,
+ * defaultDir, lifetimeSeconds.
+ *
+ * It must never read, write or run anything of the student's as root: every command, and the
+ * file copies too, run as the student user, so the kernel does the checking.
+ *
+ * If it dies the container stops with it, and the grader's command reports the run as lost.
+ */
+export const SUBMISSION_HELPER_SCRIPT = String.raw`
+import errno, json, os, select, signal, socket, struct, subprocess, sys, threading, time
+
+settings = json.loads(sys.argv[1])
+${FRAMES}
+# Reading from a program or from the grader pauses while this much is waiting to be passed on
+MAX_WAITING = 256 * 1024
+# What a finished program left in its pipes is read up to here; a pipe holds 64 KB by default
+MAX_LEFT_IN_PIPE = 1024 * 1024
+# First in line when memory runs out, so the kernel stops the student's program, not this
+RUN = 'echo 1000 2>/dev/null > /proc/self/oom_score_adj; exec "$@"'
+
+# Held while commands start and finish, so clearing up can't hit one that is just starting
+lock = threading.Lock()
+active = 0
+
+
+def student_processes_left():
+    for name in os.listdir("/proc"):
+        if not name.isdigit():
+            continue
+        try:
+            with open("/proc/%s/status" % name) as status:
+                fields = dict(line.split(":", 1) for line in status if ":" in line)
+        except OSError:
+            continue
+        uids = fields.get("Uid", "").split()
+        if str(settings["uid"]) in uids and not fields["State"].strip().startswith("Z"):
+            return True
+    return False
+
+
+def kill_everything():
+    """Kill all the student's processes, however they were detached or how fast they fork.
+
+    -1 is every process but this one and the container's init. It is one step for the kernel,
+    so a fork bomb can't outrun it, and it needs no new process of our own."""
+    until = time.monotonic() + 5
+    while True:
+        try:
+            os.kill(-1, signal.SIGKILL)
+        except ProcessLookupError:
+            return
+        if not student_processes_left() or time.monotonic() > until:
+            return
+        time.sleep(0.005)
+
+
+def spawn(request):
+    argv = request["argv"]
+    if request.get("python"):
+        # Our own file copies: not whichever python3 the setup command put on the PATH
+        argv = [sys.executable, "-I", "-S", "-c"] + argv
+    env = dict(os.environ, PYTHONUNBUFFERED="1")
+    env.update(request.get("env") or {})
+    return subprocess.Popen(
+        ["/bin/sh", "-c", RUN, "sh"] + argv,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        bufsize=0,
+        cwd=os.path.join(settings["defaultDir"], request.get("cwd") or ""),
+        env=env,
+        user=settings["uid"],
+        group=settings["gid"],
+        extra_groups=[],
+        umask=0o022,
+        start_new_session=True,
+    )
+
+
+def start(request):
+    """The started process, or None and why it couldn't start. Call with the lock held."""
+    for attempt in (1, 2):
+        try:
+            return spawn(request), None
+        except OSError as err:
+            if err.errno in (errno.EAGAIN, errno.ENOMEM) and attempt == 1:
+                # The student's processes used up the container's limit
+                kill_everything()
+                continue
+            return None, "%s: %s" % (err.strerror, err.filename) if err.filename else str(err)
+        except ValueError as err:
+            return None, str(err)
+
+
+class Output:
+    """One of a program's output streams, up to the limit."""
+
+    def __init__(self, kind, pipe, limit):
+        self.kind = kind
+        self.pipe = pipe
+        self.room = limit
+        self.truncated = False
+        os.set_blocking(pipe.fileno(), False)
+
+    def read(self, waiting):
+        """Move one chunk along. Returns its size, or 0 when there is nothing to read now."""
+        try:
+            data = os.read(self.pipe.fileno(), CHUNK)
+        except BlockingIOError:
+            return 0
+        if not data:
+            self.pipe.close()
+            return 0
+        kept = data[: self.room]
+        self.room -= len(kept)
+        # Past the limit it is still read, or the program would stall on a full pipe
+        self.truncated = self.truncated or len(kept) < len(data)
+        if kept:
+            waiting += frame(self.kind, kept)
+        return len(data)
+
+
+def has_exited(process):
+    # Leaves it unreaped, so its process group can't be reused before it is killed
+    options = os.WEXITED | os.WNOWAIT | os.WNOHANG
+    return os.waitid(os.P_PID, process.pid, options) is not None
+
+
+def relay(connection, frames, process, outputs, waiting, timeout):
+    """Pass input and output along until the program ends. Returns whether it ran out of time."""
+    deadline = None if timeout is None else time.monotonic() + timeout
+    to_program = bytearray()
+    input_ended = False
+    try:
+        exit_fd = os.pidfd_open(process.pid)
+    except (AttributeError, OSError):
+        exit_fd = None
+    try:
+        while not has_exited(process):
+            left = None if deadline is None else deadline - time.monotonic()
+            if left is not None and left <= 0:
+                return True
+            for kind, body in frames:
+                if kind == b"I" and not process.stdin.closed:
+                    to_program += body
+                elif kind == b"E":
+                    input_ended = True
+            if input_ended and not to_program and not process.stdin.closed:
+                process.stdin.close()
+
+            poll = select.poll()
+            # With no events asked for, this still reports the grader's side closing
+            wanted = select.POLLIN if len(to_program) < MAX_WAITING else 0
+            poll.register(connection, wanted | (select.POLLOUT if waiting else 0))
+            if to_program:
+                poll.register(process.stdin, select.POLLOUT)
+            by_fd = {}
+            if len(waiting) < MAX_WAITING:
+                for output in outputs:
+                    if not output.pipe.closed:
+                        by_fd[output.pipe.fileno()] = output
+                        poll.register(output.pipe, select.POLLIN)
+            if exit_fd is not None:
+                poll.register(exit_fd, select.POLLIN)
+            else:
+                left = 0.02 if left is None else min(left, 0.02)
+            ready = dict(poll.poll(None if left is None else max(1, int(left * 1000))))
+
+            events = ready.get(connection.fileno(), 0)
+            if events & (select.POLLHUP | select.POLLERR):
+                raise ConnectionError("The grader stopped waiting")
+            if events & select.POLLIN:
+                data = connection.recv(CHUNK)
+                if not data:
+                    raise ConnectionError("The grader stopped waiting")
+                frames.feed(data)
+            if events & select.POLLOUT:
+                try:
+                    del waiting[: connection.send(waiting)]
+                except BlockingIOError:
+                    pass
+            if to_program and process.stdin.fileno() in ready:
+                try:
+                    del to_program[: os.write(process.stdin.fileno(), to_program[:CHUNK])]
+                except BlockingIOError:
+                    pass
+                except OSError:
+                    # The program closed its input; the rest has nowhere to go
+                    to_program.clear()
+                    process.stdin.close()
+            for fd, output in by_fd.items():
+                if fd in ready:
+                    output.read(waiting)
+        return False
+    finally:
+        if exit_fd is not None:
+            os.close(exit_fd)
+
+
+def finish(process):
+    """Kill whatever is left of the command's process group and collect its exit code."""
+    try:
+        os.killpg(process.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    return process.wait()
+
+
+def run(connection, frames, request):
+    global active
+    with lock:
+        process, problem = start(request)
+        if process:
+            active += 1
+    if not process:
+        connection.setblocking(True)
+        connection.sendall(frame(b"S", json.dumps({"status": "notStarted", "problem": problem}).encode()))
+        return
+
+    started = time.monotonic()
+    waiting = bytearray()
+    limit = request["maxOutput"]
+    outputs = []
+    timed_out = False
+    try:
+        outputs = [Output(b"O", process.stdout, limit), Output(b"X", process.stderr, limit)]
+        os.set_blocking(process.stdin.fileno(), False)
+        timed_out = relay(connection, frames, process, outputs, waiting, request.get("timeout"))
+    finally:
+        code = finish(process)
+        duration = time.monotonic() - started
+        for output in outputs:
+            # Not until the end: a detached process may hold the pipe open, and keep writing
+            total = 0
+            while not output.pipe.closed and total < MAX_LEFT_IN_PIPE:
+                size = output.read(waiting)
+                if not size:
+                    break
+                total += size
+        for pipe in (process.stdin, process.stdout, process.stderr):
+            pipe.close()
+        with lock:
+            active -= 1
+            if active == 0:
+                kill_everything()
+
+    if timed_out:
+        status = "timedOut"
+    elif code < 0:
+        status = "signaled"
+    else:
+        status = "exited"
+    waiting += frame(b"S", json.dumps({
+        "status": status,
+        "exitCode": code if status == "exited" else None,
+        "signal": -code if status == "signaled" else None,
+        "durationSeconds": round(duration, 3),
+        "stdoutTruncated": outputs[0].truncated,
+        "stderrTruncated": outputs[1].truncated,
+    }).encode())
+    connection.setblocking(True)
+    connection.sendall(waiting)
+
+
+def serve(connection):
+    try:
+        frames = Frames()
+        connection.settimeout(10)
+        while True:
+            data = connection.recv(CHUNK)
+            if not data:
+                return
+            frames.feed(data)
+            first = next(iter(frames), None)
+            if first:
+                break
+        connection.setblocking(False)
+        run(connection, frames, json.loads(first[1]))
+    except OSError:
+        # The grader's command went away; its program has been stopped
+        pass
+    finally:
+        connection.close()
+
+
+def main():
+    # Ends this process, and so the container, if the worker dies before removing it
+    signal.alarm(settings["lifetimeSeconds"])
+    path = settings["socketPath"]
+    if os.path.lexists(path):
+        os.remove(path)
+    server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    server.bind(path)
+    # The grader is unprivileged in its own container. In this one the folder is root's
+    os.chmod(path, 0o666)
+    server.listen(64)
+    while True:
+        try:
+            connection, _ = server.accept()
+        except OSError:
+            time.sleep(0.05)
+            continue
+        for attempt in (1, 2):
+            try:
+                threading.Thread(target=serve, args=(connection,), daemon=True).start()
+                break
+            except RuntimeError:
+                # No processes left for a new thread either
+                if attempt == 1:
+                    with lock:
+                        kill_everything()
+                else:
+                    connection.close()
+
+
+main()
+`;
+
+/** Waits until the helper answers. Args: the socket's path, seconds to wait. */
+export const HELPER_READY_SCRIPT = String.raw`
+import socket, sys, time
+
+until = time.monotonic() + float(sys.argv[2])
+while True:
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as probe:
+            probe.connect(sys.argv[1])
+        break
+    except OSError as err:
+        if time.monotonic() > until:
+            sys.exit(str(err))
+        time.sleep(0.02)
+`;
+
+/** Writes its input to a file. Runs as the student. Args: path, file name, mode, size. */
+const PUT_SCRIPT = String.raw`
+import os, shutil, sys
+
+path, name, mode, size = sys.argv[1], sys.argv[2], int(sys.argv[3], 8), int(sys.argv[4])
+if path.endswith("/") or os.path.isdir(path):
+    path = os.path.join(path, name)
+folder = os.path.dirname(path) or "."
+partial = os.path.join(folder, ".put-" + os.urandom(8).hex())
+try:
+    os.makedirs(folder, exist_ok=True)
+    with open(partial, "xb") as target:
+        shutil.copyfileobj(sys.stdin.buffer, target)
+        if target.tell() != size:
+            raise OSError("only part of the file arrived")
+    os.chmod(partial, mode)
+    os.replace(partial, path)
+except OSError as err:
+    if os.path.lexists(partial):
+        os.remove(partial)
+    sys.exit("Could not write %s: %s" % (path, err.strerror or err))
+`;
+
+/** Prints a file, if it is a regular one. Runs as the student. Args: path, size limit. */
+const GET_SCRIPT = String.raw`
+import errno, os, shutil, stat, sys
+
+path, limit = sys.argv[1], int(sys.argv[2])
+try:
+    # Not through a link, and without waiting for the other end of a named pipe
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+except OSError as err:
+    if err.errno in (errno.ELOOP, errno.ENXIO):
+        sys.exit("%s is not a regular file" % path)
+    sys.exit("Could not read %s: %s" % (path, err.strerror))
+info = os.fstat(fd)
+if not stat.S_ISREG(info.st_mode):
+    sys.exit("%s is not a regular file" % path)
+if info.st_size > limit:
+    sys.exit("%s is larger than %d bytes" % (path, limit))
+with open(fd, "rb") as source:
+    shutil.copyfileobj(source, sys.stdout.buffer)
+`;
+
+/** The options a grader doesn't give. */
+export const DEFAULT_RUN_TIMEOUT_SECONDS = 10;
+export const DEFAULT_MAX_OUTPUT_BYTES = 1024 * 1024;
+export const DEFAULT_MAX_FILE_BYTES = 10 * 1024 * 1024;
+const COPY_TIMEOUT_SECONDS = 60;
+
+/** Exit codes of the command's own, as with coreutils timeout and docker run. */
+export const SUBMISSION_TIMED_OUT = 124;
+export const SUBMISSION_FAILED = 125;
+
+/** The source of the `submission` command, which finds the helper at `socketPath`. */
+// COPY-AUDIT: claude-opus (its help and error messages, which instructors see)
+export function submissionCommand(socketPath: string): string {
+  return String.raw`#!/usr/bin/env -S python3 -I -S
+"""Runs things in the student's container. See: submission --help"""
+import argparse, json, os, select, signal, socket, struct, sys
+
+SOCKET_PATH = ${JSON.stringify(socketPath)}
+TIMED_OUT = ${SUBMISSION_TIMED_OUT}
+FAILED = ${SUBMISSION_FAILED}
+${FRAMES}
+PUT_SCRIPT = ${JSON.stringify(PUT_SCRIPT)}
+GET_SCRIPT = ${JSON.stringify(GET_SCRIPT)}
+
+
+def fail(message, code=FAILED):
+    print("submission: %s" % message, file=sys.stderr)
+    sys.exit(code)
+
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        self.print_usage(sys.stderr)
+        fail(message)
+
+
+def write_all(fd, data):
+    data = memoryview(data)
+    while data:
+        try:
+            data = data[os.write(fd, data):]
+        except BlockingIOError:
+            select.select([], [fd], [])
+
+
+def talk(request, source, write_stdout):
+    """Run one request, with input from the source fd (or none). Returns the helper's status,
+    or None if the student's container stopped before it could give one."""
+    connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        connection.connect(SOCKET_PATH)
+    except OSError:
+        return None
+    connection.setblocking(False)
+    waiting = bytearray(frame(b"R", json.dumps(request).encode()))
+    if source is None:
+        waiting += frame(b"E")
+    frames = Frames()
+    while True:
+        reading = [connection]
+        if source is not None and not waiting:
+            reading.append(source)
+        readable, writable, _ = select.select(reading, [connection] if waiting else [], [])
+        if writable:
+            try:
+                del waiting[: connection.send(waiting, socket.MSG_NOSIGNAL)]
+            except BlockingIOError:
+                pass
+            except OSError:
+                # The program ended without reading all its input; its status is on the way
+                waiting.clear()
+                source = None
+        if source is not None and source in readable:
+            data = os.read(source, CHUNK)
+            waiting += frame(b"I", data) if data else frame(b"E")
+            if not data:
+                source = None
+        if connection in readable:
+            try:
+                data = connection.recv(CHUNK)
+            except BlockingIOError:
+                continue
+            except OSError:
+                return None
+            if not data:
+                return None
+            frames.feed(data)
+            for kind, body in frames:
+                if kind == b"O":
+                    write_stdout(body)
+                elif kind == b"X":
+                    write_all(2, body)
+                elif kind == b"S":
+                    return json.loads(body)
+
+
+def seconds(text):
+    if text == "none":
+        return None
+    value = float(text)
+    if not 0 < value < 1e6:
+        raise ValueError(text)
+    return value
+
+
+def size(text):
+    value = int(text)
+    if value < 0:
+        raise ValueError(text)
+    return value
+
+
+def variable(text):
+    name, equals, value = text.partition("=")
+    if not name or not equals:
+        raise ValueError(text)
+    return name, value
+
+
+def save_status(path, status):
+    # Whole or not at all, for a grader that reads it while the command runs
+    partial = "%s.%d" % (path, os.getpid())
+    with open(partial, "w") as target:
+        json.dump(status, target)
+    os.replace(partial, path)
+
+
+def run(options, command):
+    if options.status:
+        # An earlier command's status must not pass for this one's
+        try:
+            if os.path.lexists(options.status):
+                os.remove(options.status)
+            save_status(options.status, {"status": "running"})
+        except OSError as err:
+            fail("can't write the status file %s: %s" % (options.status, err.strerror))
+    try:
+        os.fstat(0)
+        source = 0
+    except OSError:
+        source = None
+    answer = talk(
+        {
+            "argv": command,
+            "cwd": options.cwd,
+            "env": dict(options.env),
+            "timeout": options.timeout,
+            "maxOutput": options.max_output,
+        },
+        source,
+        lambda data: write_all(1, data),
+    ) or {"status": "lost", "problem": "the student's container stopped"}
+    kind = answer["status"]
+    number = answer.get("signal")
+    if options.status:
+        save_status(options.status, {
+            "status": kind,
+            "exitCode": answer.get("exitCode"),
+            "signal": signal.Signals(number).name if number in list(signal.Signals) else number,
+            "timedOut": kind == "timedOut",
+            "durationSeconds": answer.get("durationSeconds"),
+            "stdoutTruncated": answer.get("stdoutTruncated", False),
+            "stderrTruncated": answer.get("stderrTruncated", False),
+        })
+    if kind == "exited":
+        return answer["exitCode"]
+    if kind == "signaled":
+        return 128 + number
+    if kind == "timedOut":
+        return TIMED_OUT
+    fail(answer["problem"])
+
+
+def copy(argv, source, write_stdout, max_output):
+    """Run one of the file scripts as the student. Returns only if it worked."""
+    answer = talk(
+        {
+            "python": True,
+            "argv": argv,
+            "timeout": ${COPY_TIMEOUT_SECONDS},
+            "maxOutput": max_output,
+        },
+        source,
+        write_stdout,
+    ) or {"status": "lost", "problem": "the student's container stopped"}
+    if answer["status"] in ("lost", "notStarted"):
+        fail(answer["problem"])
+    if answer["status"] == "timedOut":
+        fail("copying the file took too long", TIMED_OUT)
+    if answer.get("exitCode") != 0:
+        # The script has said why
+        sys.exit(1)
+    return answer
+
+
+def put(options):
+    try:
+        source = os.open(options.file, os.O_RDONLY)
+        if os.path.isdir(options.file):
+            fail("%s is a folder; put copies one file" % options.file, 1)
+    except OSError as err:
+        fail("can't read %s: %s" % (options.file, err.strerror), 1)
+    info = os.fstat(source)
+    copy(
+        [PUT_SCRIPT, options.path, os.path.basename(options.file),
+         oct(info.st_mode & 0o777 | 0o600), str(info.st_size)],
+        source,
+        lambda data: None,
+        CHUNK,
+    )
+
+
+def get(options):
+    destination = options.file
+    if destination.endswith("/") or os.path.isdir(destination):
+        destination = os.path.join(destination, os.path.basename(options.path))
+    partial = "%s.%d" % (destination, os.getpid())
+    try:
+        target = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+    except OSError as err:
+        fail("can't write %s: %s" % (destination, err.strerror), 1)
+    try:
+        # One byte over, to tell a file that grew past the limit while it was read
+        answer = copy(
+            [GET_SCRIPT, options.path, str(options.max_size)],
+            None,
+            lambda data: write_all(target, data),
+            options.max_size + 1,
+        )
+        if answer["stdoutTruncated"] or os.fstat(target).st_size > options.max_size:
+            fail("%s is larger than %d bytes" % (options.path, options.max_size), 1)
+        os.replace(partial, destination)
+    except OSError as err:
+        fail("can't write %s: %s" % (destination, err.strerror), 1)
+    finally:
+        os.close(target)
+        if os.path.lexists(partial):
+            os.remove(partial)
+
+
+def main():
+    # As other commands do: stop when whatever reads the output has stopped
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+    parser = Parser(prog="submission", description="Run and copy things in the student's container.")
+    actions = parser.add_subparsers(dest="action", required=True, metavar="action")
+
+    runs = actions.add_parser(
+        "run",
+        help="run a command as the student",
+        usage="submission run [options] -- command [arguments]",
+        description="Input, output and the exit code are passed through. Exits %d if the command"
+        " ran out of time and %d if it couldn't be run." % (TIMED_OUT, FAILED),
+    )
+    runs.add_argument("--timeout", type=seconds, default=${DEFAULT_RUN_TIMEOUT_SECONDS}, metavar="SECONDS",
+                      help='default %(default)s; "none" for a server')
+    runs.add_argument("--max-output", type=size, default=${DEFAULT_MAX_OUTPUT_BYTES}, metavar="BYTES",
+                      help="kept of each of stdout and stderr, default %(default)s")
+    runs.add_argument("--cwd", default="", metavar="FOLDER", help="default: the submission's folder")
+    runs.add_argument("--env", type=variable, action="append", default=[], metavar="NAME=VALUE")
+    runs.add_argument("--status", metavar="FILE", help="write how the command ended here, as JSON")
+
+    puts = actions.add_parser("put", help="copy a file to the student's container")
+    puts.add_argument("file")
+    puts.add_argument("path", help="relative to the submission's folder")
+
+    gets = actions.add_parser("get", help="copy a file from the student's container")
+    gets.add_argument("--max-size", type=size, default=${DEFAULT_MAX_FILE_BYTES}, metavar="BYTES",
+                      help="default %(default)s")
+    gets.add_argument("path", help="relative to the submission's folder")
+    gets.add_argument("file")
+
+    argv = sys.argv[1:]
+    command = []
+    if argv[:1] == ["run"] and "--" in argv:
+        split = argv.index("--")
+        argv, command = argv[:split], argv[split + 1:]
+    options = parser.parse_args(argv)
+    if options.action == "run":
+        if not command:
+            runs.error("give the command after --")
+        sys.exit(run(options, command))
+    {"put": put, "get": get}[options.action](options)
+
+
+main()
+`;
+}

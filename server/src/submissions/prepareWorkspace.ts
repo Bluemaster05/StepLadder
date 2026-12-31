@@ -33,9 +33,11 @@ export const CONTAINER_GRADER_ZIP = '/grading-files/grader.zip';
 export const CONTAINER_STUDENT_ZIP = '/grading-files/student.zip';
 /** A File step's upload, mounted read-only and copied into the student folder as is. */
 export const CONTAINER_STUDENT_FILE = '/grading-files/student-file';
+/** A text answer, in a student container, which isn't given the rest of the job folder. */
+export const CONTAINER_STUDENT_TEXT = '/grading-files/answer.txt';
 
 const INPUT_FILE_NAME = 'input.json';
-const TEXT_ANSWER_FILE_NAME = 'answer.txt';
+export const TEXT_ANSWER_FILE_NAME = 'answer.txt';
 
 /**
  * A config path as the grader sees it inside the container. Config paths are validated
@@ -60,6 +62,8 @@ export interface WorkspaceJob {
   graderFileName: string;
   totalPoints: number;
   config: ResolvedGraderConfig;
+  /** See JobFilesInput. */
+  isolated?: boolean;
 }
 
 /** What the grading container is given: host paths, all mounted read-only. */
@@ -115,6 +119,35 @@ export function prepareScriptArgs(
   };
 }
 
+/**
+ * Arguments for PREPARE_SCRIPT in a student container (see gradingPair.ts): the submission
+ * alone, with nothing of the grader's, its input file or its results.
+ */
+export function studentPrepareScriptArgs(
+  ...args: [
+    files: JobFiles,
+    config: ResolvedGraderConfig,
+    maxUnzippedBytes: number,
+    maxEntries: number,
+    owner: { uid: number; gid: number } | null,
+  ]
+) {
+  const all = prepareScriptArgs(...args);
+  return {
+    ...all,
+    graderZip: null,
+    graderFrom: null,
+    graderDir: null,
+    inputFrom: null,
+    inputFilePath: null,
+    resultFiles: [],
+    textAnswer: all.textAnswer && {
+      ...all.textAnswer,
+      from: CONTAINER_STUDENT_TEXT,
+    },
+  };
+}
+
 /** A student answer, as host paths or text. */
 export type StudentAnswer =
   | { kind: 'zip'; hostPath: string }
@@ -130,6 +163,11 @@ export interface JobFilesInput {
   answer: StudentAnswer;
   totalPoints: number;
   config: ResolvedGraderConfig;
+  /**
+   * The run uses a GradingPair, so the grader isn't given the student's files and its input
+   * mustn't point to one. A text answer is only data, so it still is.
+   */
+  isolated?: boolean;
 }
 
 /**
@@ -169,6 +207,7 @@ export async function prepareWorkspace(job: WorkspaceJob): Promise<JobFiles> {
     answer,
     totalPoints: job.totalPoints,
     config: job.config,
+    isolated: job.isolated,
   });
 }
 
@@ -214,11 +253,12 @@ export async function prepareJobFiles(job: JobFilesInput): Promise<JobFiles> {
       report: config.reportFilePath
         ? containerWorkspacePath(config.reportFilePath)
         : null,
-      studentFile: studentFile
-        ? containerWorkspacePath(
-            path.posix.join(config.studentDir, studentFile.name),
-          )
-        : null,
+      studentFile:
+        studentFile && !job.isolated
+          ? containerWorkspacePath(
+              path.posix.join(config.studentDir, studentFile.name),
+            )
+          : null,
       textAnswer: hasTextAnswer
         ? containerWorkspacePath(
             path.posix.join(config.studentDir, config.textAnswerFileName),

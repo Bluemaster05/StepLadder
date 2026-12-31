@@ -14,6 +14,7 @@ import {
   prepareJobFiles,
   prepareScriptArgs,
   prepareWorkspace,
+  studentPrepareScriptArgs,
   type WorkspaceJob,
 } from './prepareWorkspace';
 import { exists, listTree, makeConfig } from '../test-utils/zipFixtures';
@@ -97,6 +98,39 @@ describe('prepareScriptArgs', () => {
       to: 'student/answer.txt',
     });
     expect(args.resultFiles).toEqual(['out/out.json', 'out/report.txt']);
+  });
+});
+
+describe('studentPrepareScriptArgs', () => {
+  it('lays out the submission and nothing of the grader’s', () => {
+    const args = studentPrepareScriptArgs(
+      {
+        jobDir: '/host/job',
+        graderZip: '/host/grader.zip',
+        studentZip: null,
+        studentFile: null,
+        hasTextAnswer: true,
+      },
+      makeConfig({ reportFilePath: 'out/report.txt' }),
+      1024,
+      10,
+      null,
+    );
+    expect(args).toMatchObject({
+      graderZip: null,
+      graderFrom: null,
+      graderDir: null,
+      inputFrom: null,
+      inputFilePath: null,
+      resultFiles: [],
+      studentDir: 'student',
+      textAnswer: {
+        from: '/grading-files/answer.txt',
+        to: 'student/answer.txt',
+      },
+    });
+    // The job folder also holds the grader's input, so it isn't mounted
+    expect(JSON.stringify(args)).not.toContain(CONTAINER_JOB_INPUT);
   });
 });
 
@@ -309,6 +343,33 @@ describe('prepareJobFiles', () => {
     expect(files.hasTextAnswer).toBe(true);
     expect(await listTree(files.jobDir)).toEqual(['answer.txt', 'input.json']);
   });
+
+  it.each([
+    [false, '/workspace/student/my work.txt'],
+    [true, null],
+  ])(
+    'points the grader at an uploaded file it can open (isolated: %s)',
+    async (isolated, studentFile) => {
+      const files = await prepareJobFiles({
+        jobDir: path.join(dir, 'job'),
+        graderZip: path.join(dir, 'grader.zip'),
+        answer: {
+          kind: 'file',
+          hostPath: path.join(dir, 'sample.zip'),
+          name: 'my work.txt',
+        },
+        totalPoints: 5,
+        config: makeConfig(),
+        isolated,
+      });
+      const input: unknown = JSON.parse(
+        await fs.readFile(path.join(files.jobDir, 'input.json'), 'utf8'),
+      );
+      expect(input).toMatchObject({ paths: { studentFile } });
+      // The student container still needs it
+      expect(files.studentFile?.name).toBe('my work.txt');
+    },
+  );
 
   it('gives the grader no answer for kind none', async () => {
     const files = await prepareJobFiles({
