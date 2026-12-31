@@ -38,6 +38,20 @@ export enum SandboxStageEnum {
   RUN = 'RUN',
 }
 
+/** Which of an isolated session's two containers a terminal opens in. */
+export enum ShellContainerEnum {
+  GRADER = 'GRADER',
+  /** The submission's. It exists from the workspace step on. */
+  STUDENT = 'STUDENT',
+}
+
+/** The container a terminal's address asks for: the grader's unless it says otherwise. */
+export function shellContainerOf(value: string | null): ShellContainerEnum {
+  return value === 'STUDENT'
+    ? ShellContainerEnum.STUDENT
+    : ShellContainerEnum.GRADER;
+}
+
 /** A session ends after this long without shell input or actions. */
 export const SANDBOX_IDLE_MINUTES = 15;
 /** And after this long no matter what. */

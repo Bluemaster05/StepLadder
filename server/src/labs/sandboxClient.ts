@@ -4,7 +4,10 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { sandboxAddress, signTicket, TICKET_HEADER } from './sandboxTicket';
-import type { SandboxStageEnum } from './enums/sandboxSession.enum';
+import type {
+  SandboxStageEnum,
+  ShellContainerEnum,
+} from './enums/sandboxSession.enum';
 
 export type SandboxAction =
   'start' | 'reset' | 'end' | `stage/${SandboxStageEnum}`;
@@ -84,12 +87,19 @@ export class SandboxClient {
   }
 
   /** Where the API's shell proxy connects a terminal. */
-  shellUrl(sessionId: number, userId: number, cols: number, rows: number) {
+  shellUrl(
+    sessionId: number,
+    userId: number,
+    cols: number,
+    rows: number,
+    container: ShellContainerEnum,
+  ) {
     const { host, port } = sandboxAddress();
     const params = new URLSearchParams({
       ticket: signTicket(sessionId, userId),
       cols: String(cols),
       rows: String(rows),
+      container,
     });
     return `ws://${host}:${port}/sessions/${sessionId}/shell?${params}`;
   }

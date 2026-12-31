@@ -14,6 +14,7 @@ import {
 import {
   SandboxSessionEndReasonEnum,
   SandboxStageEnum,
+  shellContainerOf,
 } from '../labs/enums/sandboxSession.enum';
 import { stackOf } from '../logging/stackOf';
 import { SessionManager, SessionStateError } from './session-manager.service';
@@ -96,11 +97,12 @@ export class SandboxServer implements OnApplicationBootstrap, OnModuleDestroy {
       }
       const cols = Number(url.searchParams.get('cols')) || 80;
       const rows = Number(url.searchParams.get('rows')) || 24;
+      const container = shellContainerOf(url.searchParams.get('container'));
       // handleUpgrade adds its own error listener
       socket.off('error', onSocketError);
       this.sockets.handleUpgrade(req, socket, head, (ws) => {
         this.sessions
-          .attachShell(route.sessionId, ws, cols, rows)
+          .attachShell(route.sessionId, ws, cols, rows, container)
           .catch((err: unknown) => {
             const message =
               err instanceof SessionStateError

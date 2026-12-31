@@ -28,7 +28,7 @@ export class StartSandboxSessionDto {
 
   @ApiPropertyOptional({
     description:
-      "Run the submission in a container of its own. Terminals open in the grader's.",
+      'Run the submission in a container of its own. Terminals can open in either one.',
   })
   @IsBoolean()
   @IsOptionalNotNull()

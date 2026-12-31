@@ -22,10 +22,11 @@ import {
   SandboxSessionEndReasonEnum,
   SandboxSessionStatusEnum,
   SandboxStageEnum,
+  ShellContainerEnum,
 } from '../src/labs/enums/sandboxSession.enum';
 import { closeLiveOutput } from '../src/labs/liveOutput';
 import {
-  MAX_SHELLS_PER_SESSION,
+  MAX_SHELLS_PER_CONTAINER,
   SessionManager,
 } from '../src/sandbox/session-manager.service';
 import {
@@ -57,6 +58,8 @@ class FakeContainer {
   id = `container-${++FakeContainer.count}`;
   running = true;
   shells: PassThrough[] = [];
+  /** What the next shells to end report. */
+  exitCode: number | null = 0;
   resize = vi.fn(() => Promise.resolve());
   prepare = vi.fn(() => Promise.resolve());
   resetWorkspace = vi.fn(() => Promise.resolve());
@@ -70,7 +73,11 @@ class FakeContainer {
   openShell = vi.fn(() => {
     const stream = new PassThrough();
     this.shells.push(stream);
-    return Promise.resolve({ stream, resize: this.resize });
+    return Promise.resolve({
+      stream,
+      resize: this.resize,
+      exitCode: () => Promise.resolve(this.exitCode),
+    });
   });
 }
 
@@ -159,9 +166,15 @@ describe('SessionManager (e2e)', () => {
     return id;
   };
 
-  const attach = async (id: number) => {
+  const attach = async (id: number, container?: ShellContainerEnum) => {
     const socket = new FakeSocket();
-    await manager.attachShell(id, socket as unknown as WebSocket, 80, 24);
+    await manager.attachShell(
+      id,
+      socket as unknown as WebSocket,
+      80,
+      24,
+      container,
+    );
     return socket;
   };
 
@@ -348,6 +361,96 @@ describe('SessionManager (e2e)', () => {
       expect(
         await fork().findOneOrFail(LabRun, { id: lastRun?.id }),
       ).toMatchObject({ isolated: true });
+    });
+
+    const student = ShellContainerEnum.STUDENT;
+
+    it('open terminals in either container, each with its own limit', async () => {
+      const id = await readyIsolated();
+      const [pair] = pairs;
+      for (let i = 0; i < MAX_SHELLS_PER_CONTAINER; i++) await attach(id);
+      await attach(id, student);
+      expect(pair.student.openShell).toHaveBeenCalledWith(
+        80,
+        24,
+        expect.stringMatching(/^\/workspace\/./),
+      );
+      expect(pair.grader.openShell).toHaveBeenCalledTimes(
+        MAX_SHELLS_PER_CONTAINER,
+      );
+      await expect(attach(id)).rejects.toThrow('Up to 3');
+    });
+
+    it('have no student terminal before the workspace step, or with one container', async () => {
+      const id = await create({
+        isolated: true,
+        stage: SandboxStageEnum.SETUP,
+      });
+      manager.start(id);
+      await until(id, { status: SandboxSessionStatusEnum.READY });
+      await expect(attach(id, student)).rejects.toThrow('Workspace');
+      await expect(attach(await ready(), student)).rejects.toThrow();
+    });
+
+    it('give a student terminal a new shell when a command clears the container', async () => {
+      const id = await readyIsolated();
+      const { student: container } = pairs[0];
+      const socket = await attach(id, student);
+      socket.emit(
+        'message',
+        Buffer.from('{"type":"resize","cols":100,"rows":30}'),
+        false,
+      );
+      container.exitCode = 137;
+      container.shells[0].destroy();
+      await vi.waitFor(() => expect(socket.sent.join('')).toContain('stopped'));
+      // Typed for the shell that was killed
+      socket.emit('message', Buffer.from('rm -rf .\n'), true);
+      await vi.waitFor(() => expect(container.shells).toHaveLength(2));
+      expect(container.openShell).toHaveBeenLastCalledWith(
+        100,
+        30,
+        expect.any(String),
+      );
+      expect(socket.close).not.toHaveBeenCalled();
+      expect(container.shells[1].read()).toBeNull();
+
+      // Leaving by itself ends the terminal, and makes room for another
+      container.exitCode = 0;
+      container.shells[1].destroy();
+      await vi.waitFor(() => expect(socket.close).toHaveBeenCalled());
+      for (let i = 0; i < MAX_SHELLS_PER_CONTAINER; i++) {
+        await attach(id, student);
+      }
+    });
+
+    it('wait for a grader run to finish before opening the new shell', async () => {
+      const id = await readyIsolated();
+      const { student: container } = pairs[0];
+      let finish = () => {};
+      h.runInContainer.mockReturnValue(
+        new Promise((resolve) => (finish = () => resolve({ score: 1 }))),
+      );
+      await attach(id, student);
+      await manager.changeStage(id, SandboxStageEnum.RUN);
+      await vi.waitFor(() => expect(h.runInContainer).toHaveBeenCalled());
+      container.exitCode = 137;
+      container.shells[0].destroy();
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      expect(container.shells).toHaveLength(1);
+      finish();
+      await vi.waitFor(() => expect(container.shells).toHaveLength(2));
+    });
+
+    it('end student terminals when their container goes away', async () => {
+      const id = await readyIsolated();
+      const { student: container } = pairs[0];
+      const socket = await attach(id, student);
+      container.exitCode = null;
+      await manager.changeStage(id, SandboxStageEnum.BUILD);
+      container.shells[0].destroy();
+      await vi.waitFor(() => expect(socket.close).toHaveBeenCalled());
+      expect(container.shells).toHaveLength(1);
     });
 
     it('reset and end both containers together', async () => {
@@ -588,7 +691,11 @@ describe('SessionManager (e2e)', () => {
         24,
       );
       socket.emit('message', Buffer.from('early'), true);
-      open({ stream, resize: containers[0].resize });
+      open({
+        stream,
+        resize: containers[0].resize,
+        exitCode: () => Promise.resolve(0),
+      });
       await attached;
       // The stand-in shell echoes what it's given
       await vi.waitFor(() => expect(socket.sent).toEqual(['early']));
@@ -596,8 +703,8 @@ describe('SessionManager (e2e)', () => {
 
     it('limits the terminals in a session', async () => {
       const id = await ready();
-      for (let i = 0; i < MAX_SHELLS_PER_SESSION; i++) await attach(id);
-      await expect(attach(id)).rejects.toThrow('At most');
+      for (let i = 0; i < MAX_SHELLS_PER_CONTAINER; i++) await attach(id);
+      await expect(attach(id)).rejects.toThrow('Up to 3');
     });
 
     it('runs a command at the current step, within the time limit', async () => {

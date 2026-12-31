@@ -358,6 +358,8 @@ export interface ContainerShell {
   /** Terminal bytes both ways. */
   stream: NodeJS.ReadWriteStream;
   resize(cols: number, rows: number): Promise<void>;
+  /** Once it ended: its exit code, or null when that is lost with its container. */
+  exitCode(): Promise<number | null>;
 }
 
 export interface SavedWorkspaceTar {
@@ -994,14 +996,16 @@ export class GradingContainer {
   }
 
   /**
-   * An interactive shell as the grader user, in the workspace: bash when the image has it,
-   * otherwise sh. The caller owns the stream and should end it when the user leaves.
+   * An interactive shell as the grader user (in a student container, the student: they have
+   * the same id), in the workspace: bash when the image has it, otherwise sh. The caller owns the stream and should end it when the user leaves.
    */
   async openShell(
     cols: number,
     rows: number,
     workingDir: string = CONTAINER_WORKSPACE,
   ): Promise<ContainerShell> {
+    // Names the container, since a session can have terminals in both
+    const prompt = `${this.role ?? 'grader'}:\\w\\$ `;
     const exec = await this.container.exec({
       Cmd: [
         '/bin/sh',
@@ -1013,7 +1017,13 @@ export class GradingContainer {
       AttachStderr: true,
       Tty: true,
       WorkingDir: workingDir,
-      Env: ['HOME=/tmp', 'TERM=xterm-256color', 'PS1=grader:\\w\\$ '],
+      Env: [
+        'HOME=/tmp',
+        'TERM=xterm-256color',
+        `PS1=${prompt}`,
+        // The image's bashrc sets a PS1 of its own, so bash takes this one again after it
+        `PROMPT_COMMAND=PS1='${prompt}'; unset PROMPT_COMMAND`,
+      ],
       User: `${GRADER_UID}:${GRADER_GID}`,
     });
     const stream = await exec.start({ hijack: true, stdin: true, Tty: true });
@@ -1021,7 +1031,14 @@ export class GradingContainer {
       await exec.resize({ w: c, h: r }).catch(() => undefined);
     };
     await resize(cols, rows);
-    return { stream, resize };
+    const exitCode = async () => {
+      try {
+        return (await exec.inspect()).ExitCode;
+      } catch {
+        return null;
+      }
+    };
+    return { stream, resize, exitCode };
   }
 
   /**

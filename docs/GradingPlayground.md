@@ -201,7 +201,7 @@ This covers "pause before / after the grader" without generic breakpoint machine
 
 - Container from `GradingContainer.start` with a longer `sleep` (the hard cap) and a Docker label `stepladder.sandbox-session=<id>`.
 - Same restrictions as a run: read-only root, tmpfs workspace, memory/pids/CPU limits, the config's network setting. (`apt install` fails, which is correct. The UI says why and points at the setup command.)
-- Shell exec: `bash` (fallback `sh`), `Tty: true`, stdin attached, **user 1000:1000**, `WorkingDir=/workspace`, `HOME=/tmp`, `TERM=xterm-256color`. Resize via `exec.resize`. Up to 3 terminals per session.
+- Shell exec: `bash` (fallback `sh`), `Tty: true`, stdin attached, **user 1000:1000**, `WorkingDir=/workspace`, `HOME=/tmp`, `TERM=xterm-256color`. Resize via `exec.resize`. Up to 3 terminals per container.
 - Limits (platform settings, admin-editable):
   - `sandboxShellEnabled` (kill switch, default on)
   - `maxSandboxSessions` platform-wide (e.g. 5) and 1 per teacher (opening a new one ends the old one)

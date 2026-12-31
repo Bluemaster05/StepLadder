@@ -28,6 +28,7 @@ import type {
   SandboxSessionEndReason,
   ShellConnection,
   ShellConnectionState,
+  ShellContainer,
 } from '@/lib/api/sandbox-sessions.api';
 
 export type LabGraderCheckDto = NonNullable<LabDto['graderCheck']>;
@@ -239,10 +240,22 @@ export type {
 /** At most this many terminals per shell session (the sandbox refuses more). */
 export const MAX_SHELL_TERMINALS = 3;
 
+/** The containers a terminal can be in, when student code has its own. */
+export const SHELL_CONTAINERS: { container: ShellContainer; label: string }[] = [
+  { container: 'GRADER', label: 'Grader' },
+  { container: 'STUDENT', label: 'Student' },
+];
+
+/** The student's container starts with the workspace: setup and build are the grader's alone. */
+export function hasStudentContainer(session: Pick<SandboxSessionDto, 'isolated' | 'stage'>): boolean {
+  return session.isolated && (session.stage === 'WORKSPACE' || session.stage === 'RUN');
+}
+
 /** One terminal tab in the shell panel. */
 export interface ShellTerminalTab {
   key: number;
   label: string;
+  container: ShellContainer;
   connection: ShellConnection;
   state: ShellConnectionState;
   /** Why it closed, when it wasn't the teacher closing it. */

@@ -256,6 +256,8 @@ export default function TeacherLabPage() {
               )
             }
             terminals={shell.terminals}
+            container={shell.container}
+            onSelectContainer={shell.onSelectContainer}
             activeTerminal={shell.activeTerminal}
             onSelectTerminal={shell.onSelectTerminal}
             onNewTerminal={shell.onNewTerminal}

@@ -8,7 +8,9 @@ import { DisabledReason, TIPS } from '@/app/components/tooltip';
 import { ShellTerminalView } from './ShellTerminalView';
 import {
   MAX_SHELL_TERMINALS,
+  SHELL_CONTAINERS,
   SHELL_STEPS,
+  hasStudentContainer,
   sessionEndMessage,
   sessionMinutesLeft,
   shellStepAvailable,
@@ -18,7 +20,7 @@ import {
   type SandboxStage,
   type ShellTerminalTab,
 } from './types';
-import type { SandboxImageLogDto, SandboxImageLogsDto } from '@/lib/api/sandbox-sessions.api';
+import type { SandboxImageLogDto, SandboxImageLogsDto, ShellContainer } from '@/lib/api/sandbox-sessions.api';
 import styles from './playground.module.css';
 
 export interface LabShellPanelProps {
@@ -52,7 +54,12 @@ export interface LabShellPanelProps {
   lastRun: LabRunSummaryDto | null;
   runDetails: ReactNode;
 
+  /** Every open terminal, in both containers. */
   terminals: ShellTerminalTab[];
+  /** The container whose terminals are shown. */
+  container: ShellContainer;
+  onSelectContainer: (container: ShellContainer) => void;
+  /** The one shown, in that container. */
   activeTerminal: number | null;
   onSelectTerminal: (key: number) => void;
   onNewTerminal: () => void;
@@ -83,7 +90,7 @@ function ImageLog({ title, log }: { title: string; log: SandboxImageLogDto }) {
 }
 
 /**
- * A live shell in a grading container with one sample, stepped through the grading pipeline:
+ * A live shell in the grading containers with one sample, stepped through the grading pipeline:
  * after setup, after build, the workspace laid out, and after the grader runs.
  */
 export function LabShellPanel(props: LabShellPanelProps) {
@@ -95,7 +102,8 @@ export function LabShellPanel(props: LabShellPanelProps) {
   const ready = session?.status === 'READY';
   const changing = session?.status === 'CHANGING';
   const locked = props.busy !== null || !ready;
-  const atTerminalLimit = props.terminals.length >= MAX_SHELL_TERMINALS;
+  const shown = props.terminals.filter((terminal) => terminal.container === props.container);
+  const atTerminalLimit = shown.length >= MAX_SHELL_TERMINALS;
 
   if (!props.shellEnabled && !open) {
     return (
@@ -307,8 +315,34 @@ export function LabShellPanel(props: LabShellPanelProps) {
       )}
       {showRun && props.runDetails && <div className={styles.shellRunDetails}>{props.runDetails}</div>}
 
+      {session.isolated && (
+        <div className={styles.shellContainers} role="group" aria-labelledby="shell-container-label">
+          <span id="shell-container-label" className={configStyles.label}>
+            Container
+          </span>
+          <div className={styles.shellContainerOptions}>
+            {SHELL_CONTAINERS.map(({ container, label }) => {
+              const available = container === 'GRADER' || hasStudentContainer(session);
+              return (
+                <DisabledReason key={container} reason={available ? null : 'Available at "Workspace laid out"'}>
+                  <button
+                    type="button"
+                    className={`${styles.shellContainer} ${container === props.container ? styles.shellContainerActive : ''}`}
+                    aria-pressed={container === props.container}
+                    onClick={() => props.onSelectContainer(container)}
+                    disabled={!available || !ready}
+                  >
+                    {label}
+                  </button>
+                </DisabledReason>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       <div className={styles.shellTabs} role="tablist" aria-label="Terminals">
-        {props.terminals.map((terminal) => (
+        {shown.map((terminal) => (
           <span
             key={terminal.key}
             className={`${styles.shellTab} ${terminal.key === props.activeTerminal ? styles.shellTabActive : ''}`}
@@ -345,9 +379,11 @@ export function LabShellPanel(props: LabShellPanelProps) {
         </DisabledReason>
       </div>
 
-      {props.terminals.length === 0 ? (
+      {shown.length === 0 && (
         <p className={configStyles.hint}>{ready ? 'No terminals open.' : 'A terminal opens when the container is ready.'}</p>
-      ) : (
+      )}
+      {
+        // The other container's stay too, so switching back finds their output
         props.terminals.map((terminal) => (
           <div key={terminal.key} hidden={terminal.key !== props.activeTerminal}>
             {terminal.state === 'closed' && (
@@ -363,10 +399,18 @@ export function LabShellPanel(props: LabShellPanelProps) {
             />
           </div>
         ))
-      )}
+      }
       {session.isolated && (
         <p className={configStyles.hint}>
-          Terminals open in the grader&apos;s container. Use the <code>submission</code> command to run student code.
+          {props.container === 'STUDENT' ? (
+            <>
+              Processes started here stop whenever a <code>submission</code> command finishes.
+            </>
+          ) : (
+            <>
+              Use the <code>submission</code> command to run student code.
+            </>
+          )}
         </p>
       )}
       <p className={configStyles.hint}>

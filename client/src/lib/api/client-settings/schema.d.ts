@@ -7670,7 +7670,7 @@ export interface components {
             sampleId: number;
             /** @description The step to start at; the workspace laid out when left out */
             stage?: components["schemas"]["SandboxStageEnum"];
-            /** @description Run the submission in a container of its own. Terminals open in the grader's. */
+            /** @description Run the submission in a container of its own. Terminals can open in either one. */
             isolated?: boolean;
         };
         ChangeSandboxStageDto: {

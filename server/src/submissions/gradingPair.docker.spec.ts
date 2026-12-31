@@ -1,6 +1,6 @@
 import { promises as fs } from 'fs';
 import * as path from 'path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { APPROVED_GRADER_IMAGES } from '../grader-configs/graderImageCatalog';
 import { StudentNetworkEnum } from '../grader-configs/enums/studentNetwork.enum';
 import { DockerPairs, inGrader } from '../test-utils/dockerPairs';
@@ -107,6 +107,23 @@ describe.skipIf(!enabled)('GradingPair (Docker)', () => {
 
     it('works without any input', async () => {
       expect((await sh('submission run -- cat <&-')).exitCode).toBe(0);
+    });
+
+    it("kills a teacher's terminal in the student container, which says so", async () => {
+      const shell = await pair.student.openShell(80, 24, '/workspace/student');
+      let output = '';
+      shell.stream.on('data', (chunk: Buffer) => (output += chunk.toString()));
+      const ended = new Promise((resolve) => shell.stream.on('end', resolve));
+      shell.stream.write('id -u; ls; ls /workspace/teachers\n');
+      await vi.waitFor(() => expect(output).toContain('hello.txt'), 10_000);
+      expect(output).toContain('student:');
+      expect(output).toContain('1000');
+      expect(output).not.toContain('secret.txt');
+
+      await sh('submission run -- true');
+      await ended;
+      // What the playground goes by to open a new one (SessionManager.attachShell)
+      expect(await shell.exitCode()).toBe(137);
     });
 
     it('stops a program that runs too long', async () => {

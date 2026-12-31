@@ -418,6 +418,58 @@ pre.viewerPre {
   gap: 6px 16px;
 }
 
+.shellContainers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 12px;
+}
+
+.shellContainerOptions {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.shellContainer {
+  padding: 6px 12px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.shellContainer:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.shellContainer:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.shellContainerActive {
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 500;
+}
+
+.shellContainerActive:hover:not(:disabled) {
+  color: var(--on-primary);
+}
+
+.shellContainer:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
 .shellTabs {
   display: flex;
   flex-wrap: wrap;

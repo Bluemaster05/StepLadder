@@ -86,6 +86,9 @@ export async function endSession(sessionId: number): Promise<ApiResponse<Sandbox
   return { success: true, data, error: null };
 }
 
+/** Which of an isolated session's two containers a terminal is in. */
+export type ShellContainer = 'GRADER' | 'STUDENT';
+
 export type ShellConnectionState = 'connecting' | 'open' | 'closed';
 
 /**
@@ -101,14 +104,16 @@ export interface ShellConnection {
 }
 
 /**
- * Open a terminal in the session's container. The API checks the sign-in cookie, so call
+ * Open a terminal in one of the session's containers. The API checks the sign-in cookie, so call
  * any API endpoint first when the access token may have expired (getSession does).
  */
 export function openShell(
   sessionId: number,
+  container: ShellContainer,
   onState: (state: ShellConnectionState, message: string | null) => void
 ): ShellConnection {
   const url = new URL(apiUrl(`/api/sandbox-sessions/${sessionId}/shell`), window.location.href);
+  url.searchParams.set('container', container);
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
   const socket = new WebSocket(url);
   socket.binaryType = 'arraybuffer';
