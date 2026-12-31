@@ -1,4 +1,4 @@
-import { PageInfoDto } from '../../common/dto/page.dto';
+import { PageInfoDto, PageQueryDto } from '../../common/dto/page.dto';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
@@ -23,6 +23,8 @@ import {
   trimString,
 } from '../../common/validation/validationDecorators';
 import { NetworkAccessEnum } from '../enums/networkAccess.enum';
+import { StepGraderStateEnum } from '../enums/stepGraderState.enum';
+import { StudentNetworkEnum } from '../enums/studentNetwork.enum';
 import { APPROVED_GRADER_IMAGES } from '../graderConfigDefaults';
 
 export const MAX_SETUP_COMMAND_LENGTH = 4000;
@@ -219,6 +221,35 @@ export class CreateGraderConfigDto {
   @MaxLength(2000)
   @IsOptional()
   dockerImages?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      "Isolated runs only. Give the grader container a read-only copy of the student's files, for graders that only read them (images, PDFs, source checks). The grader must never import or run them.",
+  })
+  @IsBoolean()
+  @IsOptionalNotNull()
+  shareSubmission?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      "Isolated runs only. What the student's code can reach: nothing, or the grader container's network (the same localhost, and the internet if the grader has it).",
+    enum: StudentNetworkEnum,
+    enumName: 'StudentNetworkEnum',
+  })
+  @IsEnum(StudentNetworkEnum)
+  @IsOptionalNotNull()
+  studentNetwork?: StudentNetworkEnum;
+
+  @ApiPropertyOptional({
+    description:
+      'Isolated runs only. Memory limit in MB of the student container. With memoryMb, up to the platform maximum.',
+  })
+  @Transform(toStrictNumber)
+  @IsInt()
+  @Min(64)
+  @Max(MAX_PG_INT)
+  @IsOptionalNotNull()
+  studentMemoryMb?: number;
 }
 
 export class UpdateGraderConfigDto extends PartialType(CreateGraderConfigDto, {
@@ -245,6 +276,12 @@ export class GraderConfigResponseDto {
   })
   usageCount!: number;
 
+  @ApiProperty({
+    description:
+      'Those that have passed the grader check, whose submissions wait for a new check when these settings change',
+  })
+  checkedStepCount!: number;
+
   @ApiProperty() image!: string;
 
   @ApiProperty({ enum: NetworkAccessEnum, enumName: 'NetworkAccessEnum' })
@@ -266,10 +303,15 @@ export class GraderConfigResponseDto {
   @ApiProperty() recordFileOpens!: boolean;
   @ApiProperty() allowDocker!: boolean;
   @ApiProperty({ type: String, nullable: true }) dockerImages!: string | null;
+  @ApiProperty() shareSubmission!: boolean;
+  @ApiProperty({ enum: StudentNetworkEnum, enumName: 'StudentNetworkEnum' })
+  studentNetwork!: StudentNetworkEnum;
+  @ApiProperty() studentMemoryMb!: number;
   @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: string;
 }
 
-export class GraderConfigUsageStepDto {
+/** A step that grades with a config. */
+export class GraderConfigStepDto {
   @ApiProperty() stepId!: number;
   @ApiProperty() stepOrder!: number;
   @ApiProperty() assignmentId!: number;
@@ -278,9 +320,57 @@ export class GraderConfigUsageStepDto {
   @ApiProperty() courseTitle!: string;
 }
 
+export class GraderConfigUsageStepDto extends GraderConfigStepDto {
+  @ApiProperty({
+    enum: StepGraderStateEnum,
+    enumName: 'StepGraderStateEnum',
+    nullable: true,
+    description:
+      'Whether its grader passed the grader check; null without a grader',
+  })
+  graderState!: StepGraderStateEnum | null;
+}
+
 export class GraderConfigUsageDto extends PageInfoDto {
   @ApiProperty({ type: [GraderConfigUsageStepDto] })
   items!: GraderConfigUsageStepDto[];
+}
+
+export class CheckConfirmationsQueryDto extends PageQueryDto {
+  @ApiPropertyOptional({
+    description: 'Course or assignment title, or who confirmed it',
+  })
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(200)
+  @IsOptionalNotNull()
+  search?: string;
+}
+
+/** A step graded on a teacher's word about files the grader check could not test. */
+export class CheckConfirmationDto {
+  @ApiProperty() stepId!: number;
+  @ApiProperty() stepOrder!: number;
+  @ApiProperty() assignmentTitle!: string;
+  @ApiProperty() courseTitle!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Null if the account is gone',
+  })
+  confirmedByName!: string | null;
+  @ApiProperty({ type: String, format: 'date-time' }) confirmedAt!: string;
+  @ApiProperty({
+    type: [String],
+    description: 'The files the check could not test (the first 20)',
+  })
+  notCovered!: string[];
+  @ApiProperty() notCoveredCount!: number;
+}
+
+export class CheckConfirmationsDto extends PageInfoDto {
+  @ApiProperty({ type: [CheckConfirmationDto] })
+  items!: CheckConfirmationDto[];
 }
 
 /** An approved grader image and what it comes with. */

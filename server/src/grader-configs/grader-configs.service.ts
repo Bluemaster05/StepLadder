@@ -8,6 +8,7 @@ import {
   OnModuleDestroy,
 } from '@nestjs/common';
 import { EntityManager, wrap } from '@mikro-orm/postgresql';
+import { containing } from '../common/functions/containing';
 import { pageOf, PageQueryDto } from '../common/dto/page.dto';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
 import {
@@ -16,8 +17,9 @@ import {
   hasRole,
   Role,
 } from '../users/enums/role.enum';
-import { User } from '../users/entities/user.entity';
+import { fullNameSql, User } from '../users/entities/user.entity';
 import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
+import { graderStatesOf } from '../steps/stepGraderStates';
 import { GraderConfig } from './entities/grader-config.entity';
 import {
   getPlatformSettings,
@@ -32,13 +34,15 @@ import {
   GRADER_IMAGE_CATALOG,
 } from './graderConfigDefaults';
 import {
+  CheckConfirmationsDto,
+  CheckConfirmationsQueryDto,
   CreateGraderConfigDto,
   GRADER_CONFIG_EXPORT_FORMAT,
   GRADER_CONFIG_EXPORT_VERSION,
   GraderConfigExportDto,
   GraderConfigResponseDto,
   GraderConfigUsageDto,
-  GraderConfigUsageStepDto,
+  GraderConfigStepDto,
   GraderLimitsDto,
   UpdateGraderConfigDto,
   UpdateGraderLimitsDto,
@@ -63,6 +67,31 @@ import {
 import { getStorageRoot } from '../common/functions/storagePaths';
 
 const BYTES_PER_MB = 1024 * 1024;
+
+/** Autograded steps using a config, and how many of them have passed the grader check. */
+interface ConfigUsage {
+  steps: number;
+  checked: number;
+}
+
+const UNUSED: ConfigUsage = { steps: 0, checked: 0 };
+
+/** A step using a config, before its state is looked up. */
+type UsageStep = GraderConfigStepDto & { hasGrader: boolean };
+
+/** Who confirmed a check, in checkConfirmations. */
+const CONFIRMED_BY = fullNameSql('u');
+
+interface ConfirmationRow {
+  step_id: number;
+  step_order: number;
+  assignment_title: string;
+  course_title: string;
+  confirmed_by: string | null;
+  confirmed_at: string;
+  not_covered: string[];
+  not_covered_count: number;
+}
 
 /**
  * Grader configs for teachers: each teacher manages their own and can view (and copy) the
@@ -126,12 +155,13 @@ export class GraderConfigsService implements OnModuleDestroy {
     user: JwtPayload,
     configs: GraderConfig[],
     defaultId: number,
-  ): Promise<Map<number, number>> {
+  ): Promise<Map<number, ConfigUsage>> {
     const scope = canViewPlatform(user) ? 'true' : 'c."teacher_id" = ?';
     const rows = await this.em.execute<
-      { config_id: number | null; n: number }[]
+      { config_id: number | null; n: number; checked: number }[]
     >(
-      `select st."grader_config_id" as "config_id", count(*)::int as "n"
+      `select st."grader_config_id" as "config_id", count(*)::int as "n",
+        count(st."grader_check")::int as "checked"
       from "step" st
       join "grading_type" gt on gt."id" = st."grading_type_id"
       join "assignment" a on a."id" = st."assignment_id"
@@ -142,11 +172,17 @@ export class GraderConfigsService implements OnModuleDestroy {
         ? [GradingTypeEnum.AUTOGRADE]
         : [GradingTypeEnum.AUTOGRADE, user.id],
     );
-    const counts = new Map<number, number>(configs.map((c) => [c.id, 0]));
+    const counts = new Map<number, ConfigUsage>(
+      configs.map((c) => [c.id, UNUSED]),
+    );
     for (const row of rows) {
       // No config of its own means the step uses the default
       const id = row.config_id ?? defaultId;
-      counts.set(id, (counts.get(id) ?? 0) + row.n);
+      const { steps, checked } = counts.get(id) ?? UNUSED;
+      counts.set(id, {
+        steps: steps + row.n,
+        checked: checked + row.checked,
+      });
     }
     return counts;
   }
@@ -154,7 +190,7 @@ export class GraderConfigsService implements OnModuleDestroy {
   private toDto(
     config: GraderConfig,
     user: JwtPayload,
-    usageCount: number,
+    usage: ConfigUsage = UNUSED,
   ): GraderConfigResponseDto {
     return {
       id: config.id,
@@ -163,7 +199,8 @@ export class GraderConfigsService implements OnModuleDestroy {
       notes: config.notes ?? null,
       isSystemDefault: config.isSystemDefault,
       canEdit: this.canEdit(config, user),
-      usageCount,
+      usageCount: usage.steps,
+      checkedStepCount: usage.checked,
       image: config.image,
       networkAccess: config.networkAccess,
       timeoutSeconds: config.timeoutSeconds,
@@ -182,6 +219,9 @@ export class GraderConfigsService implements OnModuleDestroy {
       recordFileOpens: config.recordFileOpens,
       allowDocker: config.allowDocker,
       dockerImages: config.dockerImages ?? null,
+      shareSubmission: config.shareSubmission,
+      studentNetwork: config.studentNetwork,
+      studentMemoryMb: config.studentMemoryMb,
       updatedAt: config.updatedAt.toISOString(),
     };
   }
@@ -192,7 +232,7 @@ export class GraderConfigsService implements OnModuleDestroy {
   ): Promise<GraderConfigResponseDto> {
     const defaultConfig = await getSystemDefaultConfig(this.em);
     const counts = await this.usageCounts(user, [config], defaultConfig.id);
-    return this.toDto(config, user, counts.get(config.id) ?? 0);
+    return this.toDto(config, user, counts.get(config.id));
   }
 
   /** The app default first, then the user's own configs by name. */
@@ -206,7 +246,7 @@ export class GraderConfigsService implements OnModuleDestroy {
     );
     const configs = [defaultConfig, ...own];
     const counts = await this.usageCounts(user, configs, defaultConfig.id);
-    return configs.map((c) => this.toDto(c, user, counts.get(c.id) ?? 0));
+    return configs.map((c) => this.toDto(c, user, counts.get(c.id)));
   }
 
   async findOne(id: number, user: JwtPayload) {
@@ -224,13 +264,73 @@ export class GraderConfigsService implements OnModuleDestroy {
       ? config
       : await getSystemDefaultConfig(this.em);
     const counts = await this.usageCounts(user, [config], defaultConfig.id);
-    const { info, offset } = pageOf(query, counts.get(config.id) ?? 0);
+    const { info, offset } = pageOf(query, counts.get(config.id)?.steps ?? 0);
+    const steps = await this.usageSteps(config, user, {
+      limit: info.pageSize,
+      offset,
+    });
+    const states = await graderStatesOf(
+      this.em,
+      steps.filter((step) => step.hasGrader).map((step) => step.stepId),
+    );
     return {
       ...info,
-      items: await this.usageSteps(config, user, {
-        limit: info.pageSize,
-        offset,
-      }),
+      items: steps.map(({ hasGrader: _, ...step }) => ({
+        ...step,
+        graderState: states.get(step.stepId) ?? null,
+      })),
+    };
+  }
+
+  /**
+   * Steps graded on a teacher's word that their grader never runs the shared files its check
+   * could not test, the most recently confirmed first.
+   */
+  async checkConfirmations(
+    query: CheckConfirmationsQueryDto,
+  ): Promise<CheckConfirmationsDto> {
+    const params: unknown[] = [GradingTypeEnum.AUTOGRADE];
+    let matches = '';
+    if (query.search) {
+      const pattern = containing(query.search);
+      matches = `and (c."title" ilike ? or a."title" ilike ? or u."email" ilike ?
+        or ${CONFIRMED_BY} ilike ?)`;
+      params.push(pattern, pattern, pattern, pattern);
+    }
+    const from = `from "step" st
+      join "grading_type" gt on gt."id" = st."grading_type_id"
+      join "assignment" a on a."id" = st."assignment_id"
+      join "course" c on c."id" = a."course_id"
+      left join "user" u on u."id" = (st."grader_check"->'confirmation'->>'userId')::int
+      where gt."type" = ? and st."grader_check"->'confirmation'->>'at' is not null ${matches}`;
+    const [{ n }] = await this.em.execute<{ n: number }[]>(
+      `select count(*)::int as "n" ${from}`,
+      params,
+    );
+    const { info, offset } = pageOf(query, n);
+    const rows = await this.em.execute<ConfirmationRow[]>(
+      `select st."id" as "step_id", st."order" as "step_order",
+        a."title" as "assignment_title", c."title" as "course_title",
+        ${CONFIRMED_BY} as "confirmed_by",
+        st."grader_check"->'confirmation'->>'at' as "confirmed_at",
+        st."grader_check"->'notCovered' as "not_covered",
+        (st."grader_check"->>'notCoveredCount')::int as "not_covered_count"
+      ${from}
+      order by "confirmed_at" desc, st."id" limit ? offset ?`,
+      [...params, info.pageSize, offset],
+    );
+    return {
+      ...info,
+      items: rows.map((row) => ({
+        stepId: row.step_id,
+        stepOrder: row.step_order,
+        assignmentTitle: row.assignment_title,
+        courseTitle: row.course_title,
+        confirmedByName: row.confirmed_by,
+        confirmedAt: row.confirmed_at,
+        notCovered: row.not_covered,
+        notCoveredCount: row.not_covered_count,
+      })),
     };
   }
 
@@ -239,13 +339,14 @@ export class GraderConfigsService implements OnModuleDestroy {
     config: GraderConfig,
     user: JwtPayload,
     page?: { limit: number; offset: number },
-  ): Promise<GraderConfigUsageStepDto[]> {
+  ): Promise<UsageStep[]> {
     const scope = canViewPlatform(user) ? 'true' : 'c."teacher_id" = ?';
     const configMatch = config.isSystemDefault
       ? '(st."grader_config_id" is null or st."grader_config_id" = ?)'
       : 'st."grader_config_id" = ?';
     const rows = await this.em.execute<Record<string, unknown>[]>(
       `select st."id" as "step_id", st."order" as "step_order", a."id" as "assignment_id",
+        st."grading_file_name" is not null as "has_grader",
         a."title" as "assignment_title", c."id" as "course_id", c."title" as "course_title"
       from "step" st
       join "grading_type" gt on gt."id" = st."grading_type_id"
@@ -267,6 +368,7 @@ export class GraderConfigsService implements OnModuleDestroy {
       assignmentTitle: String(row.assignment_title),
       courseId: Number(row.course_id),
       courseTitle: String(row.course_title),
+      hasGrader: row.has_grader === true,
     }));
   }
 
@@ -333,6 +435,9 @@ export class GraderConfigsService implements OnModuleDestroy {
       recordFileOpens: config.recordFileOpens,
       allowDocker: config.allowDocker,
       dockerImages: config.dockerImages ?? null,
+      shareSubmission: config.shareSubmission,
+      studentNetwork: config.studentNetwork,
+      studentMemoryMb: config.studentMemoryMb,
     };
     return values;
   }

@@ -31,7 +31,13 @@ export type ShellAction = 'start' | 'stage' | 'reset' | 'end' | 'restart';
  * container is at, its terminals and the actions on it. Terminals connect over WebSockets the
  * hook owns; the presenters only draw them.
  */
-export function useLabShell(labId: number, sampleIds: number[], onRunStarted: () => void) {
+export function useLabShell(
+  labId: number,
+  sampleIds: number[],
+  onRunStarted: () => void,
+  /** Whether a new shell keeps student code in its own container. */
+  isolated: boolean
+) {
   const [shellEnabled, setShellEnabled] = useState(true);
   const [session, setSession] = useState<SandboxSessionDto | null>(null);
   const [selectedSampleId, setSelectedSampleId] = useState<number | null>(null);
@@ -152,10 +158,10 @@ export function useLabShell(labId: number, sampleIds: number[], onRunStarted: ()
 
   /** Start a session (ending any other), then show it, or the error it recorded. */
   const start = useCallback(
-    async (onSample: number, stage: SandboxStage) => {
+    async (onSample: number, stage: SandboxStage, inIsolation: boolean) => {
       closeAllTerminals();
       setImageLogs(null);
-      const res = await startSession(labId, onSample, stage);
+      const res = await startSession(labId, onSample, stage, inIsolation);
       if (res.success) applySession(res.data);
       else {
         actionError.show(res.error.message);
@@ -169,14 +175,14 @@ export function useLabShell(labId: number, sampleIds: number[], onRunStarted: ()
 
   const onStart = useCallback(() => {
     if (sampleId === null) return;
-    void act('start', () => start(sampleId, startStage));
-  }, [act, sampleId, start, startStage]);
+    void act('start', () => start(sampleId, startStage, isolated));
+  }, [act, isolated, sampleId, start, startStage]);
 
   /** Start over on the lab's current settings: same sample and step, a new session. */
   const onRestartOnLatest = useCallback(() => {
     if (!session) return;
     const stage = session.stage === 'RUN' ? 'WORKSPACE' : session.stage;
-    void act('restart', () => start(session.sampleId, stage));
+    void act('restart', () => start(session.sampleId, stage, session.isolated));
   }, [act, session, start]);
 
   const onChangeStage = useCallback(

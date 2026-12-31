@@ -27,11 +27,16 @@ import {
   GradingError,
   toGradingErrorReason,
 } from '../submissions/gradingError';
+import {
+  GradingPair,
+  removeUnusedGradingVolumes,
+} from '../submissions/gradingPair';
 import { runInContainer, type RunOutcome } from '../submissions/runGrader';
 import type { ResolvedGraderConfig } from '../grader-configs/graderConfigStore';
 import {
   GraderImageBuilder,
   type LayerImages,
+  studentImageOf,
 } from '../grader-images/graderImageBuilder';
 import { GRADER_IMAGE_DIR } from '../grader-images/graderImageRecipes';
 import { GradingRunPhaseEnum } from '../grading-runs/enums/gradingRunPhase.enum';
@@ -73,6 +78,9 @@ const WORKER_ID = `${os.hostname()}:${process.pid}`;
 interface LiveSession {
   /** Null while it's being replaced (or before the first one starts). */
   container: GradingContainer | null;
+  /** The pair `container` is the grader's half of, once an isolated session is laid out. */
+  pair: GradingPair | null;
+  isolated: boolean;
   imageTag: string | null;
   config: ResolvedGraderConfig;
   graderFileName: string;
@@ -165,6 +173,7 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
       if (removed > 0) {
         this.logger.log(`Removed ${removed} leftover session container(s)`);
       }
+      await removeUnusedGradingVolumes();
     } catch (err) {
       this.logger.error('Failed to clean up old sessions', stackOf(err));
     }
@@ -219,6 +228,7 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
         answer: sampleAnswer(sample, lab.id),
         totalPoints: lab.totalPoints,
         config,
+        isolated: session.isolated,
       });
       const layers = await this.imageBuilder.layerImages(
         em,
@@ -239,6 +249,8 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
       }
       this.live.set(sessionId, {
         container: null,
+        pair: null,
+        isolated: session.isolated,
         imageTag: null,
         config,
         graderFileName,
@@ -400,33 +412,58 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
             ? { tag: live.layers.graderTag, graderBaked: true }
             : live.layers.runImage;
 
-      if (layOut && live.container && live.imageTag === image.tag) {
+      const paired = layOut && live.isolated;
+      if (paired && live.pair) {
+        await live.pair.reset();
+      } else if (
+        layOut &&
+        !paired &&
+        live.container &&
+        live.imageTag === image.tag
+      ) {
         await live.container.resetWorkspace();
       } else {
         // Terminals in the old container end with it; the page opens new ones
         for (const shell of live.shells) shell.stream.end();
         live.shells.clear();
-        const old = live.container;
+        const old = live.pair ?? live.container;
         live.container = null;
+        live.pair = null;
         live.imageTag = null;
         await old?.remove();
-        const container = await GradingContainer.start(
-          live.files,
-          live.config,
-          image,
-          {
-            // Outlives the longest session a little; the reaper removes it before then
-            lifetimeSeconds: (SANDBOX_MAX_MINUTES + 5) * 60,
-            labels: { [SANDBOX_SESSION_LABEL]: String(sessionId) },
-          },
-        );
+        const options = {
+          // Outlives the longest session a little; the reaper removes it before then
+          lifetimeSeconds: (SANDBOX_MAX_MINUTES + 5) * 60,
+          labels: { [SANDBOX_SESSION_LABEL]: String(sessionId) },
+        };
+        const started = paired
+          ? await GradingPair.start({
+              files: live.files,
+              config: live.config,
+              graderImage: image,
+              studentImage: studentImageOf(live.layers),
+              container: options,
+            })
+          : await GradingContainer.start(
+              live.isolated
+                ? { ...live.files, studentZip: null, studentFile: null }
+                : live.files,
+              live.config,
+              image,
+              options,
+            );
         if (!stillOpen()) {
-          await container.remove();
+          await started.remove();
           return false;
         }
-        live.container = container;
+        if (started instanceof GradingPair) {
+          live.pair = started;
+          live.container = started.grader;
+        } else {
+          live.container = started;
+        }
         live.imageTag = image.tag;
-        if (layOut) await container.prepare();
+        if (layOut) await started.prepare();
       }
       if (!stillOpen()) return false;
       live.stage = target;
@@ -502,6 +539,7 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
         startedAt: new Date(),
         workerId: WORKER_ID,
         configSnapshot: live.config,
+        isolated: live.isolated,
         graderFileName: live.graderFileName,
         phase: GradingRunPhaseEnum.RUN,
       });
@@ -600,7 +638,7 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** After the session's row says ENDED, which is what lets its grader zip go. */
   private async cleanUp(live: LiveSession): Promise<void> {
-    await live.container?.remove();
+    await (live.pair ?? live.container)?.remove();
     await cleanupSessionFiles(live.jobDir, live.graderCopy);
     await this.releaseGrader(live.graderFileName);
   }

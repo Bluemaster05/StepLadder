@@ -86,6 +86,8 @@ export function useStepEditorForm({
   const [buildCommand, setBuildCommand] = useState('');
   const [maxUploadMb, setMaxUploadMb] = useState(step?.maxUploadMb ?? DEFAULT_STEP_MAX_UPLOAD_MB);
   const [platformMaxUploadMb, setPlatformMaxUploadMb] = useState<number | null>(null);
+  const [graderState, setGraderState] = useState(step?.graderState ?? null);
+  const [savedConfigId, setSavedConfigId] = useState<number | null>(step?.graderConfig ?? null);
   const [graderBuild, setGraderBuild] = useState<StepGraderBuildDto | null>(null);
 
   const [points, setPoints] = useState(step?.points ?? 10);
@@ -291,6 +293,8 @@ export function useStepEditorForm({
         setOrder(saved.order);
         setIsDraft(Boolean(saved.isDraft));
         setSavedGradingFileName(saved.gradingFileName ?? null);
+        setGraderState(saved.graderState ?? null);
+        setSavedConfigId(saved.graderConfig ?? null);
         setAutogradeFile(null);
         // The server cleans HTML, so keep what it saved
         if (instructions.format === 'HTML') {
@@ -353,6 +357,7 @@ export function useStepEditorForm({
   const onTestSuiteChanged = useCallback(
     (saved: StepResponseDto) => {
       setSavedGradingFileName(saved.gradingFileName ?? null);
+      setGraderState(saved.graderState ?? null);
       getStepGraderBuild(saved.id)
         .then((res) => {
           if (res.success) setGraderBuild(res.data);
@@ -418,6 +423,11 @@ export function useStepEditorForm({
     setMaxUploadMb: edited(setMaxUploadMb),
     platformMaxUploadMb,
     graderBuild,
+    graderState,
+    isGraderChanged:
+      autogradeFile !== null ||
+      graderConfigId !== savedConfigId ||
+      (graderBuild !== null && buildCommand.trim() !== (graderBuild.buildCommand ?? '')),
     points,
     setPoints: edited(setPoints),
     minScore,

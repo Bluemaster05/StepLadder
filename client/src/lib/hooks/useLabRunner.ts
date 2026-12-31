@@ -15,7 +15,7 @@ export function useLabRunner(
   /** The run in the URL, if any. */
   urlRunId: number | null,
   setUrlRunId: (runId: number | null) => void,
-  runSamples: (sampleIds?: number[]) => void
+  runSamples: (sampleIds?: number[], isolated?: boolean) => void
 ) {
   const [chosenSampleId, setChosenSampleId] = useState<number | null>(null);
   const [runs, setRuns] = useState<LabRunSummaryDto[]>([]);
@@ -56,10 +56,10 @@ export function useLabRunner(
 
   /** Run samples, then follow them: a single sample's new run shows right away. */
   const onRun = useCallback(
-    (sampleIds?: number[]) => {
+    (sampleIds?: number[], isolated?: boolean) => {
       if (sampleIds?.length === 1) setChosenSampleId(sampleIds[0]);
       setUrlRunId(null);
-      runSamples(sampleIds);
+      runSamples(sampleIds, isolated);
     },
     [runSamples, setUrlRunId]
   );

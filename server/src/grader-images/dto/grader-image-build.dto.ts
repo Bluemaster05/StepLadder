@@ -4,7 +4,7 @@ import {
   GraderImageKindEnum,
 } from '../enums/graderImageBuild.enum';
 import { PageInfoDto } from '../../common/dto/page.dto';
-import { GraderConfigUsageStepDto } from '../../grader-configs/dto/grader-config.dto';
+import { GraderConfigStepDto } from '../../grader-configs/dto/grader-config.dto';
 
 export class GraderImageBuildSummaryDto {
   @ApiProperty() id!: number;
@@ -55,7 +55,7 @@ export class GraderImageBuildDto extends GraderImageBuildSummaryDto {
   @ApiProperty() logTruncated!: boolean;
 }
 
-export class GraderConfigStepBuildDto extends GraderConfigUsageStepDto {
+export class GraderConfigStepBuildDto extends GraderConfigStepDto {
   @ApiProperty({ description: 'The step has a grading file uploaded' })
   hasGradingFile!: boolean;
 

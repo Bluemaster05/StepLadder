@@ -189,13 +189,34 @@ export async function deleteLabSample(id: number, sampleId: number): Promise<Api
 }
 
 /** Runs the lab on the given samples, or on all of them. */
-export async function runLab(id: number, sampleIds?: number[]): Promise<ApiResponse<LabRunSummaryDto[]>> {
+export async function runLab(
+  id: number,
+  sampleIds: number[] | undefined,
+  isolated: boolean
+): Promise<ApiResponse<LabRunSummaryDto[]>> {
   const { data, error } = await client.POST('/api/labs/{id}/runs', {
     params: { path: { id } },
-    body: sampleIds ? { sampleIds } : {},
+    body: sampleIds ? { sampleIds, isolated } : { isolated },
   });
   if (error || !data) return apiFailure(error, 'Could not start lab run');
   return { success: true, data: data.items, error: null };
+}
+
+/** Starts the grader check on a sample that expects full marks. */
+export async function checkLabGrader(id: number, sampleId: number): Promise<ApiResponse<LabRunSummaryDto[]>> {
+  const { data, error } = await client.POST('/api/labs/{id}/check', {
+    params: { path: { id } },
+    body: { sampleId },
+  });
+  if (error || !data) return apiFailure(error, 'Could not start the grader check');
+  return { success: true, data: data.items, error: null };
+}
+
+/** The teacher's word that the grader never runs the shared files the check couldn't test. */
+export async function confirmLabCheck(id: number): Promise<ApiResponse<LabDto>> {
+  const { data, error } = await client.POST('/api/labs/{id}/check/confirmation', { params: { path: { id } } });
+  if (error || !data) return apiFailure(error, 'Could not save the confirmation');
+  return { success: true, data, error: null };
 }
 
 export async function listLabRuns(id: number, sampleId?: number): Promise<ApiResponse<LabRunSummaryDto[]>> {

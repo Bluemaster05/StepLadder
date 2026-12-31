@@ -11,4 +11,6 @@ export interface GradingJobData {
   requestId?: string;
   // When the job first waited for its grader image to be built (ms since epoch)
   imageWaitSince?: number;
+  /** When the job first waited for the step's grader to pass its check. */
+  checkWaitSince?: number;
 }

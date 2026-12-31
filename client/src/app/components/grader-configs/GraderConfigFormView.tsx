@@ -108,6 +108,7 @@ export function GraderConfigFormView({
   }
 
   const isDefault = config?.isSystemDefault ?? false;
+  const checkedStepCount = config?.checkedStepCount ?? 0;
   const problems = draftProblems(draft, limits);
   return (
     <div className={styles.container}>
@@ -136,6 +137,16 @@ export function GraderConfigFormView({
       {!isDefault && mode === 'edit' && usageCount > 1 && (
         <div className={styles.callout} role="note">
           Used by {usageCount} steps. Changes apply to all of them the next time they are graded.
+        </div>
+      )}
+
+      {mode === 'edit' && checkedStepCount > 0 && (
+        <div className={`${styles.callout} ${styles.calloutWarning}`} role="note">
+          {/* COPY-AUDIT: claude-opus */}
+          <span className={styles.calloutTitle}>Changing settings puts submissions on hold</span>
+          {/* COPY-AUDIT: claude-opus */}
+          {checkedStepCount === 1 ? '1 step has' : `${checkedStepCount} steps have`} passed the grader check with this
+          config. New submissions wait until {checkedStepCount === 1 ? 'it passes' : 'each step passes'} again.
         </div>
       )}
 

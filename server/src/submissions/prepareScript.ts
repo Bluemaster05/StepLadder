@@ -120,19 +120,29 @@ def copy_in(source, relative):
     shutil.copyfile(source, target)
 
 
+def make_read_only(root):
+    for directory, _, files in os.walk(root):
+        for name in files:
+            path = os.path.join(directory, name)
+            os.chmod(path, os.stat(path).st_mode & ~0o222)
+        os.chmod(directory, os.stat(directory).st_mode & ~0o222)
+
+
 def main():
     student = inside(args["studentDir"])
-    grader = inside(args["graderDir"])
     os.makedirs(student, exist_ok=True)
-    os.makedirs(grader, exist_ok=True)
 
-    if args.get("graderFrom"):
-        # Already unpacked (and unwrapped) when the image was built
-        copy_grader(args["graderFrom"], grader)
-    else:
-        extract(args["graderZip"], grader, "grading file")
-        if args["unwrapSingleFolder"]:
-            unwrap_single_folder(grader)
+    # A student container (see gradingPair.ts) gets no grader and no input file
+    if args["graderDir"]:
+        grader = inside(args["graderDir"])
+        os.makedirs(grader, exist_ok=True)
+        if args.get("graderFrom"):
+            # Already unpacked (and unwrapped) when the image was built
+            copy_grader(args["graderFrom"], grader)
+        else:
+            extract(args["graderZip"], grader, "grading file")
+            if args["unwrapSingleFolder"]:
+                unwrap_single_folder(grader)
 
     if args["studentZip"]:
         extract(args["studentZip"], student, "submission")
@@ -142,9 +152,14 @@ def main():
     if args.get("studentFile"):
         copy_in(args["studentFile"]["from"], args["studentFile"]["to"])
 
+    # A grader's copy of the submission (see gradingPair.ts): only for reading
+    if args.get("studentReadOnly"):
+        make_read_only(student)
+
     if args["textAnswer"]:
         copy_in(args["textAnswer"]["from"], args["textAnswer"]["to"])
-    copy_in(args["inputFrom"], args["inputFilePath"])
+    if args["inputFrom"]:
+        copy_in(args["inputFrom"], args["inputFilePath"])
 
     # Only the grader may produce results, not files that came in the zips
     for relative in args["resultFiles"]:
@@ -158,6 +173,11 @@ def main():
     # The grader runs as an unprivileged user, so it gets the whole workspace
     if args["owner"]:
         chown_tree(workspace, args["owner"]["uid"], args["owner"]["gid"])
+
+    # Last: files that change after this one are not the student's upload any more
+    if args.get("preparedMark"):
+        with open(args["preparedMark"], "w"):
+            pass
 
 
 try:

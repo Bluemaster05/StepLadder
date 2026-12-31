@@ -47,6 +47,7 @@ import {
   CheckpointFileDiffDto,
   CheckpointFileDto,
   CheckpointTreeDto,
+  CheckLabGraderDto,
   CreateLabDto,
   CreateLabSampleDto,
   LabDto,
@@ -262,6 +263,35 @@ export class LabsController {
     @Body() dto: RunLabDto,
   ) {
     return this.labs.run(id, user, dto);
+  }
+
+  @Post(':id/check')
+  @ApiOperation({
+    summary: 'Check that the grader works with the submission kept apart',
+    description:
+      "Queues a run; its result is the lab's graderCheck once the run finishes. Steps the lab is saved to after a pass grade each submission in a container of its own.",
+  })
+  @ApiResponse({ status: 201, type: LabRunsResponseDto })
+  checkGrader(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: CheckLabGraderDto,
+  ) {
+    return this.labs.checkGrader(id, user, dto.sampleId);
+  }
+
+  @Post(':id/check/confirmation')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Confirm that the grader never runs the shared files its check could not test',
+  })
+  @ApiResponse({ status: 200, type: LabDto })
+  confirmCheck(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.labs.confirmCheck(id, user);
   }
 
   @Get(':id/runs')

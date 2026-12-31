@@ -32,6 +32,13 @@ export function fitToServer(
       `${label}: Memory limit lowered from ${settings.memoryMb} to ${fitted.memoryMb} MB (server maximum).`,
     );
   }
+  if ((settings.studentMemoryMb ?? 0) > limits.maxGraderMemoryMb) {
+    fitted.studentMemoryMb = limits.maxGraderMemoryMb;
+    // COPY-AUDIT: claude-opus
+    warnings.push(
+      `${label}: Student memory limit lowered from ${settings.studentMemoryMb} to ${fitted.studentMemoryMb} MB (server maximum).`,
+    );
+  }
   if (settings.allowDocker && !graderDockerEnabled()) {
     fitted.allowDocker = false;
     fitted.dockerImages = null;
