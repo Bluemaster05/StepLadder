@@ -40,6 +40,7 @@ import {
   SEED_GRADER_CONFIGS,
 } from './support/fixtures';
 import { SEED_PASSWORD, tiptap } from './support/SeedBuilder';
+import { seedGraderCheck } from './support/seedGraderCheck';
 import { zipDirectory } from './support/zip';
 
 /**
@@ -217,6 +218,9 @@ export class LoadTestSeeder extends Seeder {
       kind: StepKind,
     ) => {
       const graded = isGraded(kind);
+      const gradingFileName = graded ? await saveGrader(kind) : undefined;
+      // The other graders haven't been converted
+      const isolated = kind === 'js' || kind === 'python';
       return {
         ...stamps,
         title: kind,
@@ -242,7 +246,19 @@ export class LoadTestSeeder extends Seeder {
         completionCriterion: graded
           ? StepCompletionCriterionEnum.FULL_POINTS
           : StepCompletionCriterionEnum.MANUAL_CHECKOFF,
-        gradingFileName: graded ? await saveGrader(kind) : undefined,
+        gradingFileName,
+        graderCheck:
+          isolated && gradingFileName
+            ? seedGraderCheck({
+                graderZip: zips[kind],
+                graderFileName: gradingFileName,
+                settings:
+                  kind === 'js'
+                    ? base.defaultConfig
+                    : SEED_GRADER_CONFIGS.python,
+                checkedAt: now,
+              })
+            : null,
         // js uses the app default
         graderConfig:
           graded && kind !== 'js' ? configIds[kind][professor] : null,

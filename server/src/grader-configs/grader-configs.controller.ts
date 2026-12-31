@@ -15,10 +15,12 @@ import { CurrentUser } from '../common/decorators/currentUser.decorator';
 import { type JwtPayload } from '../common/types/JwtPayload.interface';
 import { ErrorResponseDto } from '../common/dto/error-response.dto';
 import { PageQueryDto } from '../common/dto/page.dto';
-import { Roles } from '../auth/roles.decorator';
+import { PlatformViewers, Roles } from '../auth/roles.decorator';
 import { Role } from '../users/enums/role.enum';
 import { GraderConfigsService } from './grader-configs.service';
 import {
+  CheckConfirmationsDto,
+  CheckConfirmationsQueryDto,
   CreateGraderConfigDto,
   GraderConfigExportDto,
   GraderConfigResponseDto,
@@ -91,6 +93,21 @@ export class GraderConfigsController {
     @Body() file: GraderConfigExportDto,
   ): Promise<GraderConfigResponseDto> {
     return this.graderConfigsService.importConfig(user, file);
+  }
+
+  // Declared before :id so "check-confirmations" isn't read as an id
+  @Get('check-confirmations')
+  @PlatformViewers()
+  @ApiOperation({
+    summary:
+      "Steps graded on a teacher's confirmation about files the grader check could not test, newest first (platform admins and viewers)",
+  })
+  @ApiResponse({ status: 200, type: CheckConfirmationsDto })
+  @ApiResponse({ status: 403, type: ErrorResponseDto })
+  checkConfirmations(
+    @Query() query: CheckConfirmationsQueryDto,
+  ): Promise<CheckConfirmationsDto> {
+    return this.graderConfigsService.checkConfirmations(query);
   }
 
   @Get(':id/export')

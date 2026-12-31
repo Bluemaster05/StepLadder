@@ -231,6 +231,7 @@ describe('Grader image builds (e2e)', () => {
         'Dockerfile',
         'extract.py',
         'grader.zip',
+        'imports',
       ]);
     });
 

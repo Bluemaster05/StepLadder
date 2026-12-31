@@ -12,10 +12,13 @@ describe('recommendCapacity', () => {
       gradingConcurrency: 1,
       sandboxConcurrency: 1,
       graderCpuLimit: 1,
-      maxSandboxSessions: 2,
+      maxSandboxSessions: 1,
       maxGraderMemoryMb: 1024,
       maxBuildMemoryMb: 1024,
     });
+    // 256 MB + 512 MB, and the overhead of two containers
+    expect(rec.summary).toContain('Only one run fits in memory at a time');
+    expect(recommendCapacity(4, 8 * 1024).summary).not.toContain('Only one');
   });
 
   it('scales cleanly for 4 vCPU / 8 GB RAM', () => {
@@ -27,7 +30,7 @@ describe('recommendCapacity', () => {
       maxGraderMemoryMb: 2048,
       maxBuildMemoryMb: 2048,
     });
-    expect(rec.maxSandboxSessions).toBeGreaterThanOrEqual(3);
+    expect(rec.maxSandboxSessions).toBeGreaterThanOrEqual(2);
   });
 
   it('scales cleanly for 8 vCPU / 16 GB RAM', () => {
@@ -48,14 +51,21 @@ describe('recommendCapacity', () => {
   });
 
   it('caps active slots by RAM when graders need 2 GB each', () => {
-    const light = recommendCapacity(8, 8 * 1024, {
+    const light = recommendCapacity(8, 16 * 1024, {
       typicalGraderMemoryMb: 512,
     });
-    const heavy = recommendCapacity(8, 8 * 1024, {
+    const heavy = recommendCapacity(8, 16 * 1024, {
       typicalGraderMemoryMb: 2048,
     });
     expect(heavy.gradingConcurrency).toBeLessThan(light.gradingConcurrency);
     expect(heavy.summary).toContain('memory');
+  });
+
+  it('counts the student container of each run', () => {
+    const slots = (typicalStudentMemoryMb: number) =>
+      recommendCapacity(8, 16 * 1024, { typicalStudentMemoryMb })
+        .gradingConcurrency;
+    expect(slots(2048)).toBeLessThan(slots(256));
   });
 
   it('reserves more host memory on larger servers', () => {

@@ -26,7 +26,14 @@ import {
   type WorkspaceSnapshot,
 } from '../submissions/activityLog';
 import { cleanupWorkspace } from '../submissions/cleanupWorkspace';
-import { GradingContainer } from '../submissions/dockerRunner';
+import { getDocker, GradingContainer } from '../submissions/dockerRunner';
+import {
+  ensurePlatformImage,
+  isApprovedGraderImage,
+  platformImageFor,
+} from '../submissions/graderImages';
+import { GradingPair } from '../submissions/gradingPair';
+import { closeBuildLock } from '../submissions/imageBuildLock';
 import {
   GradingError,
   toGradingErrorReason,
@@ -78,6 +85,13 @@ function configFor(grader: GraderId): ResolvedGraderConfig {
     requestedMemoryMb: base.memoryMb,
     recordFileOpens: base.recordActivity && base.recordFileOpens,
   };
+}
+
+function platformImageOf(config: ResolvedGraderConfig) {
+  if (!isApprovedGraderImage(config.image)) {
+    throw new Error(`${config.image} isn't an approved image`);
+  }
+  return platformImageFor(config.image);
 }
 
 function slug(key: string): string {
@@ -145,7 +159,8 @@ async function record(
   };
 
   const started = Date.now();
-  let container: GradingContainer | undefined;
+  const isolated = GRADERS[grader].isolated ?? false;
+  let containers: GradingContainer | GradingPair | undefined;
   let jobDir: string | undefined;
   try {
     let files: JobFiles;
@@ -158,6 +173,7 @@ async function record(
         graderFileName,
         totalPoints: RECORD_POINTS,
         config,
+        isolated,
       });
       jobDir = files.jobDir;
     } catch (err) {
@@ -167,8 +183,20 @@ async function record(
       );
     }
 
-    container = await GradingContainer.start(files, config);
-    await container.prepare();
+    if (isolated) {
+      const image = { tag: platformImageOf(config).tag, graderBaked: false };
+      containers = await GradingPair.start({
+        files,
+        config,
+        graderImage: image,
+        studentImage: image,
+      });
+    } else {
+      containers = await GradingContainer.start(files, config);
+    }
+    await containers.prepare();
+    const container =
+      containers instanceof GradingPair ? containers.grader : containers;
 
     run.phase = GradingRunPhaseEnum.RUN;
     let before: WorkspaceSnapshot | null = null;
@@ -299,7 +327,7 @@ async function record(
     run.errorReason = toGradingErrorReason(err);
     run.errorDetail = detailOf(err);
   } finally {
-    await container?.remove();
+    await containers?.remove();
     if (jobDir) await cleanupWorkspace(jobDir);
     run.durationMs = Date.now() - started;
   }
@@ -325,6 +353,11 @@ async function main() {
     (r) => !filter || recordingKey(r.grader, r.case).includes(filter),
   );
   console.log(`Recording ${selected.length} grading run(s) in Docker...`);
+  await Promise.all(
+    [...new Set(selected.map((r) => platformImageOf(configFor(r.grader))))].map(
+      (image) => ensurePlatformImage(getDocker(), image),
+    ),
+  );
   for (const r of selected) {
     const key = recordingKey(r.grader, r.case);
     process.stdout.write(`- ${key} ... `);
@@ -351,7 +384,9 @@ async function main() {
   console.log(`Saved ${RECORDED_RESULTS_FILE}`);
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+main()
+  .catch((err) => {
+    console.error(err);
+    process.exitCode = 1;
+  })
+  .finally(() => closeBuildLock());

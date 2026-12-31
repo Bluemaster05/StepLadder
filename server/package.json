@@ -31,6 +31,7 @@
     "db:seed:fresh:small": "dotenv -v SEED_PROFILE=small -- mikro-orm schema:fresh --seed --run",
     "db:seed:fresh:medium": "dotenv -v SEED_PROFILE=medium -- mikro-orm schema:fresh --seed --run",
     "db:seed:fresh:large": "dotenv -v SEED_PROFILE=large -- mikro-orm schema:fresh --seed --run",
+    "imports:build": "ts-node -r tsconfig-paths/register src/scripts/build-grader-imports.ts",
     "seed:record": "ts-node -r tsconfig-paths/register src/scripts/record-seed-results.ts",
     "seed:zips": "ts-node -r tsconfig-paths/register src/scripts/build-seed-zips.ts",
     "create:teacher": "ts-node -r tsconfig-paths/register src/scripts/create-teacher.ts",

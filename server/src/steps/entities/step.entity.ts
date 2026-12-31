@@ -10,6 +10,7 @@ import {
 } from '@mikro-orm/decorators/legacy';
 import { Assignment } from '../../assignments/entities/assignment.entity';
 import { GraderConfig } from '../../grader-configs/entities/grader-config.entity';
+import type { GraderCheck } from '../../grader-configs/graderCheck';
 import { GradingType } from '../../grading-type/entities/grading-type.entity';
 import { SubmissionType } from '../../submission-type/entities/submission-type.entity';
 import { Solution } from '../../submissions/entities/solution.entity';
@@ -82,6 +83,13 @@ export class Step {
    */
   @Property({ type: 'text', nullable: true, hidden: true })
   buildCommand?: string | null;
+
+  /**
+   * The grader check this step's grader passed, when it was saved from a lab. With one,
+   * submissions are only graded in containers of their own (see stepGraderState).
+   */
+  @Property({ type: 'json', nullable: true, hidden: true })
+  graderCheck?: GraderCheck | null;
 
   @Enum(() => StepCompletionCriterionEnum)
   completionCriterion: StepCompletionCriterionEnum =

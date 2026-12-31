@@ -223,6 +223,7 @@ describe('Agent access (e2e)', () => {
           'push_grader',
           'create_upload_link',
           'run_samples',
+          'check_grader',
           'get_run_output',
           'start_shell',
           'shell_exec',
@@ -232,6 +233,7 @@ describe('Agent access (e2e)', () => {
         (r) => r.uri,
       );
       expect(resources).toContain('stepladder://docs/pipeline');
+      expect(resources).toContain('stepladder://docs/submission');
       const guide = await call(client, 'get_grading_guide', {
         topic: 'config',
       });
@@ -315,6 +317,36 @@ describe('Agent access (e2e)', () => {
         .fork()
         .findOneOrFail(LabRun, runs.runs[0].runId);
       expect(row.agentName).toBe(tokenName);
+      expect(row.isolated).toBe(true);
+
+      // Asking for one container works, and the check never uses one
+      const together = json<{ runs: { runId: number; isolated: boolean }[] }>(
+        await call(client, 'run_samples', {
+          labId: lab.id,
+          isolated: false,
+          waitSeconds: 0,
+        }),
+      );
+      expect(together.runs[0].isolated).toBe(false);
+      const checking = json<{
+        graderCheck: unknown;
+        runs: { runId: number }[];
+      }>(
+        await call(client, 'check_grader', {
+          labId: lab.id,
+          sampleId: sample.sampleId,
+          waitSeconds: 0,
+        }),
+      );
+      expect(checking.graderCheck).toBeNull();
+      const check = await t.orm.em
+        .fork()
+        .findOneOrFail(LabRun, checking.runs[0].runId);
+      expect(check).toMatchObject({
+        isCheck: true,
+        isolated: true,
+        agentName: tokenName,
+      });
     });
 
     it("can't reach another teacher's lab", async () => {
@@ -652,6 +684,11 @@ describe('Agent access (e2e)', () => {
         .get('/api/agent-docs/llms.txt')
         .expect(200);
       expect(index.text).toContain('/api/agent-docs/pipeline.md');
+      expect(index.text).toContain('/api/agent-docs/submission.md');
+      const guide = await anonymous(t.app)
+        .get('/api/agent-docs/submission.md')
+        .expect(200);
+      expect(guide.text).toContain('Never run, import, compile or load');
       await anonymous(t.app).get('/api/agent-docs/secrets').expect(404);
     });
 

@@ -1,4 +1,4 @@
-import { OptionalProps, type Rel } from '@mikro-orm/core';
+import { type Opt, OptionalProps, type Rel } from '@mikro-orm/core';
 import {
   Entity,
   Enum,
@@ -61,6 +61,10 @@ export class SandboxSession {
   /** The access token's name when a teacher's coding agent started it; null from the web app. */
   @Property({ nullable: true, type: 'text' })
   agentName?: string | null;
+
+  /** Runs the submission in a container of its own; terminals open in the grader's. */
+  @Property({ type: 'boolean', default: false })
+  isolated: boolean & Opt = false;
 
   /** The setup layer's image, when the settings have a setup command. */
   @Property({ nullable: true, type: 'text' })

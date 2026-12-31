@@ -15,6 +15,9 @@ type CapacityRecommendationDto = components['schemas']['CapacityRecommendationDt
 type GraderImageDto = components['schemas']['GraderImageDto'];
 type UpdateGraderLimitsDto = components['schemas']['UpdateGraderLimitsDto'];
 type NetworkAccess = components['schemas']['NetworkAccessEnum'];
+type StepGraderState = components['schemas']['StepGraderStateEnum'];
+type CheckConfirmationDto = components['schemas']['CheckConfirmationDto'];
+type CheckConfirmationsDto = components['schemas']['CheckConfirmationsDto'];
 
 export type {
   GraderConfigResponseDto,
@@ -28,6 +31,9 @@ export type {
   GraderImageDto,
   UpdateGraderLimitsDto,
   NetworkAccess,
+  StepGraderState,
+  CheckConfirmationDto,
+  CheckConfirmationsDto,
 };
 
 export const listGraderConfigs = prefetchable(async (): Promise<ApiResponse<GraderConfigResponseDto[]>> => {
@@ -51,6 +57,17 @@ export const getGraderConfigUsage = prefetchable(async (
     params: { path: { id }, query },
   });
   if (error || !data) return apiFailure(error, 'Could not load grader config usage');
+  return { success: true, data, error: null };
+});
+
+/** Platform admins and viewers: steps graded on a teacher's word about files the check couldn't test. */
+export const listCheckConfirmations = prefetchable(async (query: {
+  search?: string;
+  page?: number;
+  pageSize?: number;
+}): Promise<ApiResponse<CheckConfirmationsDto>> => {
+  const { data, error } = await client.GET('/api/grader-configs/check-confirmations', { params: { query } });
+  if (error || !data) return apiFailure(error, 'Could not load grader confirmations');
   return { success: true, data, error: null };
 });
 

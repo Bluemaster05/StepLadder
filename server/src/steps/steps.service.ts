@@ -56,6 +56,7 @@ import { StepContentTypeEnum } from './enums/stepContentType.enum';
 import { gradesOf, isSolutionComplete } from './step-completion.rule';
 import { GradingStatusEnum } from '../submissions/enums/gradingStatus.enum';
 import { GraderConfigsService } from '../grader-configs/grader-configs.service';
+import type { GraderCheck } from '../grader-configs/graderCheck';
 import { getPlatformSettings } from '../grader-configs/graderConfigStore';
 import { GraderImageBuildsService } from '../grader-images/grader-image-builds.service';
 import { gradingFileSha256 } from '../grader-images/graderImageRows';
@@ -104,6 +105,8 @@ import { MAX_VIEWED_BYTES } from '../common/functions/viewedFile';
 import { GradingRun } from '../grading-runs/entities/grading-run.entity';
 import { GraderFilesDto, UpdateGraderFileDto } from './dto/grader-files.dto';
 import { lockedStepIds } from './lockedSteps';
+import { graderStatesOf } from './stepGraderStates';
+import { StepGraderStateEnum } from '../grader-configs/enums/stepGraderState.enum';
 
 /** A step as sent to the course's teacher and TAs: with what students aren't shown. */
 export type StaffStep = EntityDTO<Step> & {
@@ -112,6 +115,7 @@ export type StaffStep = EntityDTO<Step> & {
   similarityCheckEnabled: boolean;
   similarityBoilerplatePercent: number | null;
   similarityThresholdPercent: number | null;
+  graderState: StepGraderStateEnum | null;
 };
 
 /** A step a student can see is there but can't open yet. */
@@ -126,7 +130,10 @@ export function withoutInstructions(step: Step): LockedStep {
 }
 
 /** Adds the fields the entity hides from serialized responses. */
-export function withStaffFields(step: Step): StaffStep {
+function withStaffFields(
+  step: Step,
+  graderState: StepGraderStateEnum | null,
+): StaffStep {
   return {
     ...wrap(step).toObject(),
     gradingNotes: step.gradingNotes ?? null,
@@ -134,6 +141,7 @@ export function withStaffFields(step: Step): StaffStep {
     similarityCheckEnabled: step.similarityCheckEnabled,
     similarityBoilerplatePercent: step.similarityBoilerplatePercent ?? null,
     similarityThresholdPercent: step.similarityThresholdPercent ?? null,
+    graderState,
   };
 }
 
@@ -207,6 +215,28 @@ export class StepsService {
     private readonly imageBuilds: GraderImageBuildsService,
     private readonly similarityQueue: SimilarityQueueService,
   ) {}
+
+  /** Steps as their course's teacher and TAs get them. */
+  private async staffSteps(steps: Step[]): Promise<StaffStep[]> {
+    // Other steps have no grader to check
+    const graded = steps.filter(
+      (step) =>
+        step.gradingType.type === GradingTypeEnum.AUTOGRADE &&
+        step.gradingFileName,
+    );
+    const states = await graderStatesOf(
+      this.em,
+      graded.map((step) => step.id),
+    );
+    return steps.map((step) =>
+      withStaffFields(step, states.get(step.id) ?? null),
+    );
+  }
+
+  private async staffStep(step: Step): Promise<StaffStep> {
+    const [staffStep] = await this.staffSteps([step]);
+    return staffStep;
+  }
 
   /** The stored grading file's sha256, or null if it can't be read (worked out later). */
   private async gradingFileHash(fileName: string): Promise<string | null> {
@@ -340,7 +370,7 @@ export class StepsService {
       await this.imageBuilds.queueForStep(step.id);
     }
 
-    return withStaffFields(await this.findOne(step.id, user));
+    return this.staffStep(await this.findOne(step.id, user));
   }
 
   /** A step's upload limit can't be more than the platform allows anyone to upload. */
@@ -379,7 +409,7 @@ export class StepsService {
           populate: ['gradingType', 'submissionType'],
         },
       );
-      return steps.map(withStaffFields);
+      return this.staffSteps(steps);
     }
 
     // Return all steps accessible to the user (enrolled students for open assignments)
@@ -449,7 +479,7 @@ export class StepsService {
     const step = await this.findOne(id, user);
     await this.em.populate(step, ['assignment.course']);
     if (await this.assignmentsService.isCourseStaff(step.assignment, user)) {
-      return withStaffFields(step);
+      return this.staffStep(step);
     }
     const locked = await lockedStepIds(this.em, user.id, step.assignment);
     return locked.has(step.id) ? withoutInstructions(step) : step;
@@ -460,6 +490,8 @@ export class StepsService {
     updateStepDto: UpdateStepDto,
     user: JwtPayload,
     file?: Express.Multer.File,
+    /** The check the new grader passed, saved with it. Not something a request can send. */
+    graderCheck?: GraderCheck,
   ) {
     const step = await this.findOne(id, user);
     await this.em.populate(step, ['assignment.course']);
@@ -605,6 +637,8 @@ export class StepsService {
       });
     }
 
+    if (graderCheck) wrap(step).assign({ graderCheck });
+
     await this.em.flush();
     if (replacedFile) await this.removeUnusedGrader(replacedFile);
     // A new grader, config or build command may need a setup or grader image built
@@ -613,7 +647,7 @@ export class StepsService {
     }
     // Only compared again if the new values change what is compared
     this.similarityQueue.queueScan(step.id);
-    return withStaffFields(await this.findOne(step.id, user));
+    return this.staffStep(await this.findOne(step.id, user));
   }
 
   /** A step's stored grader, for the course's teacher and TAs only. */
@@ -731,7 +765,7 @@ export class StepsService {
     }
     await this.removeUnusedGrader(version);
     await this.imageBuilds.queueForStep(id);
-    return withStaffFields(await this.findOne(id, user));
+    return this.staffStep(await this.findOne(id, user));
   }
 
   /** Deletes a replaced grading file, unless another step has it: seeded steps share them. */

@@ -3,5 +3,9 @@
 Dockerfile text eol=lf
 Caddyfile text eol=lf
 deploy/** text eol=lf
+server/grader-tools/** text eol=lf
+server/agent-docs/** text eol=lf
+server/grader-tools/imports/**/*.jar binary
+server/grader-tools/imports/**/*.dll binary
 # Compared byte for byte in tests
 server/src/**/__fixtures__/** -text

@@ -7,6 +7,7 @@ import {
   formatDuration,
   formatGb,
   recommendForSpecs,
+  TYPICAL_GRADER_MEMORY_MB,
   type CalculatorDials,
 } from './capacity';
 import type { GraderLimitsDto, HostResourcesDto } from './types';
@@ -20,7 +21,7 @@ export interface CapacityCalculatorModalProps {
   onClose: () => void;
 }
 
-const GRADER_MEMORY_PRESETS = [512, 1024, 2048];
+const GRADER_MEMORY_PRESETS = [TYPICAL_GRADER_MEMORY_MB, 512, 1024, 2048];
 
 function clampNumber(value: number, min: number, max: number, fallback: number): number {
   if (!Number.isFinite(value)) return fallback;
@@ -45,7 +46,7 @@ export function CapacityCalculatorModal({
 
   const [cpuCores, setCpuCores] = useState(detectedCores);
   const [memoryGb, setMemoryGb] = useState(detectedMemoryGb);
-  const [typicalGraderMemoryMb, setTypicalGraderMemoryMb] = useState(512);
+  const [typicalGraderMemoryMb, setTypicalGraderMemoryMb] = useState(TYPICAL_GRADER_MEMORY_MB);
   const [includeImageBuild, setIncludeImageBuild] = useState(false);
   const [avgRunSeconds, setAvgRunSeconds] = useState(20);
   const [rushStudents, setRushStudents] = useState(30);
@@ -91,7 +92,7 @@ export function CapacityCalculatorModal({
   const resetToServer = () => {
     setCpuCores(detectedCores);
     setMemoryGb(detectedMemoryGb);
-    setTypicalGraderMemoryMb(512);
+    setTypicalGraderMemoryMb(TYPICAL_GRADER_MEMORY_MB);
     setGradingConcurrency(initialDials.gradingConcurrency);
     setSandboxConcurrency(initialDials.sandboxConcurrency);
     setGraderCpuLimit(initialDials.graderCpuLimit);
@@ -221,7 +222,7 @@ export function CapacityCalculatorModal({
                     step={64}
                     value={typicalGraderMemoryMb}
                     onChange={(e) =>
-                      setTypicalGraderMemoryMb(clampNumber(Number(e.target.value), 64, 16384, 512))
+                      setTypicalGraderMemoryMb(clampNumber(Number(e.target.value), 64, 16384, TYPICAL_GRADER_MEMORY_MB))
                     }
                   />
                 </label>

@@ -7,6 +7,7 @@ import {
 import { GradingStatusEnum } from '../../submissions/enums/gradingStatus.enum';
 import { GradingRunTriggerEnum } from '../enums/gradingRunTrigger.enum';
 import { GradingRunPhaseEnum } from '../enums/gradingRunPhase.enum';
+import { StudentNetworkEnum } from '../../grader-configs/enums/studentNetwork.enum';
 import { NetworkAccessEnum } from '../../grader-configs/enums/networkAccess.enum';
 import { ActivityStatusEnum } from '../../submissions/activityLog';
 import { SubmissionTypeEnum } from '../../submission-type/enums/SubmissionType.enum';
@@ -373,6 +374,16 @@ export class GraderConfigSnapshotDto {
   @ApiPropertyOptional({ type: String, nullable: true })
   dockerImages?: string | null;
 
+  @ApiPropertyOptional() shareSubmission?: boolean;
+
+  @ApiPropertyOptional({
+    enum: StudentNetworkEnum,
+    enumName: 'StudentNetworkEnum',
+  })
+  studentNetwork?: StudentNetworkEnum;
+
+  @ApiPropertyOptional() studentMemoryMb?: number;
+
   @ApiPropertyOptional({ type: String, nullable: true })
   setupCommand?: string | null;
 
@@ -504,6 +515,11 @@ export class GradingRunDetailDto extends GradingRunListItemDto {
       'The grader config this run used. Only for the course teacher and platform admins; null for TAs and for runs from before configs.',
   })
   configSnapshot!: GraderConfigSnapshotDto | null;
+
+  @ApiProperty({
+    description: 'The submission ran in a container of its own',
+  })
+  isolated!: boolean;
 
   @ApiProperty({
     description:

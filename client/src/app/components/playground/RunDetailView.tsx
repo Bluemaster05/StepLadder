@@ -8,11 +8,13 @@ import { useFrameThemeStyle } from '@/app/components/grading-runs/useFrameThemeS
 import { RUN_PHASE_LABELS, RUN_STATUS_LABELS } from '@/app/components/grading-runs/types';
 import { formatDuration } from '@/app/components/grading-status/types';
 import runStyles from '@/app/components/grading-runs/grading-runs.module.css';
+import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
 import { CheckpointBrowser, type CheckpointBrowserProps } from './CheckpointBrowser';
 import {
   formatScore,
   isLabRunActive,
   labRunActivityLabel,
+  runKindLabel,
   type LabRunDetailDto,
   type LiveRunOutput,
 } from './types';
@@ -48,6 +50,7 @@ export function RunDetailView({
 }: RunDetailViewProps) {
   const frameStyle = useFrameThemeStyle();
   const active = isLabRunActive(run);
+  const kind = runKindLabel(run);
   const snapshot = run.configSnapshot;
   const waitingText = 'Waiting for output...';
   const missedExpected = expectedScore !== null && run.score !== null && run.score !== expectedScore;
@@ -60,6 +63,7 @@ export function RunDetailView({
           {active ? labRunActivityLabel(run) : `${run.sampleName} · run #${run.id}`}
           {run.agentName && ` · started by agent "${run.agentName}"`}
         </span>
+        {kind && <span className={configStyles.tag}>{kind}</span>}
         {actions && <div className={runStyles.detailActions}>{actions}</div>}
       </div>
 

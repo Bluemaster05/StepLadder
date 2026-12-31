@@ -10,6 +10,7 @@
 !server/tsconfig.build.json
 !server/src
 !server/agent-docs
+!server/grader-tools
 !client/package.json
 !client/yarn.lock
 !client/.yarnrc.yml

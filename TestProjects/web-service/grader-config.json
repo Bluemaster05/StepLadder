@@ -1,0 +1,26 @@
+{
+  "format": "stepladder-grader-config",
+  "version": 1,
+  "config": {
+    "name": "TestProjects: Web service",
+    "description": "Starts the student's server in its own container and calls it on localhost.",
+    "notes": "Step setup\n- Submission type: File upload. Grading: Autograde. Points: 10.\n- Grader file: zip the contents of TestProjects/web-service/teacher (grade.mts).\n- No build command.\n\nStudents submit a zip containing server.js, which listens on port 3000.\nExpected: students/full-pass 10, students/half-pass 5, students/fail 0.",
+    "image": "node:24-trixie",
+    "networkAccess": "NONE",
+    "inputFilePath": "grader/input.json",
+    "outputFilePath": "results/out.json",
+    "reportFilePath": null,
+    "studentDir": "submission",
+    "graderDir": "grader",
+    "textAnswerFileName": "answer.txt",
+    "workingDir": ".",
+    "unwrapSingleFolder": true,
+    "recordActivity": false,
+    "recordFileOpens": false,
+    "timeoutSeconds": 60,
+    "memoryMb": 512,
+    "setupCommand": null,
+    "command": "node grader/grade.mts grader/input.json",
+    "studentNetwork": "GRADER"
+  }
+}

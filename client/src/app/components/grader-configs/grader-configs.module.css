@@ -235,6 +235,12 @@ label.button:focus-within {
   vertical-align: middle;
 }
 
+.usageTag {
+  display: block;
+  width: fit-content;
+  margin: 4px 0 0;
+}
+
 .tagWarning {
   color: var(--color-grading-error);
   border-color: var(--color-grading-error);
@@ -441,6 +447,37 @@ label.button:focus-within {
 
 .usageLink {
   color: var(--color-text);
+}
+
+/* ---------- Grader check confirmations ---------- */
+
+.confirmations {
+  margin-top: 24px;
+}
+
+.searchSkeleton {
+  max-width: 360px;
+  margin-bottom: 12px;
+}
+
+.confirmationList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+}
+
+.confirmationList li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.confirmationFiles {
+  font-size: 12px;
+  overflow-wrap: anywhere;
 }
 
 /* ---------- Setup and grader images ---------- */

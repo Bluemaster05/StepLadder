@@ -9,7 +9,8 @@ import type {
   GraderLimitsDto,
 } from '@/app/components/grader-configs/types';
 import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
-import { LAB_TABS, labDraftProblems, labNameProblem, type LabDraft, type LabDto } from './types';
+import { GraderCheckPanel } from './GraderCheckPanel';
+import { LAB_TABS, labDraftProblems, labNameProblem, plural, type LabDraft, type LabDto } from './types';
 import styles from './playground.module.css';
 
 export interface LabConfigViewProps {
@@ -30,6 +31,14 @@ export interface LabConfigViewProps {
   onUploadGrader: (file: File) => void;
   uploadingGrader: boolean;
   graderUrl: string | null;
+
+  onCheck: (sampleId: number) => void;
+  checking: boolean;
+  /** A run or check request is on its way. */
+  starting: boolean;
+  onConfirmCheck: () => void;
+  confirmingCheck: boolean;
+  runHref: (runId: number) => string;
 
   /** Save the settings as a new config. */
   onSaveAsConfig: (name: string) => void;
@@ -181,6 +190,19 @@ export function LabConfigView(props: LabConfigViewProps) {
             </div>
           </section>
 
+          <GraderCheckPanel
+            lab={lab}
+            draft={draft}
+            limits={limits}
+            blocked={blocked || props.saving || props.uploadingGrader}
+            onCheck={props.onCheck}
+            checking={props.checking}
+            starting={props.starting}
+            onConfirm={props.onConfirmCheck}
+            confirming={props.confirmingCheck}
+            runHref={props.runHref}
+          />
+
           <section className={configStyles.panel} aria-labelledby="save-config-title">
             <h2 id="save-config-title" className={configStyles.sectionTitle}>
               Apply to a step
@@ -239,6 +261,13 @@ export function LabConfigView(props: LabConfigViewProps) {
                 >
                   Update {lab.sourceConfigName}
                 </button>
+                {lab.sourceConfigCheckedStepCount > 0 && (
+                  <p className={`${configStyles.hint} ${styles.noMargin}`}>
+                    {/* COPY-AUDIT: claude-opus */}
+                    New submissions to {plural(lab.sourceConfigCheckedStepCount, 'checked step')} using it wait until
+                    the grader passes the check again.
+                  </p>
+                )}
               </div>
             )}
           </section>

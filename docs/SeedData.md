@@ -45,7 +45,7 @@ these but `base`, for trying similarity checks on every kind of class. See
 Seeded submissions already have their results: scores, feedback, stdout/stderr, reports,
 activity logs and the full grading-run history. **You don't need the worker, Redis or
 Docker to see them.** These results are real: they were produced by running each
-grader and submission through the app's grading container (see
+grader and submission through the app's grading containers (see
 [Changing the fixtures](#changing-the-fixtures)).
 
 The grader and submission zips are also written to storage, so live actions work too:
@@ -224,17 +224,20 @@ These need the API, the worker, Redis and Docker running.
 
 1. **Re-run errors after a grader fix.** Log in as `rivera` and re-run Nora's and Sam's
    Stacks Lab submissions (or use "re-run failed"). They grade 20/20 and 10/20.
-2. **Fix a broken grader.** Log in as `chen`, replace Code Style Check's grading file with
-   `storage/seed-zips/graders/js-warmup.zip`, then re-run Rosa's and Uma's submissions.
-3. **Upload a missing grader.** Log in as `rivera` and give Intro to Programming → Loops
-   Practice the grader `graders/py-basics.zip`. Then submit
-   `submissions/py-basics/partial.zip` as `priya`.
+2. **Fix a broken grader.** Log in as `chen` and make a lab in the playground with
+   `storage/seed-zips/graders/js-warmup.zip` and the sample `submissions/js-warmup/perfect.zip`.
+   Run the grader check on it, save the lab to Code Style Check, then re-run Rosa's and Uma's
+   submissions.
+3. **Upload a missing grader.** Log in as `rivera` and do the same with `graders/py-basics.zip`,
+   the "Python grader (report)" config and `submissions/py-basics/perfect.zip`. Save it to Intro to
+   Programming → Loops Practice, then submit `submissions/py-basics/partial.zip` as `priya`.
 4. **Submit any case yourself.** As `emma`, upload anything from
    `storage/seed-zips/submissions/js-warmup/` to the warm-up (e.g. `corrupt.zip` for an
    unpacking error) or `http-api/infinite-loop.zip` to REST API Basics for a timeout.
-5. **Build a grader image.** As `dakota`, add an autograded file-upload step that uses the
-   "Python + pytest (setup image)" config and the grader `graders/ds-stack-pytest.zip`, with
-   the build command `python3 -m py_compile grade.py tests/test_stack.py`.
+5. **Build a grader image.** As `dakota`, make a lab that uses the "Python + pytest (setup
+   image)" config and the grader `graders/ds-stack-pytest.zip`, with the build command
+   `python3 -m py_compile grade.py tests/test_stack.py`. Run the grader check on
+   `submissions/ds-stack/perfect.zip` and save the lab to a new step.
    Saving queues the setup image (pytest, installed with internet) and the grader image;
    follow them on the config's Image panel. Then submit
    `submissions/ds-stack/partial.zip` as `student`: it grades 2/4 with no network, and a
@@ -270,6 +273,11 @@ grading; nothing grades them automatically.
 Seed graders write `breakdown: { earned, possible }` to `out.json` next to `score`, so
 the seeder can rescale a recorded result to any step's points. The app ignores the
 extra field.
+
+These graders run student code through `submission`, in a container of its own, so their steps
+are seeded with a grader check that passed (`isolated: true` in `GRADERS`). A grader file uploaded
+to a step without that check runs in one container, where `submission` doesn't exist.
+`text-answer` and `output-broken` have no check, so their steps show "Needs conversion".
 
 ### Changing the fixtures
 

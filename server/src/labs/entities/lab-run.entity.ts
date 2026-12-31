@@ -1,4 +1,4 @@
-import { OptionalProps, type Rel } from '@mikro-orm/core';
+import { type Opt, OptionalProps, type Rel } from '@mikro-orm/core';
 import {
   Entity,
   Enum,
@@ -74,6 +74,14 @@ export class LabRun {
   /** The access token's name when a teacher's coding agent started it; null from the web app. */
   @Property({ nullable: true, type: 'text' })
   agentName?: string | null;
+
+  /** The submission ran in a container of its own (see submissions/gradingPair.ts). */
+  @Property({ type: 'boolean', default: false })
+  isolated: boolean & Opt = false;
+
+  /** A grader check; its result goes on the lab. Always isolated. */
+  @Property({ type: 'boolean', default: false })
+  isCheck: boolean & Opt = false;
 
   @Property({ nullable: true, type: 'text' })
   imageTag?: string | null;

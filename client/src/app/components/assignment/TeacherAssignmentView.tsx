@@ -18,6 +18,8 @@ import {
   StepsEmptyState,
 } from './StepsListParts';
 import { StepCard, StepEditButton, StepStatusPill } from './StepCard';
+import { GRADER_STATE_LABELS } from '@/app/components/grader-configs/types';
+import { PLAYGROUND_PATH } from '@/app/components/playground/types';
 import { StaffStepBody } from './StaffStepBody';
 import {
   assignmentCourseLabels,
@@ -230,14 +232,24 @@ export function TeacherAssignmentView({
                   meta={staffStepMeta(step, overview)}
                   isDraft={Boolean(step.isDraft)}
                   status={
-                    step.isDraft ? (
-                      <StepStatusPill
-                        status={{
-                          label: toFinish > 0 ? `Draft · ${toFinish} to finish` : 'Draft · ready to publish',
-                          variant: toFinish > 0 ? 'plain' : 'active',
-                        }}
-                      />
-                    ) : undefined
+                    <>
+                      {step.graderState && step.graderState !== 'READY' && !archived && (
+                        <StepStatusPill
+                          status={{
+                            label: GRADER_STATE_LABELS[step.graderState],
+                            variant: step.graderState === 'WAITING' ? 'error' : 'active',
+                          }}
+                        />
+                      )}
+                      {step.isDraft && (
+                        <StepStatusPill
+                          status={{
+                            label: toFinish > 0 ? `Draft · ${toFinish} to finish` : 'Draft · ready to publish',
+                            variant: toFinish > 0 ? 'plain' : 'active',
+                          }}
+                        />
+                      )}
+                    </>
                   }
                   headerActions={
                     archived ? undefined : (
@@ -251,6 +263,7 @@ export function TeacherAssignmentView({
                     attachments={stepAttachments(step.id)}
                     readOnly={archived}
                     onBrowseFiles={onBrowseFiles}
+                    playgroundHref={PLAYGROUND_PATH}
                   />
                 </StepCard>
               );

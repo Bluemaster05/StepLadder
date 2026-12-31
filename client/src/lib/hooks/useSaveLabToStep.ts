@@ -13,6 +13,7 @@ import {
   type SavedLabToStepDto,
 } from '@/lib/api/labs.api';
 import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
+import { labCheckStatus } from '@/app/components/playground/types';
 import type {
   SaveToStepConfigMode,
   SaveToStepForm,
@@ -205,6 +206,7 @@ export function useSaveLabToStep(
     hasBuildCommand: !!lab?.buildCommand,
     graderName: lab?.graderOriginalName ?? 'grader.zip',
     hasGrader,
+    hasPassedCheck: labCheckStatus(lab?.graderCheck ?? null) === 'PASSED',
     courses: targets?.courses ?? [],
     configs: targets?.configs ?? [],
     assignments,

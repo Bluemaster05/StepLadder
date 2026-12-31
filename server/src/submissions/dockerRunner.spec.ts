@@ -39,6 +39,7 @@ const h = vi.hoisted(() => {
     exec: vi.fn<(options: Docker.ExecCreateOptions) => Promise<FakeExec>>(),
     kill: vi.fn<() => Promise<void>>(),
     remove: vi.fn<(options: { force: boolean }) => Promise<void>>(),
+    restart: vi.fn<(options: { t: number }) => Promise<void>>(),
     inspect: vi.fn<() => Promise<{ State: { Running: boolean } }>>(),
   };
   const docker = {
@@ -534,6 +535,113 @@ describe('GradingContainer.start', () => {
       'Failed to remove grading container',
       expect.stringContaining('remove failed'),
     );
+  });
+});
+
+describe('GradingContainer.start for a pair', () => {
+  const socketVolume = 'pair-volume';
+  const startStudent = (
+    files: Partial<JobFiles> = {},
+    networkFrom: string | null = null,
+  ) =>
+    GradingContainer.start(makeFiles(files), makeConfig(), undefined, {
+      pair: { role: 'student', socketVolume, networkFrom },
+    });
+
+  it('gives the grader container the socket, the command and the imports, read-only', async () => {
+    await GradingContainer.start(makeFiles(), makeConfig(), undefined, {
+      pair: {
+        role: 'grader',
+        socketVolume,
+        commandFile: '/tmp/submission',
+        importsDir: '/tmp/imports',
+      },
+    });
+
+    expect(hostConfig().Binds).toEqual(
+      expect.arrayContaining([
+        'pair-volume:/stepladder:ro,nocopy',
+        '/tmp/submission:/usr/local/bin/submission:ro',
+        '/tmp/imports:/opt/stepladder/imports:ro',
+        `${path.join('/tmp/imports', 'javascript')}:/node_modules/@stepladder/submission:ro`,
+      ]),
+    );
+    expect(hostConfig().CapAdd).toEqual(['CHOWN', 'DAC_OVERRIDE']);
+    expect(createOptions().Env).toContain(
+      'PYTHONPATH=/opt/stepladder/imports/python',
+    );
+  });
+
+  it('mounts the submission alone in the student container', async () => {
+    await startStudent();
+
+    expect(hostConfig().Binds).toEqual([
+      'pair-volume:/stepladder-helper/socket:nocopy',
+      '/data/submissions/student-7.zip:/grading-files/student.zip:ro',
+    ]);
+    expect(hostConfig().Tmpfs).toMatchObject({
+      '/stepladder-helper': expect.stringContaining('mode=0700') as string,
+    });
+  });
+
+  it("mounts a text answer without the rest of the job's folder", async () => {
+    await startStudent({ studentZip: null, hasTextAnswer: true });
+
+    expect(hostConfig().Binds?.[0]).toBe(
+      `${path.join('/tmp/submission-7', 'answer.txt')}:/grading-files/answer.txt:ro`,
+    );
+    expect(hostConfig().Binds).toHaveLength(2);
+  });
+
+  it('runs the helper, with only what it needs, and an init to reap for it', async () => {
+    await startStudent();
+
+    const { Entrypoint, Cmd, Env } = createOptions();
+    expect(Env).toEqual(['HOME=/tmp']);
+    expect(Entrypoint).toEqual(['python3']);
+    // Isolated: root must not import a module the student left lying around
+    expect(Cmd?.slice(0, 3)).toEqual(['-I', '-S', '-c']);
+    expect(JSON.parse(Cmd?.at(-1) ?? '')).toMatchObject({
+      uid: 1000,
+      gid: 1000,
+      defaultDir: '/workspace/student',
+      lifetimeSeconds: 225,
+    });
+    expect(hostConfig()).toMatchObject({
+      Init: true,
+      ReadonlyRootfs: true,
+      CapDrop: ['ALL'],
+      CapAdd: ['CHOWN', 'DAC_OVERRIDE', 'SETUID', 'SETGID', 'KILL'],
+      SecurityOpt: ['no-new-privileges'],
+    });
+  });
+
+  it.each([
+    [null, 'none'],
+    ['grader-id', 'container:grader-id'],
+  ])('with network from %s uses %s', async (networkFrom, mode) => {
+    await startStudent({}, networkFrom);
+    expect(hostConfig().NetworkMode).toBe(mode);
+  });
+
+  it('prepares the student workspace without the grader', async () => {
+    const container = await startStudent();
+    await container.prepare();
+
+    const args: unknown = JSON.parse(execOptions().Cmd?.at(-1) ?? '');
+    expect(args).toMatchObject({ graderZip: null, inputFrom: null });
+  });
+
+  it('fails with a message for the student when the helper never answers', async () => {
+    const container = await startStudent();
+    scriptExecs({ exitCode: 1, stderr: 'Connection refused' });
+
+    const failed = await container.waitForHelper().catch((err: unknown) => err);
+    expect(failed).toBeInstanceOf(GradingError);
+    expect(failed).toMatchObject({
+      message: 'The container for the submission did not start',
+      cause: new Error('Connection refused'),
+    });
   });
 });
 
