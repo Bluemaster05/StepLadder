@@ -27,6 +27,34 @@ function endpoint(path) {
   return path.split('?')[0].replace(/\/\d+(?=\/|$)/g, '/:id');
 }
 
+const BOUNDARY = '----stepladder-load-test';
+const ascii = (text) => Uint8Array.from(text, (c) => c.charCodeAt(0));
+
+/** A form with its file last, as browsers send it. k6 itself sends fields in random order, and
+ * the API refuses a submission whose file comes before step_id. */
+function multipart(body) {
+  const isFile = (v) => typeof v === 'object' && v !== null && 'content_type' in v;
+  const names = Object.keys(body).sort((a, b) => isFile(body[a]) - isFile(body[b]));
+  const parts = names.flatMap((name) => {
+    const value = body[name];
+    const head = `--${BOUNDARY}\r\nContent-Disposition: form-data; name="${name}"`;
+    if (!isFile(value)) return [ascii(`${head}\r\n\r\n${value}\r\n`)];
+    return [
+      ascii(`${head}; filename="${value.filename}"\r\nContent-Type: ${value.content_type}\r\n\r\n`),
+      new Uint8Array(value.data),
+      ascii('\r\n'),
+    ];
+  });
+  parts.push(ascii(`--${BOUNDARY}--\r\n`));
+  const whole = new Uint8Array(parts.reduce((size, part) => size + part.length, 0));
+  let at = 0;
+  for (const part of parts) {
+    whole.set(part, at);
+    at += part.length;
+  }
+  return whole.buffer;
+}
+
 export class Browser {
   constructor() {
     this.loadedAssets = false;
@@ -56,9 +84,9 @@ export class Browser {
     if (!check(csrf, 'GET /api/auth/csrf-token')) return null;
     const headers = { 'X-CSRF-Token': csrf.json('token') };
     const isForm = body !== null && Object.values(body).some((v) => typeof v === 'object' && v !== null && 'content_type' in v);
-    if (!isForm) headers['Content-Type'] = 'application/json';
+    headers['Content-Type'] = isForm ? `multipart/form-data; boundary=${BOUNDARY}` : 'application/json';
     const name = `${method} ${endpoint(path)}`;
-    const res = http.request(method, `${BASE}${path}`, isForm ? body : JSON.stringify(body || {}), this.params(name, kind, { headers }));
+    const res = http.request(method, `${BASE}${path}`, isForm ? multipart(body) : JSON.stringify(body || {}), this.params(name, kind, { headers }));
     this.shellAt = 0;
     return check(res, name) ? res : null;
   }

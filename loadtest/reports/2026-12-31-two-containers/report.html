@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two containers load test</title>
+<style>
+:root { color-scheme: light; --page: #ffffff; --ink: #191919; --muted-ink: #666666; --grid: #e6e6e6; --c1: #257de0; --c2: #f47230; --c3: #9a9a9a; --tip: #ffffff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]):not(.light) { color-scheme: dark; --page: #191919; --ink: #efefef; --muted-ink: #9c9c9c; --grid: #333333; --c1: #338ced; --c2: #e76624; --c3: #7d7d7d; --tip: #262626; } }
+:root[data-theme="dark"], :root.dark { color-scheme: dark; --page: #191919; --ink: #efefef; --muted-ink: #9c9c9c; --grid: #333333; --c1: #338ced; --c2: #e76624; --c3: #7d7d7d; --tip: #262626; }
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--ink); font: 14px/1.45 var(--font-sans, system-ui, sans-serif); }
+section { margin: 0 0 40px; }
+h2 { font-size: 18px; margin: 0 0 4px; }
+section > p { margin: 0 0 16px; color: var(--muted-ink); max-width: 70ch; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 28px 24px; }
+.wide { grid-column: 1 / -1; }
+figure { margin: 0; min-width: 0; }
+figcaption { font-weight: 600; }
+.note { color: var(--muted-ink); font-size: 12px; margin-top: 4px; }
+.legend { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 12px; color: var(--muted-ink); margin: 2px 0 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; }
+svg { display: block; width: 100%; overflow: visible; }
+svg text { fill: var(--muted-ink); font-size: 11px; font-family: inherit; }
+svg text.value { fill: var(--ink); font-variant-numeric: tabular-nums; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+th, td { padding: 5px 10px 5px 0; text-align: right; border-bottom: 1px solid var(--grid); }
+th { color: var(--muted-ink); font-weight: 500; vertical-align: bottom; white-space: normal; min-width: 58px; }
+th:first-child, td:first-child { text-align: left; }
+#tip { position: absolute; pointer-events: none; background: var(--tip); border: 1px solid var(--grid); border-radius: 6px; padding: 6px 9px; font-size: 12px; box-shadow: 0 2px 10px rgb(0 0 0 / .15); opacity: 0; z-index: 2; max-width: 240px; }
+#tip b { display: block; }
+#tip i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; }
+</style>
+</head>
+<body>
+<main id="main"></main>
+<div id="tip" role="status"></div>
+<script>
+const DATA = {"sections":[{"title":"Everybody hands in at once","text":"The hardest moment for the server. Time from the first submission to the last grade. Lower is better.","charts":[{"kind":"bars","title":"60 students, mixed labs","note":"Middle of 3 tests each.","groups":[["4 slots",[57.0,64.0,54.0]],["6 slots",[46.0,54.0,44.0]],["8 slots",[42.0,48.0,42.0]]],"series":["One container","Two containers","December 28"],"unit":" s","wide":false,"refs":[]},{"kind":"bars","title":"150 students, mixed labs","note":"Average of 2 tests each.","groups":[["4 slots",[132.0,156.0,132.0]],["6 slots",[104.0,122.0,102.0]],["8 slots",[96.0,113.0,91.0]]],"series":["One container","Two containers","December 28"],"unit":" s","wide":false,"refs":[]},{"kind":"bars","title":"24 Docker labs","note":"One test each.","groups":[["4 slots",[101.0,101.0,97.0]],["8 slots",[73.0,73.0,72.0]]],"series":["One container","Two containers","December 28"],"unit":" s","wide":false,"refs":[]},{"kind":"bars","title":"20 CryoERP projects","note":"One test each.","groups":[["4 slots",[134.0,131.0,136.0]],["6 slots",[95.0,93.0,94.0]],["8 slots",[93.0,98.0,100.0]]],"series":["One container","Two containers","December 28"],"unit":" s","wide":false,"refs":[]},{"kind":"bars","title":"150 students: longest wait to start","note":"No load: none.","groups":[["4 slots",[104.0,128.0,105.0]],["6 slots",[76.0,96.0,73.0]],["8 slots",[66.0,78.0,59.0]]],"series":["One container","Two containers","December 28"],"unit":" s","wide":false,"refs":[]}]},{"title":"One submission on its own","text":"The no-load baseline: an idle server, one submission at a time.","charts":[{"kind":"bars","title":"Time in the grader","note":"Middle of 10 runs. The TestProjects labs weren't tested on December 28.","groups":[["Node (small)",[0.41,1.03,0.43]],["Python (small)",[0.45,0.91,0.44]],["TestProjects Python",[0.57,1.53,null]],["TestProjects TypeScript",[2.9,3.63,null]],["C compile",[4.28,5.49,4.33]],["Docker + Postgres",[12.05,12.4,12.14]],["TestProjects Go",[13.33,13.85,null]],["CryoERP",[22.21,21.15,22.25]]],"series":["One container","Two containers","December 28"],"unit":" s","wide":true,"refs":[]}]},{"title":"A normal class","text":"Students read, write code and hand in at their own pace for 10 minutes while professors grade. 40 students is the expected peak.","charts":[{"kind":"bars","title":"Typical wait before grading starts","note":"No load: none.","groups":[["40 students, 4 slots",[0.0,0.0,0.0]],["40 students, 6 slots",[0.0,0.0,0.0]],["120 students, 4 slots",[56.0,67.0,62.0]],["120 students, 6 slots",[10.0,10.0,9.0]],["600 students, 4 slots",[295.0,373.0,251.0]],["600 students, 6 slots",[218.0,214.0,179.0]]],"series":["One container","Two containers","December 28"],"unit":" s","wide":false,"refs":[]},{"kind":"bars","title":"Longest wait before grading starts","note":"No load: none.","groups":[["40 students, 4 slots",[16.0,13.0,11.0]],["40 students, 6 slots",[10.0,0.0,0.0]],["120 students, 4 slots",[104.0,90.0,94.0]],["120 students, 6 slots",[37.0,36.0,28.0]],["600 students, 4 slots",[406.0,445.0,374.0]],["600 students, 6 slots",[293.0,276.0,255.0]]],"series":["One container","Two containers","December 28"],"unit":" s","wide":false,"refs":[]},{"kind":"bars","title":"Page data, slowest 5%","note":"6 slots.","groups":[["Idle server",[40.0,35.0,41.0]],["40 students",[38.0,33.0,36.0]],["120 students",[39.0,39.0,38.0]],["600 students",[66.0,62.0,57.0]]],"series":["One container","Two containers","December 28"],"unit":" ms","wide":false,"refs":[]},{"kind":"bars","title":"Uploads, slowest 5%","note":"6 slots.","groups":[["Idle server",[60.0,57.0,53.0]],["40 students",[65.0,73.0,50.0]],["120 students",[182.0,173.0,126.0]],["600 students",[335.0,291.0,272.0]]],"series":["One container","Two containers","December 28"],"unit":" ms","wide":false,"refs":[]},{"kind":"bars","title":"CPU, average","note":"6 slots.","groups":[["Idle server",[2.0,2.0,2.0]],["40 students",[31.0,34.0,30.0]],["120 students",[71.0,78.0,76.0]],["600 students",[81.0,84.0,81.0]]],"series":["One container","Two containers","December 28"],"unit":"%","wide":false,"refs":[]},{"kind":"bars","title":"Most memory used by graders and shells","note":"6 slots. The server has 16 GB.","groups":[["Idle server",[0.1,0.2,0.1]],["40 students",[1.5,1.3,1.4]],["120 students",[1.7,1.6,1.8]],["600 students",[1.6,1.5,1.5]]],"series":["One container","Two containers","December 28"],"unit":" GB","wide":false,"refs":[]},{"kind":"lines","title":"600 students, 6 slots: submissions waiting in line","note":"","series":[{"name":"One container","color":1,"data":[[0.11,0.0],[0.34,0.0],[0.57,0.0],[0.79,0.0],[1.02,0.0],[1.24,4.7],[1.47,20.2],[1.7,26.7],[1.92,40.0],[2.15,62.3],[2.37,69.7],[2.6,78.3],[2.83,98.7],[3.05,107.3],[3.28,124.1],[3.5,147.0],[3.73,169.6],[3.96,169.9],[4.18,183.0],[4.41,193.3],[4.63,211.3],[4.86,218.3],[5.09,232.4],[5.31,245.4],[5.54,248.7],[5.76,245.9],[5.99,256.3],[6.22,259.9],[6.44,264.0],[6.67,266.7],[6.89,273.0],[7.12,282.0],[7.35,291.4],[7.57,292.0],[7.8,300.9],[8.02,303.0],[8.25,299.7],[8.48,306.0],[8.7,300.8],[8.93,304.3],[9.15,310.9],[9.38,316.3],[9.61,322.7],[9.83,324.6],[10.06,324.9],[10.28,321.3],[10.51,317.0],[10.74,329.2],[10.96,334.0],[11.19,326.0],[11.41,325.3],[11.64,311.0],[11.87,294.3],[12.09,279.3],[12.32,265.9],[12.54,247.0],[12.77,232.2],[13.0,217.6],[13.22,204.4],[13.45,189.0],[13.67,172.0],[13.9,157.3],[14.13,134.9],[14.35,108.0],[14.58,83.7],[14.8,70.0],[15.03,59.7],[15.26,39.9],[15.48,14.9],[15.71,0.0]]},{"name":"Two containers","color":2,"data":[[0.11,0.0],[0.34,0.0],[0.56,0.0],[0.79,0.0],[1.01,0.3],[1.24,18.5],[1.46,33.7],[1.68,59.0],[1.91,88.7],[2.13,119.1],[2.36,130.4],[2.58,147.7],[2.81,155.0],[3.03,170.0],[3.26,189.1],[3.48,202.1],[3.71,209.3],[3.93,207.1],[4.16,216.6],[4.38,225.3],[4.61,227.8],[4.83,233.7],[5.05,232.4],[5.28,248.0],[5.5,262.0],[5.73,272.3],[5.95,279.6],[6.18,288.7],[6.4,291.6],[6.63,297.4],[6.85,301.9],[7.08,300.5],[7.3,303.0],[7.53,306.4],[7.75,309.1],[7.97,309.0],[8.2,312.7],[8.42,309.9],[8.65,314.3],[8.87,318.2],[9.1,313.6],[9.32,313.0],[9.55,312.6],[9.77,309.3],[10.0,309.1],[10.22,303.7],[10.45,303.3],[10.67,303.3],[10.89,299.9],[11.12,300.4],[11.34,300.2],[11.57,291.1],[11.79,264.0],[12.02,246.0],[12.24,232.2],[12.47,216.4],[12.69,196.7],[12.92,177.1],[13.14,157.0],[13.37,147.9],[13.59,130.7],[13.82,120.1],[14.04,108.2],[14.26,91.1],[14.49,76.3],[14.71,58.3],[14.94,40.0],[15.16,28.0],[15.39,3.1],[15.61,0.0],[15.84,0.0]]},{"name":"December 28","color":3,"data":[[0.11,0.0],[0.34,0.0],[0.57,0.0],[0.79,0.0],[1.02,0.0],[1.25,3.7],[1.48,23.7],[1.7,35.4],[1.93,51.7],[2.16,75.7],[2.38,106.7],[2.61,122.0],[2.84,137.3],[3.07,159.4],[3.29,160.7],[3.52,166.0],[3.75,178.0],[3.97,197.9],[4.2,214.4],[4.43,213.7],[4.66,215.7],[4.88,224.0],[5.11,219.0],[5.34,224.9],[5.56,229.4],[5.79,233.1],[6.02,249.4],[6.25,247.2],[6.47,242.9],[6.7,238.1],[6.93,252.0],[7.15,268.0],[7.38,279.7],[7.61,284.1],[7.84,292.0],[8.06,297.3],[8.29,308.7],[8.52,309.2],[8.74,308.1],[8.97,312.3],[9.2,315.0],[9.43,322.0],[9.65,330.9],[9.88,336.2],[10.11,337.3],[10.33,340.4],[10.56,337.1],[10.79,333.0],[11.02,315.7],[11.24,299.1],[11.47,268.7],[11.7,249.7],[11.92,240.4],[12.15,225.3],[12.38,206.7],[12.61,183.6],[12.83,161.0],[13.06,129.0],[13.29,117.0],[13.51,105.5],[13.74,88.0],[13.97,76.4],[14.2,48.4],[14.42,38.1],[14.65,22.0],[14.88,7.0],[15.1,0.6],[15.33,0.0],[15.56,0.0],[15.79,0.0]]}],"x":"Minutes into the test","y":"","refs":[],"wide":true,"points":false,"log":false}]},{"title":"Playground and shells","text":"Professors testing graders and working in a shell.","charts":[{"kind":"bars","title":"60 playground runs at once: typical wait","note":"","groups":[["Idle server",[0.0,0.0,0.0]],["2 slots",[5.1,11.5,4.2]],["4 slots",[2.2,5.0,0.7]]],"series":["One container","Two containers","December 28"],"unit":" s","wide":false,"refs":[]},{"kind":"bars","title":"Time to open a shell","note":"","groups":[["Idle server",[1.5,1.5,1.5]],["6 idle",[1.5,1.5,1.5]],["6 at full CPU",[1.5,1.5,1.5]],["14 with Docker",[18.9,19.6,20.5]]],"series":["One container","Two containers","December 28"],"unit":" s","wide":false,"refs":[]},{"kind":"bars","title":"Typing lag, slowest 5%","note":"","groups":[["Idle server",[3.0,2.0,2.0]],["6 idle",[3.0,3.0,3.0]],["6 at full CPU",[16.0,20.0,17.0]],["14 with Docker",[5.0,4.0,3.0]]],"series":["One container","Two containers","December 28"],"unit":" ms","wide":false,"refs":[]}]},{"title":"The website alone","text":"No grading, so containers don't matter here. This shows what else changed in the app since December 28.","charts":[{"kind":"lines","title":"Requests answered a second","note":"","series":[{"name":"One container","color":1,"data":[[400,121.2],[800,235.9],[1600,314.9],[2400,306.8],[3200,317.4],[4000,323.7],[6000,328.0]]},{"name":"Two containers","color":2,"data":[[400,120.5],[800,236.2],[1600,327.0],[2400,319.9],[3200,321.8],[4000,323.6],[6000,333.0]]},{"name":"December 28","color":3,"data":[[400,121.6],[800,238.7],[1600,349.6],[2400,341.4],[3200,339.3],[4000,342.3],[6000,357.5]]}],"x":"People reading at once","y":"","refs":[],"wide":false,"points":true,"log":false},{"kind":"lines","title":"Page data, slowest 5%","note":"No load: 0.04 s.","series":[{"name":"One container","color":1,"data":[[400,0.04],[800,0.07],[1600,2.44],[2400,5.55],[3200,8.35],[4000,11.26],[6000,18.73]]},{"name":"Two containers","color":2,"data":[[400,0.04],[800,0.06],[1600,2.17],[2400,5.19],[3200,8.32],[4000,11.17],[6000,18.74]]},{"name":"December 28","color":3,"data":[[400,0.04],[800,0.07],[1600,1.95],[2400,4.81],[3200,7.71],[4000,10.49],[6000,17.48]]}],"x":"People reading at once","y":" s","refs":[],"wide":false,"points":true,"log":false}]},{"title":"Until it breaks","text":"Up to 1,500 students at twice normal speed, 14 professors, 14 shells filling memory and constant playground runs, with 8 grading slots.","charts":[{"kind":"bars","title":"Submissions","note":"","groups":[["Graded",[1555,1285,1553]],["Still in line at the end",[339,491,384]]],"series":["One container","Two containers","December 28"],"unit":"","wide":false,"refs":[]},{"kind":"lines","title":"Submissions waiting in line","note":"","series":[{"name":"One container","color":1,"data":[[0.19,0.0],[0.58,0.2],[0.97,12.5],[1.36,17.7],[1.74,25.5],[2.13,47.8],[2.52,74.7],[2.9,112.5],[3.29,149.2],[3.68,197.0],[4.07,237.3],[4.45,277.8],[4.84,337.1],[5.23,379.0],[5.62,416.6],[6.0,455.0],[6.39,495.0],[6.78,531.2],[7.16,568.3],[7.55,606.2],[7.94,623.6],[8.33,656.6],[8.71,693.8],[9.1,718.6],[9.49,750.2],[9.88,749.3],[10.26,765.7],[10.65,812.5],[11.04,828.4],[11.42,845.4],[11.81,886.6],[12.2,955.8],[12.59,1004.2],[12.97,1064.4],[13.36,1127.5],[13.75,1182.1],[14.14,1205.5],[14.52,1220.0],[14.91,1235.7],[15.3,1239.3],[15.68,1251.8],[16.07,1257.8],[16.46,1244.7],[16.85,1212.0],[17.23,1183.8],[17.62,1146.7],[18.01,1116.5],[18.39,1086.1],[18.78,1054.7],[19.17,1025.6],[19.56,999.0],[19.94,976.2],[20.33,949.9],[20.72,919.6],[21.11,882.4],[21.49,853.2],[21.88,817.5],[22.27,788.6],[22.65,759.7],[23.04,726.7],[23.43,681.2],[23.82,643.9],[24.2,605.8],[24.59,571.8],[24.98,530.3],[25.37,476.8],[25.75,438.4],[26.14,388.2],[26.53,360.5],[26.91,0.0],[27.3,0.0]]},{"name":"Two containers","color":2,"data":[[0.19,0.0],[0.58,0.8],[0.96,18.3],[1.35,29.6],[1.73,40.6],[2.12,53.1],[2.5,72.1],[2.89,95.8],[3.27,125.8],[3.66,163.1],[4.05,224.8],[4.43,268.2],[4.82,331.2],[5.2,375.5],[5.59,411.7],[5.97,453.1],[6.36,491.2],[6.74,538.2],[7.13,576.1],[7.51,598.7],[7.9,640.5],[8.28,680.2],[8.67,719.6],[9.05,753.2],[9.44,796.5],[9.82,824.5],[10.21,845.3],[10.59,885.6],[10.98,904.8],[11.36,930.8],[11.75,950.9],[12.14,987.8],[12.52,1019.3],[12.91,1072.8],[13.29,1142.5],[13.68,1194.5],[14.06,1213.2],[14.45,1243.0],[14.83,1251.9],[15.22,1252.9],[15.6,1261.9],[15.99,1257.8],[16.37,1270.5],[16.76,1239.6],[17.14,1212.2],[17.53,1187.6],[17.91,1163.2],[18.3,1142.9],[18.68,1118.4],[19.07,1091.2],[19.45,1058.9],[19.84,1029.8],[20.23,992.2],[20.61,957.7],[21.0,936.8],[21.38,909.3],[21.77,869.3],[22.15,837.6],[22.54,805.2],[22.92,778.0],[23.31,743.5],[23.69,709.3],[24.08,677.7],[24.46,652.4],[24.85,629.4],[25.23,603.9],[25.62,573.0],[26.0,551.2],[26.39,513.2],[26.77,124.3]]},{"name":"December 28","color":3,"data":[[0.19,0.0],[0.58,0.0],[0.97,8.8],[1.35,26.7],[1.74,50.8],[2.13,90.1],[2.51,133.1],[2.9,172.0],[3.29,230.1],[3.68,287.1],[4.06,346.3],[4.45,377.5],[4.84,403.9],[5.22,446.7],[5.61,480.8],[6.0,520.4],[6.38,566.8],[6.77,615.9],[7.16,661.4],[7.54,685.6],[7.93,722.8],[8.32,748.1],[8.7,771.1],[9.09,793.0],[9.48,817.6],[9.87,845.4],[10.25,871.4],[10.64,905.8],[11.03,963.2],[11.41,992.0],[11.8,1027.6],[12.19,1081.1],[12.57,1135.8],[12.96,1180.9],[13.35,1250.6],[13.73,1279.3],[14.12,1296.4],[14.51,1300.3],[14.89,1297.9],[15.28,1297.3],[15.67,1306.7],[16.06,1305.1],[16.44,1307.8],[16.83,1288.2],[17.22,1256.6],[17.6,1225.9],[17.99,1183.2],[18.38,1146.8],[18.76,1111.2],[19.15,1076.7],[19.54,1048.6],[19.92,1010.7],[20.31,966.7],[20.7,933.4],[21.08,895.3],[21.47,868.0],[21.86,822.6],[22.25,789.1],[22.63,770.2],[23.02,751.5],[23.41,718.2],[23.79,674.8],[24.18,624.5],[24.57,587.5],[24.95,551.3],[25.34,511.2],[25.73,487.4],[26.11,452.5],[26.5,411.4],[26.89,35.6],[27.27,0.0]]}],"x":"Minutes into the test","y":"","refs":[],"wide":false,"points":false,"log":false},{"kind":"lines","title":"Page data, slowest 5%","note":"","series":[{"name":"One container","color":1,"data":[[0.12,0.0],[0.35,0.0],[0.59,0.1],[0.82,0.1],[1.06,1.3],[1.3,2.8],[1.53,5.3],[1.77,8.0],[2.0,10.2],[2.24,10.8],[2.48,6.9],[2.71,2.7],[2.95,2.8],[3.18,5.4],[3.42,7.6],[3.65,7.7],[3.89,6.7],[4.12,4.0],[4.36,3.8],[4.6,3.9],[4.83,3.2],[5.07,3.7],[5.3,5.7],[5.54,6.1],[5.78,5.0],[6.01,5.5],[6.25,6.0],[6.48,5.5],[6.72,6.3],[6.95,6.8],[7.19,6.6],[7.42,4.2],[7.66,6.4],[7.9,8.5],[8.13,10.6],[8.37,13.9],[8.6,12.9],[8.84,13.0],[9.07,13.4],[9.31,10.7],[9.55,10.1],[9.78,12.2],[10.02,15.4],[10.25,16.3],[10.49,15.2],[10.72,15.5],[10.96,16.6],[11.2,16.9],[11.43,19.3],[11.67,19.1],[11.9,14.8],[12.14,15.1],[12.38,13.9],[12.61,11.3],[12.85,10.6],[13.08,10.4],[13.32,10.4],[13.55,9.9],[13.79,9.3],[14.03,8.1],[14.26,7.6],[14.5,12.6],[14.73,7.4],[14.97,6.2],[15.2,7.8],[15.44,5.7],[15.68,5.3],[15.91,5.5],[16.15,5.5],[16.38,7.0],[16.62,0.1]]},{"name":"Two containers","color":2,"data":[[0.12,0.0],[0.35,0.0],[0.59,0.1],[0.82,0.1],[1.06,1.4],[1.3,2.5],[1.53,4.9],[1.77,6.6],[2.0,9.0],[2.24,9.2],[2.48,11.2],[2.71,10.8],[2.95,7.5],[3.18,7.0],[3.42,7.1],[3.65,7.2],[3.89,6.6],[4.12,6.1],[4.36,7.4],[4.6,5.0],[4.83,4.7],[5.07,5.1],[5.3,7.1],[5.54,7.3],[5.78,6.9],[6.01,5.5],[6.25,5.6],[6.48,5.8],[6.72,7.4],[6.95,8.2],[7.19,9.6],[7.42,9.8],[7.66,8.4],[7.9,7.1],[8.13,7.2],[8.37,6.8],[8.6,9.5],[8.84,11.4],[9.07,13.7],[9.31,12.3],[9.55,9.7],[9.78,10.3],[10.02,10.9],[10.25,9.6],[10.49,11.4],[10.72,13.8],[10.96,16.1],[11.2,17.7],[11.43,18.3],[11.67,18.1],[11.9,17.7],[12.14,13.4],[12.38,12.5],[12.61,11.4],[12.85,8.9],[13.08,7.3],[13.32,6.9],[13.55,6.2],[13.79,6.2],[14.03,6.7],[14.26,6.7],[14.5,6.2],[14.73,5.5],[14.97,5.4],[15.2,5.4],[15.44,4.8],[15.68,5.8],[15.91,5.2],[16.15,3.2],[16.38,3.8],[16.62,0.1]]},{"name":"December 28","color":3,"data":[[0.12,0.0],[0.35,0.0],[0.59,0.1],[0.82,0.1],[1.06,1.0],[1.3,2.2],[1.53,1.8],[1.77,0.7],[2.0,2.2],[2.24,4.5],[2.48,3.3],[2.71,0.7],[2.95,0.7],[3.18,1.0],[3.42,0.4],[3.65,0.5],[3.89,0.8],[4.12,0.6],[4.36,0.9],[4.6,1.4],[4.83,3.1],[5.07,5.4],[5.3,3.7],[5.54,2.0],[5.78,1.3],[6.01,0.9],[6.25,2.4],[6.48,3.0],[6.72,2.6],[6.95,3.2],[7.19,2.8],[7.42,3.3],[7.66,4.9],[7.9,6.2],[8.13,5.4],[8.37,5.6],[8.6,6.6],[8.84,7.2],[9.07,8.1],[9.31,9.0],[9.55,8.8],[9.78,9.5],[10.02,8.7],[10.25,6.3],[10.49,8.0],[10.72,8.1],[10.96,8.8],[11.2,8.6],[11.43,7.7],[11.67,7.8],[11.9,7.6],[12.14,7.1],[12.38,6.6],[12.61,5.4],[12.85,5.2],[13.08,6.0],[13.32,3.3],[13.55,2.2],[13.79,2.5],[14.03,2.5],[14.26,2.6],[14.5,2.8],[14.73,2.7],[14.97,2.9],[15.2,2.8],[15.44,2.4],[15.68,2.8],[15.91,2.5],[16.15,2.3],[16.38,0.7],[16.62,0.1]]}],"x":"Minutes into the test","y":" s","refs":[],"wide":false,"points":false,"log":false},{"kind":"lines","title":"Free memory","note":"","series":[{"name":"One container","color":1,"data":[[0.19,12.7],[0.58,12.2],[0.97,10.3],[1.36,10.2],[1.74,9.3],[2.13,8.8],[2.52,7.7],[2.9,9.1],[3.29,9.4],[3.68,9.1],[4.07,9.4],[4.45,9.6],[4.84,10.0],[5.23,9.7],[5.62,9.9],[6.0,9.8],[6.39,9.7],[6.78,9.9],[7.16,10.3],[7.55,10.6],[7.94,10.1],[8.33,9.7],[8.71,10.3],[9.1,10.3],[9.49,10.7],[9.88,10.5],[10.26,9.7],[10.65,10.2],[11.04,10.2],[11.42,10.2],[11.81,10.3],[12.2,10.5],[12.59,10.1],[12.97,10.3],[13.36,11.0],[13.75,11.5],[14.14,10.6],[14.52,10.6],[14.91,11.4],[15.3,11.5],[15.68,11.6],[16.07,11.8],[16.46,11.7],[16.85,11.5],[17.23,11.3],[17.62,11.6],[18.01,11.6],[18.39,12.2],[18.78,11.9],[19.17,11.6],[19.56,11.9],[19.94,11.9],[20.33,11.9],[20.72,12.2],[21.11,11.8],[21.49,12.1],[21.88,12.0],[22.27,12.2],[22.65,12.2],[23.04,12.4],[23.43,12.3],[23.82,12.4],[24.2,12.4],[24.59,12.1],[24.98,12.4],[25.37,12.2],[25.75,12.1],[26.14,12.2],[26.53,11.8],[26.91,12.3],[27.3,12.9]]},{"name":"Two containers","color":2,"data":[[0.19,12.6],[0.58,11.4],[0.96,10.6],[1.35,10.1],[1.73,9.4],[2.12,9.5],[2.5,7.3],[2.89,9.1],[3.27,9.1],[3.66,9.0],[4.05,8.9],[4.43,9.3],[4.82,9.1],[5.2,9.2],[5.59,9.6],[5.97,9.6],[6.36,9.8],[6.74,9.9],[7.13,10.0],[7.51,10.2],[7.9,10.3],[8.28,10.5],[8.67,10.1],[9.05,9.5],[9.44,10.0],[9.82,10.1],[10.21,10.6],[10.59,10.1],[10.98,10.0],[11.36,10.0],[11.75,10.0],[12.14,10.2],[12.52,10.6],[12.91,10.7],[13.29,11.5],[13.68,11.5],[14.06,10.7],[14.45,11.2],[14.83,11.4],[15.22,11.3],[15.6,11.5],[15.99,11.3],[16.37,11.6],[16.76,11.5],[17.14,11.6],[17.53,11.3],[17.91,11.7],[18.3,11.9],[18.68,11.6],[19.07,11.6],[19.45,11.9],[19.84,11.6],[20.23,11.9],[20.61,11.8],[21.0,12.1],[21.38,12.2],[21.77,12.4],[22.15,12.1],[22.54,12.0],[22.92,11.9],[23.31,12.2],[23.69,12.5],[24.08,12.5],[24.46,12.2],[24.85,11.9],[25.23,12.1],[25.62,12.2],[26.0,12.4],[26.39,12.2],[26.77,12.5]]},{"name":"December 28","color":3,"data":[[0.19,12.9],[0.58,12.1],[0.97,10.3],[1.35,9.7],[1.74,9.4],[2.13,7.7],[2.51,8.7],[2.9,8.6],[3.29,9.0],[3.68,9.2],[4.06,9.4],[4.45,9.7],[4.84,8.8],[5.22,9.1],[5.61,9.5],[6.0,10.3],[6.38,9.7],[6.77,9.7],[7.16,9.9],[7.54,10.0],[7.93,9.8],[8.32,9.7],[8.7,9.6],[9.09,9.5],[9.48,9.2],[9.87,9.5],[10.25,10.2],[10.64,9.7],[11.03,10.0],[11.41,10.0],[11.8,10.2],[12.19,9.9],[12.57,9.5],[12.96,10.2],[13.35,10.7],[13.73,10.6],[14.12,10.7],[14.51,10.7],[14.89,10.4],[15.28,10.6],[15.67,10.8],[16.06,10.9],[16.44,11.0],[16.83,11.4],[17.22,11.4],[17.6,11.7],[17.99,11.4],[18.38,11.3],[18.76,11.9],[19.15,11.5],[19.54,11.7],[19.92,11.6],[20.31,12.0],[20.7,11.7],[21.08,12.1],[21.47,12.2],[21.86,12.3],[22.25,11.9],[22.63,12.1],[23.02,12.0],[23.41,12.0],[23.79,12.2],[24.18,12.2],[24.57,12.0],[24.95,12.1],[25.34,12.1],[25.73,12.2],[26.11,12.3],[26.5,12.2],[26.89,12.3],[27.27,12.8]]}],"x":"Minutes into the test","y":" GB","refs":[],"wide":false,"points":false,"log":false}]}],"table":[["sweep-gc4-cpu1.5, one","4 / 2 / 1.5 / 6",60,0,0,0.9,19.0,34.0,238.0,1256.0,44.0,29.0,12.4],["sweep-gc4-cpu1.5, two","4 / 2 / 1.5 / 6",60,0,0,1.0,20.0,48.0,78.0,397.0,52.0,31.0,12.5],["sweep-gc4-cpu1.5, Dec 28","4 / 2 / 1.5 / 6",60,0,0,0.9,27.0,40.0,113.0,506.0,48.0,31.0,12.4],["sweep-gc6-cpu1.5, one","6 / 2 / 1.5 / 6",60,0,0,0.8,6.0,22.0,598.0,2334.0,54.0,36.0,12.5],["sweep-gc6-cpu1.5, two","6 / 2 / 1.5 / 6",60,0,0,0.9,15.0,28.0,146.0,871.0,58.0,35.0,12.4],["sweep-gc6-cpu1.5, Dec 28","6 / 2 / 1.5 / 6",60,0,0,0.8,7.0,24.0,297.0,964.0,55.0,36.0,12.3],["sweep-gc8-cpu1.5, one","8 / 2 / 1.5 / 6",60,0,0,0.7,6.0,18.0,303.0,1579.0,61.0,40.0,12.3],["sweep-gc8-cpu1.5, two","8 / 2 / 1.5 / 6",60,0,0,0.8,15.0,24.0,231.0,1718.0,59.0,35.0,12.3],["sweep-gc8-cpu1.5, Dec 28","8 / 2 / 1.5 / 6",60,0,0,0.7,1.0,21.0,726.0,1992.0,58.0,38.0,12.2],["repeat1-gc8-cpu1.5, one","8 / 2 / 1.5 / 6",60,0,0,0.7,4.0,18.0,393.0,1832.0,61.0,40.0,12.2],["repeat1-gc8-cpu1.5, two","8 / 2 / 1.5 / 6",60,0,0,0.8,7.0,23.0,633.0,2759.0,66.0,39.0,12.1],["repeat1-gc8-cpu1.5, Dec 28","8 / 2 / 1.5 / 6",60,0,0,0.7,5.0,15.0,621.0,2240.0,58.0,38.0,12.2],["repeat1-gc4-cpu1.5, one","4 / 2 / 1.5 / 6",60,0,0,1.0,22.0,39.0,94.0,572.0,45.0,29.0,12.4],["repeat1-gc4-cpu1.5, two","4 / 2 / 1.5 / 6",60,0,0,1.1,23.0,48.0,85.0,525.0,50.0,29.0,12.5],["repeat1-gc4-cpu1.5, Dec 28","4 / 2 / 1.5 / 6",60,0,0,1.0,13.0,36.0,78.0,443.0,46.0,30.0,12.4],["repeat1-gc6-cpu1.5, one","6 / 2 / 1.5 / 6",60,0,0,0.7,10.0,20.0,153.0,851.0,56.0,37.0,12.4],["repeat1-gc6-cpu1.5, two","6 / 2 / 1.5 / 6",60,0,0,0.9,15.0,30.0,75.0,506.0,61.0,36.0,12.2],["repeat1-gc6-cpu1.5, Dec 28","6 / 2 / 1.5 / 6",60,0,0,0.7,13.0,24.0,292.0,1026.0,58.0,38.0,12.2],["repeat2-gc6-cpu1.5, one","6 / 2 / 1.5 / 6",60,0,0,0.8,8.0,24.0,160.0,964.0,53.0,34.0,12.4],["repeat2-gc6-cpu1.5, two","6 / 2 / 1.5 / 6",60,0,0,0.9,19.0,30.0,96.0,870.0,59.0,35.0,12.2],["repeat2-gc6-cpu1.5, Dec 28","6 / 2 / 1.5 / 6",60,0,0,0.7,11.0,26.0,362.0,1860.0,56.0,36.0,12.1],["repeat2-gc8-cpu1.5, one","8 / 2 / 1.5 / 6",60,0,0,0.7,2.0,18.0,616.0,1883.0,59.0,38.0,12.2],["repeat2-gc8-cpu1.5, two","8 / 2 / 1.5 / 6",60,0,0,0.8,16.0,25.0,334.0,2049.0,64.0,37.0,11.9],["repeat2-gc8-cpu1.5, Dec 28","8 / 2 / 1.5 / 6",60,0,0,0.7,3.0,17.0,558.0,1870.0,54.0,35.0,12.1],["repeat2-gc4-cpu1.5, one","4 / 2 / 1.5 / 6",60,0,0,1.0,20.0,36.0,154.0,821.0,47.0,30.0,12.4],["repeat2-gc4-cpu1.5, two","4 / 2 / 1.5 / 6",60,0,0,1.1,25.0,42.0,78.0,368.0,49.0,29.0,12.3],["repeat2-gc4-cpu1.5, Dec 28","4 / 2 / 1.5 / 6",60,0,0,0.9,16.0,39.0,78.0,411.0,46.0,30.0,12.3],["big-gc4-cpu1.5, one","4 / 2 / 1.5 / 6",150,0,0,2.2,54.0,105.0,1565.0,5550.0,52.0,34.0,12.3],["big-gc4-cpu1.5, two","4 / 2 / 1.5 / 6",150,0,0,2.6,49.0,127.0,1542.0,5054.0,55.0,32.0,12.1],["big-gc4-cpu1.5, Dec 28","4 / 2 / 1.5 / 6",150,0,0,2.2,65.0,105.0,1184.0,5235.0,54.0,35.0,11.8],["big-gc8-cpu1.5, one","8 / 2 / 1.5 / 6",150,0,0,1.7,35.0,68.0,1756.0,6564.0,67.0,44.0,12.0],["big-gc8-cpu1.5, two","8 / 2 / 1.5 / 6",150,0,0,1.9,30.0,79.0,1885.0,7193.0,73.0,42.0,12.0],["big-gc8-cpu1.5, Dec 28","8 / 2 / 1.5 / 6",150,0,0,1.5,34.0,61.0,1966.0,5132.0,71.0,47.0,11.6],["big-gc6-cpu1.5, one","6 / 2 / 1.5 / 6",150,0,0,1.8,40.0,76.0,1568.0,4880.0,63.0,42.0,12.2],["big-gc6-cpu1.5, two","6 / 2 / 1.5 / 6",150,0,0,2.0,35.0,99.0,1631.0,6529.0,67.0,40.0,12.1],["big-gc6-cpu1.5, Dec 28","6 / 2 / 1.5 / 6",150,0,0,1.7,36.0,71.0,1489.0,4851.0,66.0,43.0,11.9],["bigrepeat-gc6-cpu1.5, one","6 / 2 / 1.5 / 6",150,0,0,1.7,39.0,76.0,1869.0,6088.0,64.0,42.0,12.1],["bigrepeat-gc6-cpu1.5, two","6 / 2 / 1.5 / 6",150,0,0,2.1,43.0,94.0,1755.0,6036.0,69.0,40.0,12.0],["bigrepeat-gc6-cpu1.5, Dec 28","6 / 2 / 1.5 / 6",150,0,0,1.7,30.0,75.0,1747.0,4946.0,63.0,42.0,11.8],["bigrepeat-gc8-cpu1.5, one","8 / 2 / 1.5 / 6",150,0,0,1.6,31.0,64.0,1735.0,5806.0,70.0,45.0,12.1],["bigrepeat-gc8-cpu1.5, two","8 / 2 / 1.5 / 6",150,0,0,1.9,37.0,77.0,2359.0,9931.0,73.0,42.0,11.6],["bigrepeat-gc8-cpu1.5, Dec 28","8 / 2 / 1.5 / 6",150,0,0,1.5,27.0,58.0,1934.0,5942.0,70.0,46.0,11.3],["bigrepeat-gc4-cpu1.5, one","4 / 2 / 1.5 / 6",150,0,0,2.2,38.0,102.0,1722.0,6682.0,53.0,34.0,12.3],["bigrepeat-gc4-cpu1.5, two","4 / 2 / 1.5 / 6",150,0,0,2.6,56.0,128.0,1209.0,5057.0,56.0,33.0,12.0],["bigrepeat-gc4-cpu1.5, Dec 28","4 / 2 / 1.5 / 6",150,0,0,2.2,52.0,105.0,1513.0,4482.0,52.0,34.0,11.7],["big-gc6-cpu2, one","6 / 2 / 2 / 6",150,0,0,1.6,31.0,73.0,2120.0,6573.0,65.0,43.0,12.3],["big-gc6-cpu2, two","6 / 2 / 2 / 6",150,0,0,2.0,52.0,92.0,1333.0,4928.0,68.0,40.0,12.1],["big-gc6-cpu2, Dec 28","6 / 2 / 2 / 6",150,0,0,1.7,31.0,70.0,1763.0,7118.0,65.0,43.0,11.9],["docker-gc4, one","4 / 2 / 1.5 / 6",24,0,0,1.7,42.0,77.0,31.0,497.0,38.0,41.0,12.3],["docker-gc4, two","4 / 2 / 1.5 / 6",24,0,0,1.7,48.0,78.0,27.0,411.0,39.0,41.0,12.2],["docker-gc4, Dec 28","4 / 2 / 1.5 / 6",24,0,0,1.6,42.0,72.0,31.0,185.0,39.0,42.0,12.2],["docker-gc8, one","8 / 2 / 1.5 / 6",24,0,0,1.2,21.0,43.0,35.0,376.0,48.0,52.0,12.0],["docker-gc8, two","8 / 2 / 1.5 / 6",24,0,0,1.2,20.0,43.0,31.0,498.0,52.0,57.0,11.6],["docker-gc8, Dec 28","8 / 2 / 1.5 / 6",24,0,0,1.2,17.0,41.0,35.0,388.0,49.0,54.0,12.1],["cryoerp-gc4-cpu1.5, one","4 / 2 / 1.5 / 6",20,0,0,2.2,62.0,102.0,32.0,205.0,55.0,1.0,11.2],["cryoerp-gc4-cpu1.5, two","4 / 2 / 1.5 / 6",20,0,0,2.2,39.0,99.0,28.0,65.0,56.0,1.0,11.2],["cryoerp-gc4-cpu1.5, Dec 28","4 / 2 / 1.5 / 6",20,0,0,2.3,43.0,105.0,36.0,75.0,54.0,1.0,11.3],["cryoerp-gc6-cpu1.5, one","6 / 2 / 1.5 / 6",20,0,0,1.6,42.0,63.0,38.0,125.0,74.0,1.0,10.9],["cryoerp-gc6-cpu1.5, two","6 / 2 / 1.5 / 6",20,0,0,1.5,22.0,62.0,34.0,244.0,74.0,2.0,10.7],["cryoerp-gc6-cpu1.5, Dec 28","6 / 2 / 1.5 / 6",20,0,0,1.6,21.0,64.0,37.0,101.0,76.0,1.0,10.5],["cryoerp-gc8-cpu1.5, one","8 / 2 / 1.5 / 6",20,0,0,1.6,25.0,51.0,43.0,107.0,73.0,1.0,10.3],["cryoerp-gc8-cpu1.5, two","8 / 2 / 1.5 / 6",20,0,0,1.6,26.0,51.0,32.0,109.0,67.0,1.0,10.2],["cryoerp-gc8-cpu1.5, Dec 28","8 / 2 / 1.5 / 6",20,0,0,1.7,25.0,50.0,46.0,242.0,71.0,1.0,10.0],["playground-sc2, one","4 / 2 / 1.5 / 6",0,0,0,null,null,null,14.0,null,27.0,8.0,13.0],["playground-sc2, two","4 / 2 / 1.5 / 6",0,0,0,null,null,null,17.0,null,29.0,10.0,12.7],["playground-sc2, Dec 28","4 / 2 / 1.5 / 6",0,0,0,null,null,null,14.0,null,26.0,10.0,12.8],["playground-sc4, one","4 / 4 / 1.5 / 6",0,0,0,null,null,null,16.0,null,37.0,13.0,12.9],["playground-sc4, two","4 / 4 / 1.5 / 6",0,0,0,null,null,null,13.0,null,50.0,15.0,12.7],["playground-sc4, Dec 28","4 / 4 / 1.5 / 6",0,0,0,null,null,null,15.0,null,33.0,12.0,12.8],["realistic-more, one","6 / 3 / 2 / 6",99,0,0,10.6,0.0,10.0,38.0,65.0,31.0,4.0,11.1],["realistic-more, two","6 / 3 / 2 / 6",105,0,0,11.1,0.0,0.0,33.0,73.0,34.0,3.0,11.2],["realistic-more, Dec 28","6 / 3 / 2 / 6",101,0,0,10.4,0.0,0.0,36.0,50.0,30.0,4.0,11.4],["realistic-recommended, one","4 / 2 / 1.5 / 6",110,0,0,10.7,0.0,16.0,36.0,89.0,35.0,3.0,11.3],["realistic-recommended, two","4 / 2 / 1.5 / 6",103,0,0,10.9,0.0,13.0,32.0,66.0,36.0,5.0,11.1],["realistic-recommended, Dec 28","4 / 2 / 1.5 / 6",82,0,0,11.0,0.0,11.0,33.0,41.0,31.0,3.0,11.2],["heavy-more, one","6 / 3 / 2 / 6",489,0,0,10.7,10.0,37.0,39.0,182.0,71.0,25.0,10.7],["heavy-more, two","6 / 3 / 2 / 6",496,0,0,10.4,10.0,36.0,39.0,173.0,78.0,21.0,10.7],["heavy-more, Dec 28","6 / 3 / 2 / 6",509,0,0,10.7,9.0,28.0,38.0,126.0,76.0,22.0,10.5],["heavy-recommended, one","4 / 2 / 1.5 / 6",384,0,0,12.3,56.0,104.0,30.0,107.0,57.0,15.0,11.2],["heavy-recommended, two","4 / 2 / 1.5 / 6",371,0,0,11.4,67.0,90.0,28.0,94.0,59.0,17.0,11.0],["heavy-recommended, Dec 28","4 / 2 / 1.5 / 6",398,0,0,11.7,62.0,94.0,29.0,109.0,56.0,16.0,11.2],["verylarge-more, one","6 / 3 / 2 / 6",984,1,0,14.9,218.0,293.0,66.0,335.0,81.0,41.0,10.9],["verylarge-more, two","6 / 3 / 2 / 6",978,0,0,14.9,214.0,276.0,62.0,291.0,84.0,31.0,10.8],["verylarge-more, Dec 28","6 / 3 / 2 / 6",1038,0,0,15.0,179.0,255.0,57.0,272.0,81.0,40.0,10.9],["verylarge-recommended, one","4 / 2 / 1.5 / 6",885,0,0,17.4,295.0,406.0,49.0,248.0,69.0,31.0,11.2],["verylarge-recommended, two","4 / 2 / 1.5 / 6",876,0,0,17.9,373.0,445.0,45.0,243.0,72.0,26.0,11.0],["verylarge-recommended, Dec 28","4 / 2 / 1.5 / 6",950,0,0,16.9,251.0,374.0,41.0,234.0,68.0,32.0,11.2],["baseline, one","4 / 2 / 1.5 / 6",20,0,0,2.9,0.0,0.0,40.0,60.0,2.0,1.0,12.8],["baseline, two","4 / 2 / 1.5 / 6",20,0,0,3.0,0.0,0.0,35.0,57.0,2.0,1.0,12.3],["baseline, Dec 28","4 / 2 / 1.5 / 6",20,0,0,2.9,0.0,0.0,41.0,53.0,2.0,1.0,12.7],["shells6-idle, one","4 / 2 / 1.5 / 6",50,0,0,5.2,0.0,0.0,36.0,95.0,10.0,6.0,12.7],["shells6-idle, two","4 / 2 / 1.5 / 6",61,0,0,5.0,0.0,0.0,32.0,59.0,12.0,6.0,12.3],["shells6-idle, Dec 28","4 / 2 / 1.5 / 6",58,0,0,5.4,0.0,0.0,34.0,51.0,8.0,4.0,12.4],["shells6-cpu, one","4 / 2 / 1.5 / 6",64,0,0,5.6,0.0,0.0,50.0,90.0,55.0,4.0,12.6],["shells6-cpu, two","4 / 2 / 1.5 / 6",57,0,0,5.4,0.0,8.0,48.0,99.0,55.0,6.0,12.1],["shells6-cpu, Dec 28","4 / 2 / 1.5 / 6",53,0,0,5.4,0.0,0.0,45.0,64.0,55.0,5.0,12.5],["shells14-docker-memory, one","4 / 2 / 1.5 / 14",60,0,0,5.6,0.0,0.0,35.0,111.0,19.0,13.0,9.8],["shells14-docker-memory, two","4 / 2 / 1.5 / 14",53,0,0,5.0,0.0,0.0,35.0,178.0,19.0,12.0,8.9],["shells14-docker-memory, Dec 28","4 / 2 / 1.5 / 14",55,0,0,5.2,0.0,0.0,35.0,63.0,20.0,14.0,11.0],["logins, one","4 / 2 / 1.5 / 6",0,0,0,null,null,null,5.0,null,53.0,2.0,12.3],["logins, two","4 / 2 / 1.5 / 6",0,0,0,null,null,null,5.0,null,53.0,2.0,12.2],["logins, Dec 28","4 / 2 / 1.5 / 6",0,0,0,null,null,null,5.0,null,57.0,2.0,12.1],["browse, one","4 / 2 / 1.5 / 6",0,0,0,null,null,null,11100.0,null,31.0,4.0,11.9],["browse, two","4 / 2 / 1.5 / 6",0,0,0,null,null,null,10981.0,null,31.0,4.0,11.8],["browse, Dec 28","4 / 2 / 1.5 / 6",0,0,0,null,null,null,10237.0,null,30.0,4.0,11.2],["break-everything, one","8 / 4 / 2 / 14",1555,1,339,26.4,624.0,810.0,9375.0,36968.0,96.0,27.0,4.9],["break-everything, two","8 / 4 / 2 / 14",1285,0,491,26.4,685.0,874.0,8513.0,36327.0,96.0,27.0,5.5],["break-everything, Dec 28","8 / 4 / 2 / 14",1553,0,384,26.5,664.0,853.0,4821.0,15686.0,95.0,29.0,3.9]]};
+const NS = 'http://www.w3.org/2000/svg';
+const main = document.getElementById('main');
+const tip = document.getElementById('tip');
+const color = (n) => `var(--c${n})`;
+const number = (v) => (Math.abs(v) >= 10000 ? `${Math.round(v / 100) / 10}K` : v.toLocaleString('en-US', { maximumFractionDigits: Math.abs(v) >= 100 ? 0 : 1 }));
+
+function node(tag, attributes = {}, text) {
+  const el = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attributes)) el.setAttribute(k, v);
+  if (text !== undefined) el.textContent = text;
+  return el;
+}
+function html(tag, className, text) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (text !== undefined) el.textContent = text;
+  return el;
+}
+/** Round numbers from 0 to at least `max`. */
+function ticks(max) {
+  if (!(max > 0)) return [0, 1];
+  const raw = max / 4;
+  const power = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * power).find((s) => s >= raw);
+  const list = [];
+  for (let v = 0; v < max + step * 0.999; v += step) list.push(Number(v.toFixed(6)));
+  return list;
+}
+function showTip(event, title, rows) {
+  tip.replaceChildren(html('b', '', title));
+  for (const [c, name, value] of rows) {
+    const row = html('div');
+    const key = html('i');
+    key.style.background = color(c);
+    row.append(key, `${name}: ${value}`);
+    tip.append(row);
+  }
+  tip.style.opacity = 1;
+  const x = Math.min(event.pageX + 12, document.documentElement.scrollWidth - tip.offsetWidth - 8);
+  tip.style.left = `${Math.max(4, x)}px`;
+  tip.style.top = `${event.pageY + 14}px`;
+}
+const hideTip = () => { tip.style.opacity = 0; };
+
+function legend(names) {
+  const el = html('div', 'legend');
+  names.forEach(([name, c, dots]) => {
+    const item = html('span');
+    const key = html('i');
+    key.style.background = color(c);
+    if (dots) key.style.borderRadius = '50%';
+    item.append(key, name);
+    el.append(item);
+  });
+  return el;
+}
+
+function drawLines(box, chart) {
+  const W = box.clientWidth;
+  const H = 210;
+  const left = 44;
+  const bottom = 34;
+  const top = 10;
+  const right = 14;
+  const all = chart.series.flatMap((s) => s.data);
+  const xs = [...new Set(all.map((d) => d[0]))].sort((a, b) => a - b);
+  const x0 = chart.points || chart.series.some((s) => s.dots) ? xs[0] - (xs.at(-1) - xs[0]) * 0.04 : 0;
+  const x1 = xs.at(-1);
+  const yTicks = ticks(Math.max(...all.map((d) => d[1]), ...chart.refs.map((r) => r.value)));
+  const X = (v) => left + ((v - x0) / (x1 - x0 || 1)) * (W - left - right);
+  const Y = (v) => H - bottom - (v / yTicks.at(-1)) * (H - bottom - top);
+  const svg = node('svg', { viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', 'aria-label': chart.title });
+  for (const t of yTicks) {
+    svg.append(node('line', { x1: left, x2: W - right, y1: Y(t), y2: Y(t), stroke: 'var(--grid)' }));
+    svg.append(node('text', { x: left - 6, y: Y(t) + 4, 'text-anchor': 'end' }, number(t)));
+  }
+  const wanted = xs.length <= 9 ? xs : ticks(x1).filter((t) => t <= x1);
+  let lastX = -99;
+  for (const t of wanted) {
+    if (X(t) - lastX < 30) continue;
+    lastX = X(t);
+    svg.append(node('text', { x: X(t), y: H - bottom + 15, 'text-anchor': 'middle' }, number(t)));
+  }
+  svg.append(node('text', { x: (left + W - right) / 2, y: H - 3, 'text-anchor': 'middle' }, chart.x));
+  for (const ref of chart.refs) {
+    svg.append(node('line', { x1: left, x2: W - right, y1: Y(ref.value), y2: Y(ref.value), stroke: 'var(--muted-ink)', 'stroke-width': 1.5 }));
+  }
+  for (const s of chart.series) {
+    if (!s.dots) {
+      const d = s.data.map(([x, y], i) => `${i ? 'L' : 'M'}${X(x)},${Y(y)}`).join('');
+      svg.append(node('path', { d, fill: 'none', stroke: color(s.color), 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+    }
+    if (s.dots || chart.points || s.data.length === 1) {
+      for (const [x, y] of s.data) svg.append(node('circle', { cx: X(x), cy: Y(y), r: 4, fill: color(s.color), stroke: 'var(--page)', 'stroke-width': 2 }));
+    }
+  }
+  const cross = node('line', { y1: top, y2: H - bottom, stroke: 'var(--muted-ink)', opacity: 0 });
+  const hit = node('rect', { x: left, y: 0, width: Math.max(1, W - left - right), height: H, fill: 'transparent' });
+  hit.addEventListener('pointermove', (event) => {
+    const px = ((event.clientX - svg.getBoundingClientRect().left) / svg.getBoundingClientRect().width) * W;
+    const x = xs.reduce((best, v) => (Math.abs(X(v) - px) < Math.abs(X(best) - px) ? v : best));
+    cross.setAttribute('x1', X(x));
+    cross.setAttribute('x2', X(x));
+    cross.setAttribute('opacity', 0.5);
+    const near = (s) => s.data.filter((d) => Math.abs(d[0] - x) <= (x1 - x0) / 60);
+    showTip(event, `${number(x)} ${chart.x.split(' (')[0].toLowerCase()}`, chart.series.flatMap((s) => near(s).slice(0, s.dots ? 9 : 1).map((d) => [s.color, s.name, `${number(d[1])}${chart.y}`])));
+  });
+  hit.addEventListener('pointerleave', () => { cross.setAttribute('opacity', 0); hideTip(); });
+  svg.append(cross, hit);
+  box.replaceChildren(svg);
+}
+
+function drawBars(box, chart) {
+  const W = box.clientWidth;
+  const many = chart.series.length;
+  const thick = many > 1 ? 13 : 18;
+  const band = many * (thick + 2) + 14;
+  const left = Math.min(W * 0.48, 16 + 6.3 * Math.max(...chart.groups.map((g) => g[0].length)));
+  const right = 62;
+  const H = chart.groups.length * band + 4;
+  const max = Math.max(...chart.groups.flatMap((g) => g[1].filter((v) => v !== null)), 0.0001);
+  const svg = node('svg', { viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', 'aria-label': chart.title });
+  svg.append(node('line', { x1: left, x2: left, y1: 0, y2: H, stroke: 'var(--grid)' }));
+  chart.groups.forEach(([label, values], g) => {
+    const top = g * band + 7;
+    svg.append(node('text', { x: left - 8, y: top + (band - 14) / 2 + 3, 'text-anchor': 'end' }, label));
+    values.forEach((v, i) => {
+      const y = top + i * (thick + 2);
+      if (v === null) {
+        svg.append(node('text', { x: left + 6, y: y + thick / 2 + 4 }, 'not tested'));
+        return;
+      }
+      const w = Math.max(v > 0 ? 2 : 0, (v / max) * (W - left - right));
+      const r = Math.min(4, w / 2);
+      svg.append(node('path', { d: `M${left},${y}h${w - r}a${r},${r} 0 0 1 ${r},${r}v${thick - 2 * r}a${r},${r} 0 0 1 ${-r},${r}h${r - w}z`, fill: color(i + 1) }));
+      svg.append(node('text', { class: 'value', x: left + w + 6, y: y + thick / 2 + 4 }, `${number(v)}${chart.unit}`));
+    });
+    const hit = node('rect', { x: 0, y: g * band, width: W, height: band, fill: 'transparent' });
+    hit.addEventListener('pointermove', (event) => showTip(event, label, values.map((v, i) => [i + 1, chart.series[i], v === null ? 'not tested' : `${number(v)}${chart.unit}`])));
+    hit.addEventListener('pointerleave', hideTip);
+    svg.append(hit);
+  });
+  box.replaceChildren(svg);
+}
+
+const redraw = [];
+for (const s of DATA.sections) {
+  const section = html('section');
+  section.append(html('h2', '', s.title), html('p', '', s.text));
+  const grid = html('div', 'grid');
+  for (const chart of s.charts) {
+    const figure = html('figure', chart.wide ? 'wide' : '');
+    figure.append(html('figcaption', '', chart.title));
+    const names = chart.kind === 'lines' ? chart.series.map((x) => [x.name, x.color, x.dots]) : chart.series.map((x, i) => [x, i + 1]);
+    if (names.length > 1) figure.append(legend(names));
+    const box = html('div');
+    figure.append(box);
+    if (chart.note) figure.append(html('div', 'note', chart.note));
+    grid.append(figure);
+    redraw.push(() => (chart.kind === 'lines' ? drawLines : drawBars)(box, chart));
+  }
+  section.append(grid);
+  main.append(section);
+}
+const section = html('section');
+section.append(html('h2', '', 'Every test'), html('p', '', 'Settings are grading slots / playground slots / CPU per grader / shells. Page and upload times are the slowest 5%.'));
+const scroll = html('div', 'scroll');
+const table = html('table');
+const head = html('tr');
+for (const name of ['Test', 'Settings', 'Graded', 'Failed', 'Dropped at end', 'Minutes to grade', 'Typical wait (s)', 'Longest wait (s)', 'Page data (ms)', 'Upload (ms)', 'CPU %', 'Drive %', 'Free memory (GB)']) head.append(html('th', '', name));
+table.append(head);
+for (const row of DATA.table) {
+  const tr = html('tr');
+  row.forEach((v) => tr.append(html('td', '', v === null ? '' : typeof v === 'number' ? number(v) : v)));
+  table.append(tr);
+}
+scroll.append(table);
+section.append(scroll);
+main.append(section);
+
+let width = 0;
+const draw = () => {
+  if (main.clientWidth === width) return;
+  width = main.clientWidth;
+  redraw.forEach((f) => f());
+};
+draw();
+addEventListener('resize', draw);
+</script>
+</body>
+</html>
