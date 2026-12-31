@@ -1,4 +1,5 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty } from '@nestjs/swagger';
+import { PageInfoDto } from '../../common/dto/page.dto';
 import { GradingTypeEnum } from '../../grading-type/enums/gradingType.enum';
 import { StepResponseDto } from '../../steps/dto/step-response.dto';
 import { SubmissionResponseDto } from '../../submissions/dto/submission-response.dto';
@@ -82,10 +83,47 @@ export class GraderQueueTotalsDto {
   @ApiProperty() graded!: number;
 }
 
+/** One student of a course, with how much of their work is graded. */
+export class GraderQueueStudentDto {
+  @ApiProperty() courseId!: number;
+  @ApiProperty() courseTitle!: string;
+  @ApiProperty() studentId!: number;
+  @ApiProperty() studentName!: string;
+  @ApiProperty() studentEmail!: string;
+
+  @ApiProperty({ description: 'Steps whose latest attempt has no grade' })
+  needsGrading!: number;
+
+  @ApiProperty({ description: 'Steps whose latest attempt has a grade' })
+  graded!: number;
+
+  @ApiProperty({
+    description: 'Published steps, and any others the student has work on',
+  })
+  steps!: number;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'When the oldest work without a grade was handed in',
+  })
+  oldestWaitingAt!: string | null;
+}
+
+export class GraderQueueStudentsResponseDto extends PageInfoDto {
+  @ApiProperty({
+    type: [GraderQueueStudentDto],
+    description:
+      'By course, the ones with work to grade first, then by last name',
+  })
+  items!: GraderQueueStudentDto[];
+}
+
 export class GraderQueueStudentStepDto {
   @ApiProperty() stepId!: number;
   @ApiProperty() stepOrder!: number;
   @ApiProperty({ type: String, nullable: true }) stepTitle!: string | null;
+  @ApiProperty() stepPoints!: number;
 
   @ApiProperty({
     type: GraderQueueItemDto,
@@ -95,7 +133,37 @@ export class GraderQueueStudentStepDto {
   item!: GraderQueueItemDto | null;
 }
 
-/** Everything the grader shows for one open row. */
+export class GraderQueueStudentAssignmentDto {
+  @ApiProperty() assignmentId!: number;
+  @ApiProperty() assignmentTitle!: string;
+
+  @ApiProperty({ type: [GraderQueueStudentStepDto] })
+  steps!: GraderQueueStudentStepDto[];
+}
+
+/** One person's work across a course, without what they handed in. */
+export class GraderQueueStudentWorkDto {
+  @ApiProperty() courseId!: number;
+  @ApiProperty() courseTitle!: string;
+  @ApiProperty() studentId!: number;
+  @ApiProperty() studentName!: string;
+  @ApiProperty() studentEmail!: string;
+
+  @ApiProperty({ description: "The course's teacher or a TA" })
+  isStaff!: boolean;
+
+  @ApiProperty({ description: "Only the course's teacher can" })
+  canOverrideGrade!: boolean;
+
+  @ApiProperty({
+    type: [GraderQueueStudentAssignmentDto],
+    description:
+      'By due date. Unpublished assignments and steps are left out unless there is work on them',
+  })
+  assignments!: GraderQueueStudentAssignmentDto[];
+}
+
+/** Everything the grader shows for one step of a student's work. */
 export class GraderQueueDetailDto {
   @ApiProperty({ type: GraderQueueItemDto })
   item!: GraderQueueItemDto;
@@ -111,12 +179,6 @@ export class GraderQueueDetailDto {
     description: "The student's attempts on the step, newest first",
   })
   attempts!: unknown[];
-
-  @ApiProperty({
-    type: [GraderQueueStudentStepDto],
-    description: "Every step of the assignment, with this student's work on it",
-  })
-  studentSteps!: GraderQueueStudentStepDto[];
 }
 
 export class GraderQueueStepCountDto {
@@ -163,11 +225,4 @@ export class GraderQueueResponseDto {
     description: 'Rows matching every filter but the state, for the tabs',
   })
   totals!: GraderQueueTotalsDto;
-
-  @ApiPropertyOptional({
-    type: GraderQueueDetailDto,
-    nullable: true,
-    description: 'The first row opened, when asked for with openFirst',
-  })
-  first?: GraderQueueDetailDto | null;
 }

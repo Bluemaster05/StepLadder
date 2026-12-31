@@ -6,92 +6,61 @@ import {
   skeletonOrder,
   skeletonRows,
 } from '@/app/components/skeleton';
+import assignmentStyles from '@/app/components/assignment/AssignmentPage.module.css';
 import styles from './GraderWorkspace.module.css';
 
-/** The list of submissions on the left. */
-export function QueueSkeleton() {
+/** A student's steps before they are known: an assignment with closed cards. */
+export function StepCardsSkeleton() {
   return (
-    <SkeletonRegion label="Loading submissions...">
-      {skeletonRows(6).map((row) => (
-        <div key={row} className={styles.row} style={skeletonOrder(row)}>
-          <Skeleton variant="circle" width="34px" />
-          <span className={styles.rowText}>
-            <span className={styles.rowName}>
-              <Skeleton width={skeletonLineWidth(row)} />
-            </span>
-            <span className={styles.rowStep}>
-              <Skeleton width={skeletonLineWidth(row + 2)} />
-            </span>
-            <span className={styles.rowMeta}>
-              <Skeleton variant="block" width="64px" height="22px" />
-              <Skeleton width="16ch" />
-            </span>
-          </span>
-        </div>
-      ))}
-    </SkeletonRegion>
-  );
-}
-
-/** A label with buttons under it: the student's steps, or their attempts. */
-function HistorySkeleton({ chips }: { chips: number }) {
-  return (
-    <div className={styles.historyBlock}>
-      <p className={styles.eyebrow}>
-        <Skeleton width="14ch" />
-      </p>
-      <div className={styles.chips}>
-        {skeletonRows(chips).map((chip) => (
-          <Skeleton key={chip} variant="block" width="96px" height="46px" />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/** A submission's steps and attempts, with the grading panel beside the one shown. */
-export function AttemptSkeleton() {
-  return (
-    <SkeletonRegion label="Loading attempts...">
-      <HistorySkeleton chips={3} />
-      <HistorySkeleton chips={1} />
-      <div className={styles.detailBody}>
-        <div className={styles.attemptColumn}>
-          <Skeleton width="24ch" />
-          <Skeleton variant="block" width="100%" height="240px" />
-          <Skeleton width="70%" />
-          <Skeleton width="54%" />
-        </div>
-        <div className={styles.attemptColumn} style={skeletonOrder(2)}>
-          <Skeleton width="12ch" />
-          <Skeleton variant="block" width="100%" height="40px" />
-          <Skeleton variant="block" width="100%" height="120px" />
-          <Skeleton variant="block" width="100%" height="40px" />
+    <SkeletonRegion label="Loading student work...">
+      <div className={styles.assignment}>
+        <p className={styles.assignmentTitle}>
+          <Skeleton width="min(20ch, 70%)" />
+        </p>
+        <div className={styles.cards}>
+          {skeletonRows(4).map((row) => (
+            <div key={row} className={`${assignmentStyles.stepCard} ${skeletonHeldClass}`} style={skeletonOrder(row)}>
+              <div className={`${assignmentStyles.stepHeader} ${assignmentStyles.stepHeaderOnly}`}>
+                <Skeleton variant="block" width="28px" height="28px" />
+                <div className={assignmentStyles.stepHeading}>
+                  <p className={assignmentStyles.stepTitle}>
+                    <Skeleton width={skeletonLineWidth(row)} />
+                  </p>
+                  <p className={assignmentStyles.stepMeta}>
+                    <Skeleton width="min(28ch, 90%)" />
+                  </p>
+                </div>
+                <div className={assignmentStyles.stepRight}>
+                  <Skeleton variant="pill" width="72px" height="24px" />
+                </div>
+              </div>
+            </div>
+          ))}
         </div>
       </div>
     </SkeletonRegion>
   );
 }
 
-/** The pane on the right before the first submission is known. */
-export function SubmissionSkeleton() {
+/** Inside an opened step: the attempt, what was handed in, and the grade row. */
+export function StepWorkSkeleton() {
   return (
-    <div className={styles.detail}>
-      <div className={`${styles.studentHead} ${skeletonHeldClass}`} aria-hidden="true">
-        <Skeleton variant="circle" width="34px" />
-        <div className={styles.studentText}>
-          <p className={styles.studentName}>
-            <Skeleton width="min(16ch, 80%)" />
-          </p>
-          <p className={styles.studentEmail}>
-            <Skeleton width="min(26ch, 90%)" />
-          </p>
-          <p className={styles.studentStep}>
-            <Skeleton width="min(34ch, 100%)" />
-          </p>
+    <SkeletonRegion label="Loading submission...">
+      <div className={styles.work}>
+        <div className={styles.attemptRow}>
+          <Skeleton width="30ch" />
+        </div>
+        <Skeleton variant="block" width="100%" height="140px" />
+        <div className={styles.gradeForm}>
+          <div className={styles.gradeRow}>
+            <Skeleton variant="block" width="104px" height="44px" />
+            <div className={styles.feedbackField}>
+              <Skeleton variant="block" width="100%" height="44px" />
+            </div>
+            <Skeleton variant="block" width="128px" height="44px" />
+          </div>
         </div>
       </div>
-      <AttemptSkeleton />
-    </div>
+    </SkeletonRegion>
   );
 }

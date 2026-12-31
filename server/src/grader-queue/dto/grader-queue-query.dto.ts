@@ -1,4 +1,8 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  IntersectionType,
+} from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
@@ -9,6 +13,7 @@ import {
   Max,
   Min,
 } from 'class-validator';
+import { PageQueryDto } from '../../common/dto/page.dto';
 import {
   IsOptionalNotNull,
   IsPositiveId,
@@ -107,14 +112,36 @@ export class GraderQueueQueryDto extends GraderQueueScopeQueryDto {
   @Max(100)
   @IsOptionalNotNull()
   limit?: number;
+}
+
+export class GraderQueueStudentsQueryDto extends IntersectionType(
+  GraderQueueScopeQueryDto,
+  PageQueryDto,
+) {
+  @ApiPropertyOptional({ description: 'Only this step', example: 2 })
+  @Transform(toStrictNumber)
+  @IsPositiveId()
+  @IsOptionalNotNull()
+  stepId?: number;
 
   @ApiPropertyOptional({
-    description:
-      'Also return the first row opened, as from GET /grader-queue/:solutionId, for a page that opens it right away',
-    type: Boolean,
+    description: 'Only students whose email or name contains this text',
   })
-  @Transform(toStrictBoolean)
-  @IsBoolean()
+  @IsString()
+  @MaxLength(100)
+  @IsOptional()
+  search?: string;
+}
+
+export class GraderQueueStudentWorkQueryDto {
+  @ApiProperty({ description: 'The course the work is from', example: 1 })
+  @Transform(toStrictNumber)
+  @IsPositiveId()
+  courseId!: number;
+
+  @ApiPropertyOptional({ description: 'Only this assignment', example: 1 })
+  @Transform(toStrictNumber)
+  @IsPositiveId()
   @IsOptionalNotNull()
-  openFirst?: boolean;
+  assignmentId?: number;
 }

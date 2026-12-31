@@ -1,5 +1,5 @@
 import { shortDate } from '@/app/components/dashboard/types';
-import type { GraderQueueItemDto } from '@/lib/api/grader-queue.api';
+import type { GraderQueueItemDto, GraderStudentWorkDto } from '@/lib/api/grader-queue.api';
 import { formatStepNumber, type StepStatusDisplay } from '@/app/components/assignment/types';
 import {
   formatQueuePosition,
@@ -39,13 +39,12 @@ export function formatShortDate(dateStr?: string | null): string {
   return shortDate(new Date(dateStr));
 }
 
-/** How long ago something was handed in, to the minute; the date once that is over a day. */
-export function formatSubmittedAgo(dateStr: string, nowMs: number): string {
-  const minutes = Math.floor((nowMs - new Date(dateStr).getTime()) / 60_000);
-  if (minutes < 1) return 'just now';
-  if (minutes < 60) return `${minutes}m ago`;
-  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)}h ago`;
-  return formatShortDate(dateStr);
+/** How long something has waited: "5m", "3h" or "12d". */
+export function formatWaiting(dateStr: string, nowMs: number): string {
+  const minutes = Math.max(1, Math.floor((nowMs - new Date(dateStr).getTime()) / 60_000));
+  if (minutes < 60) return `${minutes}m`;
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)}h`;
+  return `${Math.floor(minutes / (24 * 60))}d`;
 }
 
 export function initialsFor(name: string): string {
@@ -55,6 +54,10 @@ export function initialsFor(name: string): string {
     .slice(0, 2)
     .map((part) => part.charAt(0).toUpperCase())
     .join('');
+}
+
+export function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`;
 }
 
 export function stepLabel({ order, title }: StepName): string {
@@ -89,6 +92,47 @@ export function graderItemStatus(
     };
   }
   return { label: 'Needs grading', variant: 'plain' };
+}
+
+/** Everything the student has handed in, in the order of the steps. */
+export function itemsOf(work: GraderStudentWorkDto): GraderQueueItemDto[] {
+  return work.assignments.flatMap(({ steps }) => steps.flatMap(({ item }) => item ?? []));
+}
+
+/** The same work with each step's row replaced by `update`. */
+export function withItems(
+  work: GraderStudentWorkDto,
+  update: (item: GraderQueueItemDto) => GraderQueueItemDto
+): GraderStudentWorkDto {
+  return {
+    ...work,
+    assignments: work.assignments.map((assignment) => ({
+      ...assignment,
+      steps: assignment.steps.map((step) => (step.item ? { ...step, item: update(step.item) } : step)),
+    })),
+  };
+}
+
+/** Work a person has to act on. What the autograder is still running grades itself. */
+function needsPerson({ latest }: GraderQueueItemDto): boolean {
+  return !isSubmissionGraded(latest) && !isAutogradeActive(latest.status);
+}
+
+/** The steps to open on arriving at a student: the one asked for, or an assignment's work to grade. */
+export function initialSteps(work: GraderStudentWorkDto, solutionId: number | null): number[] {
+  const items = itemsOf(work);
+  const asked = items.find((item) => item.solutionId === solutionId);
+  if (asked) return [asked.stepId];
+  const waiting = items.filter(needsPerson);
+  return waiting.filter((item) => item.assignmentId === waiting[0].assignmentId).map((item) => item.stepId);
+}
+
+/** The steps to grade after this one, with the next first; only those of one assignment. */
+export function nextSteps(work: GraderStudentWorkDto, stepId: number): number[] {
+  const items = itemsOf(work);
+  const place = items.findIndex((item) => item.stepId === stepId);
+  const waiting = [...items.slice(place + 1), ...items.slice(0, Math.max(place, 0))].filter(needsPerson);
+  return waiting.filter((item) => item.assignmentId === waiting[0].assignmentId).map((item) => item.stepId);
 }
 
 /**

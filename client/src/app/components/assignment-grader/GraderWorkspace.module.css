@@ -1,15 +1,28 @@
-.fullWidth {
+.fullWidth,
+.studentPage {
   grid-column: 1 / -1;
   min-width: 0;
 }
 
+.studentPage {
+  width: 100%;
+  max-width: 1120px;
+  margin-inline: auto;
+}
+
 .backLink {
   display: inline-flex;
+  gap: 6px;
   margin-bottom: 14px;
+  padding: 0;
+  background: none;
+  border: none;
+  font: inherit;
   font-size: 13px;
   font-weight: 500;
   color: var(--accent);
   text-decoration: none;
+  cursor: pointer;
 }
 
 .headerLinks {
@@ -33,57 +46,28 @@
   text-decoration: none;
 }
 
-.savedNotice {
-  margin-top: 12px;
-  padding: 10px 14px;
-  background: var(--tint);
-  border-radius: 8px;
-  font-size: 14px;
-  color: var(--text);
-}
-
-.workspace {
-  display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
-  margin-top: 16px;
-}
-
-/* Queue */
-.queue {
-  position: sticky;
-  /* Below the fixed top bar */
-  top: calc(var(--topbar-height, 0px) + 16px);
+/* Which list, and its filters */
+.toolbar {
   display: flex;
   flex-direction: column;
-  max-height: calc(100vh - var(--topbar-height, 0px) - 32px);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  /* Visible so the assignment search list can open past the panel's edge */
-  overflow: visible;
+  gap: 12px;
+  margin: 20px 0 12px;
 }
 
-.queueControls {
+.toolbarRow,
+.filters {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  border-bottom: 1px solid var(--border);
-}
-
-.tabsRow {
-  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+}
+
+.toolbarRow {
+  justify-content: space-between;
 }
 
 .tabs {
-  flex: 1;
-  display: grid;
-  /* "Needs grading" is the longer label; both fit on one line with three-digit counts */
-  grid-template-columns: 6fr 5fr;
+  display: inline-flex;
   gap: 2px;
   padding: 3px;
   background: var(--inset);
@@ -91,15 +75,19 @@
 }
 
 .tab {
-  min-height: 36px;
-  padding: 0 4px;
-  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 14px;
   background: none;
   border: none;
   border-radius: 6px;
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text-muted);
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -109,10 +97,15 @@
   color: var(--text);
 }
 
+.tabCount {
+  font-size: 13px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
 .liveRow {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 6px;
 }
 
@@ -120,7 +113,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 32px;
+  min-height: 38px;
   font-size: 13px;
   color: var(--text);
   cursor: pointer;
@@ -155,127 +148,166 @@
 .control {
   width: 100%;
   min-width: 0;
-  min-height: 38px;
-  padding: 0 10px;
-  background: var(--inset);
+  min-height: 40px;
+  padding: 0 12px;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 8px;
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text);
 }
 
-.control::placeholder {
-  color: var(--text-muted);
-  opacity: 1;
+.search {
+  flex: 1 1 220px;
 }
 
-.controlRow {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 8px;
+.filter {
+  flex: 0 1 220px;
+  min-width: 0;
 }
 
-.queueList {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  border-radius: 0 0 14px 14px;
+/* Clear of the select's icon */
+.filter .control,
+.attemptSelect .control {
+  padding-right: 32px;
 }
 
-.loadMore {
-  display: block;
-  width: 100%;
-  min-height: 44px;
-  padding: 0 14px;
-  background: none;
-  border: none;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--accent);
-  cursor: pointer;
+.sort {
+  flex: 0 0 auto;
+  width: auto;
 }
 
-.loadMore:hover:not(:disabled) {
-  background: var(--inset);
-}
-
-.loadMore:disabled {
-  color: var(--text-muted);
-  cursor: default;
-}
-
-.queueEmpty,
-.detailEmpty {
-  padding: 24px 16px;
+.empty {
+  padding: 56px 16px;
   font-size: 14px;
   color: var(--text-muted);
   text-align: center;
 }
 
-.groupLabel {
-  padding: 12px 14px 4px;
-  font-family: var(--font-mono), monospace;
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+.muted {
+  font-size: 13px;
   color: var(--text-muted);
 }
 
-.row {
-  display: flex;
-  gap: 10px;
+/* Lists */
+.table {
   width: 100%;
-  padding: 12px 14px;
-  background: none;
-  border: none;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.table th,
+.table td {
+  padding: 12px;
   border-bottom: 1px solid var(--border);
-  font: inherit;
-  color: inherit;
   text-align: left;
-  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+/* The same height with or without a pill, and while loading */
+.table tbody tr:not(.groupRow) td {
+  height: 49px;
+}
+
+.table thead th {
+  padding-block: 8px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.table .groupRow th {
+  padding-top: 28px;
+  font-family: var(--font-heading), sans-serif;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+/* The student's button covers the row, so all of it can be clicked */
+.row {
+  position: relative;
 }
 
 .row:hover {
   background: var(--inset);
 }
 
-.rowActive,
-.rowActive:hover {
-  background: var(--tint);
-}
-
-.avatar {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 34px;
-  height: 34px;
-  background: var(--tint);
-  border-radius: 50%;
-  font-size: 12px;
+.rowButton {
+  padding: 0;
+  background: none;
+  border: none;
+  font: inherit;
   font-weight: 500;
   color: var(--text);
+  text-align: left;
+  cursor: pointer;
 }
 
-.rowActive .avatar {
-  background: var(--surface);
+.rowButton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
 }
 
-.rowText {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
+.rowButton:focus-visible {
+  outline: none;
 }
 
-.rowName {
-  font-size: 14px;
+.rowButton:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.table .cellStatus {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.cellAssignment,
+.cellCourse,
+.cellExtra {
+  color: var(--text-muted);
+}
+
+.cellExtra {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.waiting {
+  display: inline-block;
+  padding: 2px 9px;
+  background: color-mix(in srgb, var(--color-status-incomplete) 38%, transparent);
+  border-radius: 999px;
+  font-size: 12px;
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.meter {
+  width: 110px;
+  height: 6px;
+  overflow: hidden;
+  background: var(--border);
+  border-radius: 999px;
+}
+
+.meter > span {
+  display: block;
+  height: 100%;
+  background: var(--progress-done);
 }
 
 .staffTag {
@@ -292,87 +324,37 @@
   color: var(--text-muted);
 }
 
-.rowStep {
-  overflow: hidden;
-  font-size: 12px;
-  color: var(--text-muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.rowMeta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  margin-top: 4px;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-/* Selected submission */
-.detailPane {
-  min-width: 0;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-}
-
-.detail {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 18px;
-}
-
-.backToQueue {
-  display: none;
-  align-self: flex-start;
-}
-
-.linkButton {
-  padding: 0;
-  background: none;
-  border: none;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--accent);
-  text-decoration: underline;
-  cursor: pointer;
-}
-
+/* The open student. Their name stays in view while their work is scrolled */
 .studentHead {
+  position: sticky;
+  top: var(--topbar-height, 0px);
+  z-index: 5;
   display: flex;
-  align-items: flex-start;
-  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 10px 0 12px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
 }
 
 .studentText {
-  flex: 1;
   min-width: 0;
 }
 
-.studentName,
-.panelHeading {
-  font-family: var(--font-heading), sans-serif;
-  font-weight: 500;
-}
-
 .studentName {
-  font-size: 20px;
+  font-family: var(--font-heading), sans-serif;
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.3;
   overflow-wrap: anywhere;
 }
 
-.studentEmail,
-.studentStep {
+.studentMeta,
+.position {
   font-size: 13px;
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
-  overflow-wrap: anywhere;
-}
-
-.studentStep {
-  margin-top: 2px;
 }
 
 .studentNav {
@@ -384,15 +366,13 @@
 
 .position {
   margin-right: 4px;
-  font-size: 13px;
-  color: var(--text-muted);
   white-space: nowrap;
 }
 
 .navButton {
-  width: 36px;
-  height: 36px;
-  background: var(--inset);
+  width: 40px;
+  height: 40px;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 8px;
   font-size: 18px;
@@ -401,93 +381,61 @@
   cursor: pointer;
 }
 
-.navButton:disabled,
-.chip:disabled {
-  opacity: 0.5;
+.navButton:disabled {
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
-.eyebrow {
-  margin-bottom: 6px;
-  font-family: var(--font-mono), monospace;
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text-muted);
+.assignment {
+  margin-top: 24px;
 }
 
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.chip {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-height: 44px;
-  justify-content: center;
-  padding: 5px 12px;
-  background: var(--inset);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  font: inherit;
-  color: var(--text);
-  text-align: left;
-  cursor: pointer;
-}
-
-.chipCurrent {
-  background: var(--tint);
-  border-color: var(--accent);
-}
-
-.chipStep {
-  font-size: 13px;
+.assignmentTitle {
+  margin-bottom: 10px;
+  font-family: var(--font-heading), sans-serif;
+  font-size: 16px;
   font-weight: 500;
 }
 
-.chipStatus {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.chipCurrent .chipStatus {
-  color: var(--text);
-}
-
-.detailBody {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 270px;
-  gap: 18px;
-  align-items: start;
-  padding-top: 16px;
-  border-top: 1px solid var(--border);
-}
-
-.attemptColumn {
+.cards {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  min-width: 0;
+  gap: 10px;
 }
 
-.attemptHead {
+/* Clear of the top bar and the student's name when scrolled to */
+.cards > * {
+  scroll-margin-top: calc(var(--topbar-height, 0px) + 84px);
+}
+
+/* A step's work */
+.work {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.attemptRow {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 10px;
+  gap: 6px 14px;
 }
 
-.panelHeading {
-  font-size: 16px;
+.attemptSelect {
+  width: 280px;
+  max-width: 100%;
 }
 
-.attemptDate {
-  flex: 1;
+.attemptName {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.workHeading {
+  margin-bottom: 6px;
   font-size: 13px;
-  color: var(--text-muted);
+  font-weight: 500;
 }
 
 .feedbackBox {
@@ -510,28 +458,40 @@
   white-space: normal;
 }
 
-/* Grading panel */
-.gradingPanel {
-  position: sticky;
-  top: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 14px;
-  background: var(--inset);
-  border-radius: 10px;
-}
-
 .olderNotice {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  padding: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 10px 14px;
   background: var(--tint);
   border-radius: 8px;
   font-size: 13px;
-  color: var(--text);
+}
+
+.linkButton {
+  padding: 0;
+  background: none;
+  border: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Grading */
+.gradeForm {
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.gradeRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: end;
 }
 
 .fieldLabel {
@@ -541,10 +501,69 @@
   font-weight: 500;
 }
 
-.fieldHint,
+.scoreRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.scoreInput,
+.feedbackInput {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: inherit;
+  color: var(--text);
+}
+
+.scoreInput {
+  width: 76px;
+  height: 44px;
+  padding: 0 10px;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.scoreInput[aria-invalid="true"] {
+  border-color: var(--color-grading-error);
+}
+
+/* Grows with what is typed where the browser can, and by hand everywhere */
+.feedbackInput {
+  display: block;
+  field-sizing: content;
+  width: 100%;
+  min-height: 44px;
+  max-height: 320px;
+  padding: 11px 12px;
+  font-size: 14px;
+  line-height: 20px;
+  resize: vertical;
+}
+
+.submitButton {
+  min-height: 44px;
+  padding: 0 18px;
+  background: var(--primary);
+  border: none;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--on-primary);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.submitButton:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.hint,
 .fieldError {
-  min-height: 16px;
-  margin-top: 4px;
+  margin-top: 8px;
   font-size: 12px;
   color: var(--text-muted);
 }
@@ -554,129 +573,180 @@
   color: var(--color-grading-error);
 }
 
-.scoreRow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.scoreInput,
-.feedbackInput {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  font: inherit;
-  font-size: 14px;
-  color: var(--text);
-}
-
-.scoreInput {
-  width: 88px;
-  min-height: 40px;
-  padding: 0 10px;
-}
-
-.scoreMax {
-  font-size: 13px;
-  color: var(--text-muted);
-}
-
-.feedbackInput {
-  display: block;
-  width: 100%;
-  min-height: 130px;
-  padding: 10px;
-  resize: vertical;
-}
-
-.scoreInput::placeholder,
-.feedbackInput::placeholder {
-  color: var(--text-muted);
-  opacity: 1;
-}
-
-.submitButton {
-  min-height: 42px;
-  background: var(--primary);
-  border: none;
-  border-radius: 8px;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--on-primary);
-  cursor: pointer;
-}
-
-.submitButton:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-/* The panel is inset already, so the grade is set apart by a line instead of a fill */
-.stepGrade:not(:empty) {
-  padding-top: 4px;
-  border-top: 1px solid var(--border);
-}
-
-.stepGrade > * {
-  padding: 8px 0 0;
-}
-
 .readOnlyScore {
   font-family: var(--font-heading), sans-serif;
-  font-size: 24px;
+  font-size: 22px;
   font-weight: 500;
 }
 
 .readOnlyScore span {
   font-family: var(--font-body), sans-serif;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 400;
   color: var(--text-muted);
 }
 
-@media (max-width: 1280px) {
-  .detailBody {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .gradingPanel {
-    position: static;
-  }
+/* A step's options */
+.menu {
+  display: inline-flex;
 }
 
-@media (max-width: 900px) {
-  .workspace {
-    grid-template-columns: minmax(0, 1fr);
+.menuButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.menuButton:hover,
+.menuButton[aria-expanded="true"] {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.menuLayer {
+  z-index: 40;
+}
+
+.menuPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(380px, calc(100vw - 24px));
+  padding: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  cursor: default;
+}
+
+.menuPanel:focus-visible {
+  outline: none;
+}
+
+.menuNote {
+  padding: 6px 4px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+@media (max-width: 768px) {
+  .tabs {
+    display: flex;
+    width: 100%;
   }
 
-  .queue {
-    position: static;
-    max-height: none;
+  .tab {
+    flex: 1 1 auto;
+    padding: 0 8px;
+    font-size: 13px;
   }
 
-  .detailPane,
-  .detailOpen .queue {
-    display: none;
+  .search {
+    flex-basis: 100%;
   }
 
-  .detailOpen .detailPane {
+  .filter,
+  .sort {
+    flex: 1 1 calc(50% - 4px);
+  }
+
+  .attemptSelect {
+    width: 100%;
+  }
+
+  /* Each row becomes the name and status, with the rest under them */
+  .table,
+  .table tbody,
+  .table .groupRow,
+  .table .groupRow th {
     display: block;
   }
 
-  .backToQueue {
-    display: inline;
+  .table thead {
+    display: none;
   }
 
-  .studentHead {
-    flex-wrap: wrap;
+  .table tbody tr:not(.groupRow) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+    align-items: center;
+    padding: 12px 4px;
+    border-bottom: 1px solid var(--border);
   }
 
-  .studentText {
-    flex-basis: calc(100% - 46px);
+  .table .groupRow th {
+    padding: 24px 4px 8px;
   }
 
-  .studentNav {
-    margin-left: auto;
+  .table tbody tr:not(.groupRow) td {
+    grid-column: 1 / -1;
+    width: auto;
+    height: auto;
+    padding: 0;
+    border: none;
+  }
+
+  .table tbody tr:not(.groupRow) td.cellName {
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  .table tbody tr:not(.groupRow) td.cellStatus {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .table tbody tr:not(.groupRow) td.cellExtra {
+    display: none;
+  }
+
+  .cellAssignment,
+  .cellCourse,
+  .cellProgress {
+    font-size: 13px;
+  }
+
+  .cellProgress {
+    color: var(--text-muted);
+  }
+
+  .studentName {
+    font-size: 19px;
+  }
+
+  .navButton {
+    width: 44px;
+    height: 44px;
+  }
+
+  .menuButton {
+    width: 44px;
+    height: 44px;
+  }
+
+  .gradeRow {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .feedbackField {
+    grid-row: 1;
+    grid-column: 1 / -1;
+  }
+
+  /* Phones zoom in on fields with smaller text */
+  .feedbackInput,
+  .control {
+    font-size: 16px;
   }
 }

@@ -2,97 +2,201 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   getGraderQueueItem,
+  getGraderStudentWork,
   listGraderQueue,
+  listGraderStudents,
   type GraderQueueDetailDto,
   type GraderQueueItemDto,
   type GraderQueueResponseDto,
+  type GraderStudentWorkDto,
 } from '@/lib/api/grader-queue.api';
 import { updateSubmission } from '@/lib/api/submissions.api';
 import { failed, ok } from '@/test/api';
 import { prefetchable } from '@/lib/api/sharedRequest';
 import { useGraderQueue } from './useGraderQueue';
 
+vi.mock('next/navigation', () => import('@/test/navigation'));
 vi.mock('@/lib/api/grader-queue.api');
 vi.mock('@/lib/api/steps.api');
 vi.mock('@/lib/api/submissions.api');
 
-const row = (id: number) =>
+/** Row 12 is student 1's work on step 2; its latest attempt is 120. */
+const row = (id: number, grade: number | null = null) =>
   ({
     solutionId: id,
-    studentName: `Student ${id}`,
-    latest: { id: id * 10, grade: null, status: 'AWAITING_REVIEW' },
+    courseId: 3,
+    assignmentId: 7,
+    studentId: Math.floor(id / 10),
+    stepId: id % 10,
+    studentName: `Student ${Math.floor(id / 10)}`,
+    latest: { id: id * 10, grade, status: grade === null ? 'AWAITING_REVIEW' : 'GRADED' },
   }) as GraderQueueItemDto;
-const detail = (id: number) =>
+const detail = (id: number, grade: number | null = null) =>
   ({
-    item: row(id),
-    step: { id: 1, order: 1 },
-    attempts: [{ id: id * 10, grade: null, status: 'AWAITING_REVIEW', content: `Answer ${id}` }],
-    studentSteps: [],
+    item: row(id, grade),
+    step: { id: id % 10, order: 1 },
+    attempts: [{ ...row(id, grade).latest, content: `Answer ${id}` }],
   }) as unknown as GraderQueueDetailDto;
+/** A student with work on steps 1 to 3, the first already graded. */
+const workOf = (studentId: number) =>
+  ({
+    courseId: 3,
+    studentId,
+    assignments: [
+      {
+        assignmentId: 7,
+        steps: [1, 2, 3].map((stepId) => ({ stepId, item: row(studentId * 10 + stepId, stepId === 1 ? 5 : null) })),
+      },
+    ],
+  }) as unknown as GraderStudentWorkDto;
+const listOf = (ids: number[]) =>
+  ok<GraderQueueResponseDto>({
+    items: ids.map((id) => row(id)),
+    nextCursor: null,
+    totals: { needsGrading: ids.length, graded: 0 },
+  });
+const student = (studentId: number) => ({ courseId: 3, studentId, needsGrading: 1 });
+
+const solutionIds = (rows: GraderQueueItemDto[]) => rows.map((r) => r.solutionId);
 
 describe('useGraderQueue', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    vi.mocked(listGraderQueue).mockResolvedValue(
-      ok({
-        items: [row(1), row(2)],
-        nextCursor: null,
-        totals: { needsGrading: 2, graded: 0 },
-        first: detail(1),
-      })
-    );
+    window.history.replaceState(null, '', '/teacher/grader');
+    vi.mocked(listGraderQueue).mockResolvedValue(listOf([12, 22]));
     vi.mocked(getGraderQueueItem).mockImplementation((id) => Promise.resolve(ok(detail(id))));
+    vi.mocked(getGraderStudentWork).mockImplementation((id) => Promise.resolve(ok(workOf(id))));
+    vi.mocked(updateSubmission).mockImplementation((id) =>
+      Promise.resolve(ok({ id, grade: 7, status: 'GRADED' }))
+    );
   });
 
-  it('opens the first row with the list, and asks for the others when they are opened', async () => {
+  const load = async () => {
     const { result } = renderHook(() => useGraderQueue({ courseId: 3 }));
-    await waitFor(() => expect(result.current.rows).toHaveLength(2));
-    expect(listGraderQueue).toHaveBeenCalledWith(expect.objectContaining({ courseId: 3, openFirst: true }));
-    expect(result.current.selected?.solutionId).toBe(1);
-    expect(result.current.detail?.attempts.map((a) => a.content)).toEqual(['Answer 1']);
-    expect(getGraderQueueItem).not.toHaveBeenCalled();
+    await waitFor(() => expect(result.current.submissions.rows).toHaveLength(2));
+    return result;
+  };
+  type Result = Awaited<ReturnType<typeof load>>;
+  const itemOf = (result: Result, stepId: number) => {
+    const item = result.current.student?.work?.assignments[0].steps.find((s) => s.stepId === stepId)?.item;
+    if (!item) throw new Error(`No work on step ${stepId}`);
+    return item;
+  };
+  const expanded = (result: Result) => [...(result.current.student?.expandedStepIds ?? [])];
+  const grade = async (result: Result, stepId: number) => {
+    const item = itemOf(result, stepId);
+    act(() => result.current.student?.actions.onDraftChange(item.latest.id, 'grade', '7'));
+    await act(async () => result.current.student?.actions.onSaveGrade(item));
+  };
 
-    act(() => result.current.onSelect(1));
-    await waitFor(() => expect(result.current.detail?.attempts.map((a) => a.content)).toEqual(['Answer 2']));
-    act(() => result.current.onSelect(0));
-    // Going back asks again: the student may have handed in more since
-    await waitFor(() => expect(getGraderQueueItem).toHaveBeenLastCalledWith(1));
-    expect(vi.mocked(getGraderQueueItem).mock.calls).toEqual([[2], [1]]);
+  it('lists the oldest work first, with nothing open', async () => {
+    const result = await load();
+    expect(listGraderQueue).toHaveBeenCalledWith(
+      expect.objectContaining({ courseId: 3, state: 'needs-grading', sort: 'waiting' })
+    );
+    expect(result.current.student).toBeNull();
+    expect(getGraderStudentWork).not.toHaveBeenCalled();
+    expect(listGraderStudents).not.toHaveBeenCalled();
   });
 
-  it('adds what came in since the list was fetched ahead, and keeps the open row open', async () => {
-    const answer = (ids: number[]) =>
-      ok({
-        items: ids.map(row),
-        nextCursor: null,
-        totals: { needsGrading: ids.length, graded: 0 },
-        first: detail(ids[0]),
-      });
-    const load = vi.fn().mockResolvedValueOnce(answer([1, 2])).mockResolvedValue(answer([3, 1, 2]));
+  it('opens a submission on its student, with only its step expanded', async () => {
+    const result = await load();
+    act(() => result.current.submissions.onOpen(result.current.submissions.rows[0]));
+    await waitFor(() => expect(result.current.student?.details[12]).toBeDefined());
+    expect(window.location.search).toBe('?course=3&student=1&work=12');
+    expect(expanded(result)).toEqual([2]);
+    expect(result.current.student?.focus).toEqual({ stepId: 2 });
+    expect(result.current.student?.position).toBe('1 of 2');
+    expect(vi.mocked(getGraderQueueItem).mock.calls).toEqual([[12]]);
+
+    act(() => result.current.student?.onToggleStep(1));
+    await waitFor(() => expect(result.current.student?.details[11]?.attempts[0].content).toBe('Answer 11'));
+
+    act(() => result.current.student?.onClose());
+    expect(window.location.search).toBe('');
+    expect(result.current.student).toBeNull();
+  });
+
+  it('moves on to the next submission once a grade is saved', async () => {
+    const result = await load();
+    act(() => result.current.submissions.onOpen(result.current.submissions.rows[0]));
+    await waitFor(() => expect(result.current.student?.details[12]).toBeDefined());
+    await grade(result, 2);
+    await waitFor(() => expect(result.current.student?.work?.studentId).toBe(2));
+    expect(window.location.search).toBe('?course=3&student=2&work=22');
+    expect(solutionIds(result.current.submissions.rows)).toEqual([22]);
+    expect(result.current.submissions.totals).toEqual({ needsGrading: 1, graded: 1 });
+  });
+
+  it('stays on the step when saving fails', async () => {
+    const result = await load();
+    act(() => result.current.submissions.onOpen(result.current.submissions.rows[0]));
+    await waitFor(() => expect(result.current.student?.details[12]).toBeDefined());
+    vi.mocked(updateSubmission).mockResolvedValue(failed('Down'));
+    await grade(result, 2);
+    expect(result.current.student?.work?.studentId).toBe(1);
+    expect(result.current.student?.actions.saveErrors[120]).toBe('Down');
+    expect(result.current.submissions.rows).toHaveLength(2);
+  });
+
+  describe('from the students list', () => {
+    beforeEach(() => {
+      window.history.replaceState(null, '', '/teacher/grader?view=students');
+      vi.mocked(listGraderStudents).mockImplementation(({ page = 1 }) =>
+        Promise.resolve(
+          ok({
+            page,
+            total: 3,
+            totalPages: 2,
+            items: page === 1 ? [student(1), student(2)] : [student(4)],
+          })
+        )
+      );
+    });
+
+    const openStudent = async (index: number) => {
+      const result = await load();
+      await waitFor(() => expect(result.current.students.rows).toHaveLength(2));
+      act(() => result.current.onOpenStudent(result.current.students.rows[index]));
+      await waitFor(() => expect(result.current.student?.work).not.toBeNull());
+      return result;
+    };
+
+    it('expands everything to grade, and closes each step as it is graded', async () => {
+      const result = await openStudent(0);
+      expect(expanded(result)).toEqual([2, 3]);
+      await waitFor(() => expect(Object.keys(result.current.student?.details ?? {})).toHaveLength(2));
+      await grade(result, 2);
+      expect(result.current.student?.work?.studentId).toBe(1);
+      expect(itemOf(result, 2).latest.grade).toBe(7);
+      expect(expanded(result)).toEqual([3]);
+      expect(result.current.student?.focus).toEqual({ stepId: 3 });
+    });
+
+    it('goes on to the next page after the last student of one', async () => {
+      const result = await openStudent(1);
+      expect(result.current.student?.position).toBe('2 of 3');
+      act(() => result.current.student?.onNext?.());
+      await waitFor(() => expect(result.current.student?.work?.studentId).toBe(4));
+      expect(result.current.students.page).toBe(2);
+      expect(result.current.student?.onNext).toBeNull();
+    });
+  });
+
+  it('adds what came in since the list was fetched ahead', async () => {
+    const load = vi.fn().mockResolvedValueOnce(listOf([12, 22])).mockResolvedValue(listOf([32, 12, 22]));
     const list = prefetchable<Parameters<typeof listGraderQueue>, GraderQueueResponseDto>(load);
     vi.mocked(listGraderQueue).mockImplementation(list);
-    const query = { courseId: 3, state: 'needs-grading', sort: 'recent', limit: 50, openFirst: true } as const;
-    list.prefetch(query);
+    list.prefetch({ courseId: 3, state: 'needs-grading', sort: 'waiting', limit: 50 });
     await act(() => new Promise<void>((resolve) => setTimeout(resolve, 5)));
 
     const { result } = renderHook(() => useGraderQueue({ courseId: 3 }));
-    await waitFor(() => expect(result.current.rows.map((r) => r.solutionId)).toEqual([3, 1, 2]));
+    await waitFor(() => expect(solutionIds(result.current.submissions.rows)).toEqual([32, 12, 22]));
     expect(load).toHaveBeenCalledTimes(2);
-    expect(result.current.selected?.solutionId).toBe(1);
-    expect(result.current.selectedIndex).toBe(1);
-    expect(result.current.totals.needsGrading).toBe(3);
-    // It came with the list, so it isn't asked for again
-    expect(getGraderQueueItem).not.toHaveBeenCalled();
+    expect(result.current.submissions.totals.needsGrading).toBe(3);
   });
 
   describe('live mode', () => {
-    const listOf = (ids: number[]) =>
-      ok<GraderQueueResponseDto>({
-        items: ids.map(row),
-        nextCursor: null,
-        totals: { needsGrading: ids.length, graded: 0 },
-        first: detail(ids[0] ?? 1),
-      });
     const poll = () => act(() => vi.advanceTimersByTimeAsync(5000));
 
     beforeEach(() => {
@@ -103,11 +207,15 @@ describe('useGraderQueue', () => {
     });
 
     const startLive = async () => {
-      const view = renderHook(() => useGraderQueue({ courseId: 3 }));
+      const { result } = renderHook(() => useGraderQueue({ courseId: 3 }));
       await act(() => vi.advanceTimersByTimeAsync(500));
-      act(() => view.result.current.onLiveChange(true));
+      act(() => result.current.submissions.onLiveChange(true));
       await act(() => vi.advanceTimersByTimeAsync(0));
-      return view.result;
+      return result;
+    };
+    const openFirst = async (result: Result) => {
+      act(() => result.current.submissions.onOpen(result.current.submissions.rows[0]));
+      await act(() => vi.advanceTimersByTimeAsync(0));
     };
 
     it('does not refresh the list until it is turned on', async () => {
@@ -116,69 +224,43 @@ describe('useGraderQueue', () => {
       expect(listGraderQueue).toHaveBeenCalledTimes(1);
     });
 
-    it('asks for manual work only, and adds new rows without moving the open one or its draft', async () => {
+    it('asks for manual work only, and adds new rows without losing the open work or its draft', async () => {
       const result = await startLive();
       expect(listGraderQueue).toHaveBeenLastCalledWith(
         expect.objectContaining({ manualOnly: true, state: 'needs-grading' })
       );
-      act(() => result.current.onDraftChange(10, 'grade', '7'));
+      await openFirst(result);
+      act(() => result.current.student?.actions.onDraftChange(120, 'grade', '7'));
 
-      vi.mocked(listGraderQueue).mockResolvedValue(listOf([3, 1, 2]));
+      vi.mocked(listGraderQueue).mockResolvedValue(listOf([32, 12, 22]));
       await poll();
-      expect(result.current.rows.map((r) => r.solutionId)).toEqual([3, 1, 2]);
-      expect(result.current.totals.needsGrading).toBe(3);
-      expect(result.current.selected?.solutionId).toBe(1);
-      expect(result.current.gradeDrafts[10].grade).toBe('7');
+      expect(solutionIds(result.current.submissions.rows)).toEqual([32, 12, 22]);
+      expect(result.current.submissions.totals.needsGrading).toBe(3);
+      expect(result.current.student?.position).toBe('2 of 3');
+      expect(result.current.student?.actions.gradeDrafts[120].grade).toBe('7');
     });
 
-    it('opens the first submission to come in when nothing was waiting', async () => {
-      vi.mocked(listGraderQueue).mockResolvedValue(ok({ ...listOf([]).data, first: null }));
+    it('shows the grade when someone else grades the open work', async () => {
       const result = await startLive();
-      expect(result.current.selected).toBeNull();
-
-      vi.mocked(listGraderQueue).mockResolvedValue(listOf([4]));
+      await openFirst(result);
+      vi.mocked(getGraderQueueItem).mockResolvedValue(ok(detail(12, 9)));
+      vi.mocked(listGraderQueue).mockResolvedValue(listOf([22]));
       await poll();
-      expect(result.current.selected?.solutionId).toBe(4);
-      expect(result.current.detail?.attempts[0].content).toBe('Answer 4');
-    });
-
-    it('keeps the open work open when someone else grades it', async () => {
-      const result = await startLive();
-      const graded = detail(1);
-      graded.item.latest.grade = 9;
-      graded.attempts[0].grade = 9;
-      vi.mocked(getGraderQueueItem).mockResolvedValue(ok(graded));
-      vi.mocked(listGraderQueue).mockResolvedValue(listOf([2]));
-      await poll();
-      expect(result.current.rows.map((r) => r.solutionId)).toEqual([2]);
-      expect(result.current.selected?.solutionId).toBe(1);
-      expect(result.current.detail?.attempts[0].grade).toBe(9);
-    });
-
-    it('moves on to the next student after a grade is saved', async () => {
-      const result = await startLive();
-      vi.mocked(updateSubmission).mockResolvedValue(ok({ id: 10, grade: 7, status: 'GRADED' }));
-      act(() => result.current.onDraftChange(10, 'grade', '7'));
-      await act(async () => result.current.onSaveGrade(10));
-      expect(result.current.selected?.solutionId).toBe(2);
-
-      vi.mocked(listGraderQueue).mockResolvedValue(listOf([3, 2]));
-      await poll();
-      await poll();
-      expect(result.current.rows.map((r) => r.solutionId)).toEqual([3, 2]);
-      expect(result.current.selected?.solutionId).toBe(2);
-      expect(result.current.totals).toEqual({ needsGrading: 2, graded: 0 });
+      expect(solutionIds(result.current.submissions.rows)).toEqual([22]);
+      expect(result.current.student?.work?.studentId).toBe(1);
+      expect(result.current.student?.details[12].attempts[0].grade).toBe(9);
+      expect(itemOf(result, 2).latest.grade).toBe(9);
     });
 
     it('keeps the rows when a refresh fails, and recovers', async () => {
       const result = await startLive();
       vi.mocked(listGraderQueue).mockResolvedValueOnce(failed('Down'));
       await poll();
-      expect(result.current.rows).toHaveLength(2);
-      expect(result.current.error).toBeNull();
-      vi.mocked(listGraderQueue).mockResolvedValue(listOf([3, 1, 2]));
+      expect(result.current.submissions.rows).toHaveLength(2);
+      expect(result.current.submissions.error).toBeNull();
+      vi.mocked(listGraderQueue).mockResolvedValue(listOf([32, 12, 22]));
       await poll();
-      expect(result.current.rows).toHaveLength(3);
+      expect(result.current.submissions.rows).toHaveLength(3);
     });
 
     it('refreshes every row that was loaded, not just the first page', async () => {
@@ -190,12 +272,12 @@ describe('useGraderQueue', () => {
         return Promise.resolve(ok({ ...page.data, nextCursor: end < 120 ? String(end) : null }));
       });
       const result = await startLive();
-      await act(async () => result.current.onLoadMore());
-      await act(async () => result.current.onLoadMore());
-      expect(result.current.rows).toHaveLength(120);
+      await act(async () => result.current.submissions.onLoadMore());
+      await act(async () => result.current.submissions.onLoadMore());
+      expect(result.current.submissions.rows).toHaveLength(120);
       await poll();
-      expect(result.current.rows).toHaveLength(120);
-      expect(result.current.hasMore).toBe(false);
+      expect(result.current.submissions.rows).toHaveLength(120);
+      expect(result.current.submissions.hasMore).toBe(false);
     });
   });
 });

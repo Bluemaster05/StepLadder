@@ -65,7 +65,7 @@ import {
 import { getLiveGrading } from './api/live-grading.api';
 import { getLab, listLabs } from './api/labs.api';
 import { getNotificationSettings, listNotifications } from './api/notifications.api';
-import { getSimilaritySummary, getSolutionSimilarity, listSimilarityGroups } from './api/similarity.api';
+import { getSimilaritySummary, listSimilarityGroups } from './api/similarity.api';
 import { getStepById, getSteps, getStepProgress } from './api/steps.api';
 import { getMyStorage, getStorageOverview, getUserStorage } from './api/storage.api';
 import { getTeacherDashboard, getTeacherPeople } from './api/teacher-overview.api';
@@ -76,16 +76,10 @@ import type { CourseSection } from './coursePaths';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** The first page of a grader's list, with its first row open. */
+/** The first page of a grader's list. */
 function graderQueue(scope: { courseId?: number; assignmentId?: number; stepId?: number }): void {
   preloadRichText();
-  void listGraderQueue
-    .prefetch({ ...scope, state: 'needs-grading', sort: 'recent', limit: 50, openFirst: true })
-    .then((queue) => {
-      // The open row's similarity flags. Work by course staff is never compared
-      const item = queue?.first?.item;
-      if (item && !item.isStaffSubmission) void getSolutionSimilarity.prefetch(item.solutionId);
-    });
+  listGraderQueue.prefetch({ ...scope, state: 'needs-grading', sort: 'waiting', limit: 50 });
 }
 
 function gradingRuns(params: URLSearchParams, fixed: FixedRunScope = {}): void {
@@ -288,7 +282,7 @@ const PAGES: [path: string, load: LoadPage][] = [
     (id) => {
       void getAssignmentById(id('assignment'));
       getStepById.prefetch(id('step'));
-      graderQueue({ stepId: id('step') });
+      graderQueue({ assignmentId: id('assignment'), stepId: id('step') });
     },
   ],
 

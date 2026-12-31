@@ -1,11 +1,8 @@
 'use client';
 
+import { plural } from '@/app/components/assignment-grader/graderDisplay';
 import { GraderWorkspace } from '@/app/components/assignment-grader/GraderWorkspace';
 import type { CourseGraderViewProps } from './types';
-
-function plural(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? '' : 's'}`;
-}
 
 export function CourseGraderView({ course, assignments, headerLoading, ...shared }: CourseGraderViewProps) {
   const term = course?.semester && course?.year ? `${course.semester} ${course.year}` : '';

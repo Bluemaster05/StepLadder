@@ -6,6 +6,7 @@ import type { StepResponseDto } from '@/lib/api/steps.api';
 import { assignmentCourseLabels } from '@/app/components/assignment/types';
 import type { StudentCards } from '@/app/components/student-card';
 import type { BrowseSubmissionFiles } from '@/app/components/zip-browser';
+import { plural } from './graderDisplay';
 import { GraderWorkspace, type GraderWorkspaceProps } from './GraderWorkspace';
 import type { GraderQueue } from './types';
 
@@ -22,10 +23,6 @@ export interface AssignmentGraderViewProps {
   /** See GraderWorkspace */
   similarity?: GraderWorkspaceProps['similarity'];
   onBrowseFiles?: BrowseSubmissionFiles;
-}
-
-function plural(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? '' : 's'}`;
 }
 
 export function AssignmentGraderView({ course, assignment, steps, headerLoading, ...shared }: AssignmentGraderViewProps) {

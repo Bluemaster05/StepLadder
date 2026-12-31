@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { getAssignments } from '@/lib/api/assignments.api';
 import { getCourses, type CourseResponseDto } from '@/lib/api/courses.api';
 import { courseOptionLabel, toShellCourse } from '@/app/components/app-shell/types';
-import type { GraderFilterOption } from '@/app/components/assignment-grader/types';
+import type { GraderAssignmentOption, GraderFilterOption } from '@/app/components/assignment-grader/types';
 import { useGraderQueue } from './useGraderQueue';
 
 function isStaffCourse(course: CourseResponseDto): boolean {
@@ -14,9 +14,8 @@ function isStaffCourse(course: CourseResponseDto): boolean {
 
 /** One grader for every course the user teaches or TAs. */
 export function useAllCoursesGrader() {
-  const [courseCount, setCourseCount] = useState<number | null>(null);
-  // Labeled "Course · Assignment", since names repeat across courses
-  const [assignments, setAssignments] = useState<GraderFilterOption[]>([]);
+  const [courses, setCourses] = useState<GraderFilterOption[]>([]);
+  const [assignments, setAssignments] = useState<GraderAssignmentOption[]>([]);
   const [headerLoading, setHeaderLoading] = useState(true);
   const queue = useGraderQueue({});
 
@@ -25,15 +24,16 @@ export function useAllCoursesGrader() {
     Promise.all([getCourses(), getAssignments()])
       .then(([coursesRes, assignmentsRes]) => {
         if (cancelled || !coursesRes.success) return;
-        const courses = coursesRes.data.filter(isStaffCourse).map(toShellCourse);
-        const titles = new Map(courses.map((course) => [course.id, courseOptionLabel(course, courses)]));
-        setCourseCount(titles.size);
+        const staffed = coursesRes.data.filter(isStaffCourse).map(toShellCourse);
+        const ids = new Set(staffed.map((course) => course.id));
+        setCourses(
+          staffed
+            .map((course) => ({ id: course.id, title: courseOptionLabel(course, staffed) }))
+            .sort((a, b) => a.title.localeCompare(b.title))
+        );
         setAssignments(
           (assignmentsRes.success ? assignmentsRes.data : [])
-            .flatMap(({ id, title, course }) => {
-              const courseTitle = titles.get(course?.id);
-              return courseTitle === undefined ? [] : [{ id, title: `${courseTitle} · ${title}` }];
-            })
+            .flatMap(({ id, title, course }) => (ids.has(course?.id) ? [{ id, title, courseId: course.id }] : []))
             .sort((a, b) => a.title.localeCompare(b.title))
         );
       })
@@ -46,5 +46,5 @@ export function useAllCoursesGrader() {
     };
   }, []);
 
-  return { courseCount, assignments, headerLoading, queue };
+  return { courses, assignments, headerLoading, queue };
 }

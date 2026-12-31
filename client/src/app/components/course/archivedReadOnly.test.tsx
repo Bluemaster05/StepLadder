@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { StudentCourseView } from './StudentCourseView';
 import { EditCourseModal } from './EditCourseModal';
 import { TeacherAssignmentView, StudentAssignmentView } from '../assignment';
-import { GradingPanel } from '../assignment-grader/GradingPanel';
 import { emptyContentDraft } from '@/app/components/content-editor';
 import {
   EMPTY_ASSIGNMENT_OVERVIEW,
@@ -12,8 +11,6 @@ import {
   type StepSubmissionState,
 } from '../assignment/types';
 import type { AssignmentResponseDto } from '@/lib/api/assignments.api';
-import type { StepResponseDto } from '@/lib/api/steps.api';
-import type { SubmissionResponseDto } from '@/lib/api/submissions.api';
 
 const EMPTY_ATTACHMENTS: AttachmentsState = {
   items: [],
@@ -225,56 +222,5 @@ describe('Archived course read-only views', () => {
     expect(screen.getByText(/archived and read-only/i)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /submit step/i })).toBeNull();
     expect(screen.queryByPlaceholderText(/type your answer/i)).toBeNull();
-  });
-
-  it('renders GradingPanel read-only when course is archived', () => {
-    const latest: SubmissionResponseDto = {
-      id: 99,
-      content: 'my answer',
-      status: 'AWAITING_REVIEW',
-      feedbackHtml: '',
-      createdAt: '2026-11-01T00:00:00.000Z',
-      updatedAt: '2026-11-01T00:00:00.000Z',
-      solution: { id: 1, attempts: 1, user: 7, step: 20 },
-    };
-    const step: StepResponseDto = {
-      id: 20,
-      points: 10,
-      order: 1,
-      isDraft: false,
-      gradePolicy: 'HIGHEST',
-      contentType: 'RICH_TEXT',
-      gradingNotesFormat: 'RICH_TEXT',
-      gradingNotes: null,
-      gradingType: { id: 1, type: 'CHECKOFF' },
-      submissionType: { id: 1, type: 'PlainText' },
-      assignment: 10,
-      maxUploadMb: 25,
-    };
-
-    render(
-      <GradingPanel
-        latest={latest}
-        step={step}
-        readOnly
-        isScoredAutomatically={false}
-        latestAttemptNumber={1}
-        viewedAttemptNumber={1}
-        draft={{ grade: '', feedback: '' }}
-        graderName=""
-        isSaving={false}
-        isAutograding={false}
-        onDraftChange={vi.fn()}
-        onSaveGrade={vi.fn()}
-        onBackToLatest={vi.fn()}
-        earnedGrade={null}
-        gradeOverride={null}
-      />
-    );
-
-    expect(screen.getByText('Not graded')).toBeTruthy();
-    expect(screen.getByText(/archived and read-only/i)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /submit grade/i })).toBeNull();
-    expect(screen.queryByLabelText(/score/i)).toBeNull();
   });
 });

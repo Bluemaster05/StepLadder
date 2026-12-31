@@ -321,6 +321,7 @@ describe('Input validation (e2e)', () => {
         ['/api/grading-runs', 'student'],
         ['/api/grading-runs/summary', 'student'],
         ['/api/grader-queue', 'search'],
+        ['/api/grader-queue/students', 'search'],
         ['/api/admin/logs/requests', 'path'],
         ['/api/admin/logs/app', 'search'],
         ['/api/admin/performance/requests', 'route'],

@@ -1783,6 +1783,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/grader-queue/students": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Students with how much of their work needs grading
+         * @description One row per student and course, in courses the user teaches or TAs.
+         */
+        get: operations["GraderQueueController_students"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/grader-queue/students/{studentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One student's work on every step of a course */
+        get: operations["GraderQueueController_studentWork"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/grader-queue/{solutionId}": {
         parameters: {
             query?: never;
@@ -6276,31 +6313,12 @@ export interface components {
             needsGrading: number;
             graded: number;
         };
-        GraderQueueStudentStepDto: {
-            stepId: number;
-            stepOrder: number;
-            stepTitle: string | null;
-            /** @description Null when the student has handed in nothing for the step */
-            item: components["schemas"]["GraderQueueItemDto"] | null;
-        };
-        GraderQueueDetailDto: {
-            item: components["schemas"]["GraderQueueItemDto"];
-            /** @description Only the course's teacher can */
-            canOverrideGrade: boolean;
-            step: components["schemas"]["StepResponseDto"];
-            /** @description The student's attempts on the step, newest first */
-            attempts: components["schemas"]["SubmissionResponseDto"][];
-            /** @description Every step of the assignment, with this student's work on it */
-            studentSteps: components["schemas"]["GraderQueueStudentStepDto"][];
-        };
         GraderQueueResponseDto: {
             items: components["schemas"]["GraderQueueItemDto"][];
             /** @description Pass as cursor for the next page; null on the last page */
             nextCursor: string | null;
             /** @description Rows matching every filter but the state, for the tabs */
             totals: components["schemas"]["GraderQueueTotalsDto"];
-            /** @description The first row opened, when asked for with openFirst */
-            first?: components["schemas"]["GraderQueueDetailDto"] | null;
         };
         GraderQueueStepCountDto: {
             courseId: number;
@@ -6318,6 +6336,65 @@ export interface components {
             steps: components["schemas"]["GraderQueueStepCountDto"][];
             /** @description Sum over the steps */
             needsGrading: number;
+        };
+        GraderQueueStudentDto: {
+            courseId: number;
+            courseTitle: string;
+            studentId: number;
+            studentName: string;
+            studentEmail: string;
+            /** @description Steps whose latest attempt has no grade */
+            needsGrading: number;
+            /** @description Steps whose latest attempt has a grade */
+            graded: number;
+            /** @description Published steps, and any others the student has work on */
+            steps: number;
+            /** @description When the oldest work without a grade was handed in */
+            oldestWaitingAt: string | null;
+        };
+        GraderQueueStudentsResponseDto: {
+            /** @description The page returned, from 1 */
+            page: number;
+            pageSize: number;
+            total: number;
+            /** @description At least 1, even with no rows */
+            totalPages: number;
+            /** @description By course, the ones with work to grade first, then by last name */
+            items: components["schemas"]["GraderQueueStudentDto"][];
+        };
+        GraderQueueStudentStepDto: {
+            stepId: number;
+            stepOrder: number;
+            stepTitle: string | null;
+            stepPoints: number;
+            /** @description Null when the student has handed in nothing for the step */
+            item: components["schemas"]["GraderQueueItemDto"] | null;
+        };
+        GraderQueueStudentAssignmentDto: {
+            assignmentId: number;
+            assignmentTitle: string;
+            steps: components["schemas"]["GraderQueueStudentStepDto"][];
+        };
+        GraderQueueStudentWorkDto: {
+            courseId: number;
+            courseTitle: string;
+            studentId: number;
+            studentName: string;
+            studentEmail: string;
+            /** @description The course's teacher or a TA */
+            isStaff: boolean;
+            /** @description Only the course's teacher can */
+            canOverrideGrade: boolean;
+            /** @description By due date. Unpublished assignments and steps are left out unless there is work on them */
+            assignments: components["schemas"]["GraderQueueStudentAssignmentDto"][];
+        };
+        GraderQueueDetailDto: {
+            item: components["schemas"]["GraderQueueItemDto"];
+            /** @description Only the course's teacher can */
+            canOverrideGrade: boolean;
+            step: components["schemas"]["StepResponseDto"];
+            /** @description The student's attempts on the step, newest first */
+            attempts: components["schemas"]["SubmissionResponseDto"][];
         };
         RegisterDto: {
             /**
@@ -13588,8 +13665,6 @@ export interface operations {
                 cursor?: string;
                 /** @description Page size (1-100, default 50) */
                 limit?: number;
-                /** @description Also return the first row opened, as from GET /grader-queue/:solutionId, for a page that opens it right away */
-                openFirst?: boolean;
             };
             header?: never;
             path?: never;
@@ -13635,6 +13710,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GraderQueueCountsDto"];
+                };
+            };
+        };
+    };
+    GraderQueueController_students: {
+        parameters: {
+            query?: {
+                /** @description Only this course */
+                courseId?: number;
+                /** @description Only this assignment */
+                assignmentId?: number;
+                /** @description Page number, from 1 (default 1) */
+                page?: number;
+                /** @description Rows per page (1-100, default 25) */
+                pageSize?: number;
+                /** @description Only this step */
+                stepId?: number;
+                /** @description Only students whose email or name contains this text */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraderQueueStudentsResponseDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GraderQueueController_studentWork: {
+        parameters: {
+            query: {
+                /** @description The course the work is from */
+                courseId: number;
+                /** @description Only this assignment */
+                assignmentId?: number;
+            };
+            header?: never;
+            path: {
+                studentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraderQueueStudentWorkDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
         };
