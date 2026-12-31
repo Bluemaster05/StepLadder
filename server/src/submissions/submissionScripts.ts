@@ -1027,7 +1027,8 @@ def main():
                       help='timeout in seconds (default: %(default)s, or "none" for servers)')
     runs.add_argument("--max-output", type=size, default=${DEFAULT_MAX_OUTPUT_BYTES}, metavar="BYTES",
                       help="max bytes kept for each of stdout and stderr (default: %(default)s)")
-    runs.add_argument("--cwd", default="", metavar="DIR", help="working directory relative to the submission folder")
+    runs.add_argument("--cwd", default="", metavar="DIR",
+                      help="working directory relative to the submission folder (default: submission folder)")
     runs.add_argument("--env", type=variable, action="append", default=[], metavar="NAME=VALUE")
     runs.add_argument("--status", metavar="FILE", help="write command status as JSON to this file")
 

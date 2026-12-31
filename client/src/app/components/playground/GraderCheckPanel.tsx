@@ -183,9 +183,6 @@ function CheckResult({
           <p className={configStyles.hint}>Platform admins can see this confirmation.</p>
         </>
       )}
-      {status === 'PASSED' && check.confirmedAt && (
-        <p className={configStyles.hint}>You confirmed the grader never runs these files.</p>
-      )}
     </div>
   );
 }

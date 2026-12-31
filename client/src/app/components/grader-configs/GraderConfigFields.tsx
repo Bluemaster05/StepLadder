@@ -263,7 +263,7 @@ export function GraderConfigFields({
                 Share submitted files with the grader
               </label>
               <span className={`${styles.hint} ${styles.checkboxHint}`}>
-                Gives the grader a read-only copy for inspecting files such as images, PDFs, or source code.
+                Read-only copy in the grader container.
               </span>
             </div>
           </div>

@@ -72,7 +72,7 @@ only course staff get:
 | `graderState` | In the web app | Submissions |
 | --- | --- | --- |
 | `READY` | Nothing | Graded |
-| `NOT_CHECKED` | Needs conversion | Wait: the grader never passed |
+| `NOT_CHECKED` | Needs grader check | Wait: the grader never passed |
 | `WAITING` | Submissions on hold | Wait: the grader, build command or settings changed since |
 | `SINGLE_CONTAINER` | Not tamper-resistant | Graded in one container, without a check |
 

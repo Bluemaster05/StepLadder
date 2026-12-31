@@ -33,9 +33,6 @@ export function CheckConfirmationsPanel({
       <h2 id="confirmations-title" className={styles.sectionTitle}>
         Grader check confirmations
       </h2>
-      <p className={`${styles.hint} ${styles.panelIntro}`}>
-        Steps where a teacher confirmed the grader never runs shared files the grader check could not test.
-      </p>
       {error ? (
         <LoadError message={error} onRetry={onRetry} />
       ) : !confirmations ? (

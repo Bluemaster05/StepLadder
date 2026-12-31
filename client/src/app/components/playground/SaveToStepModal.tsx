@@ -480,13 +480,13 @@ function SavedBody({
           Its grader image builds in the background.
           {saved.created && ' Publish the step from the assignment when it is ready.'}
         </p>
-        <p className={configStyles.hint}>
-          {saved.graderState === 'READY'
-            ? 'Grader check carried over. Student code will run in its own container.'
-            : saved.graderState === 'SINGLE_CONTAINER'
+        {saved.graderState !== 'READY' && (
+          <p className={configStyles.hint}>
+            {saved.graderState === 'SINGLE_CONTAINER'
               ? "Student code runs in the grader's container and can read tests or change its own score."
               : 'New submissions stay on hold until this grader passes the grader check.'}
-        </p>
+          </p>
+        )}
       </div>
       <div className={modalStyles.modalActions}>
         <button type="button" className={modalStyles.cancelButton} onClick={onClose}>

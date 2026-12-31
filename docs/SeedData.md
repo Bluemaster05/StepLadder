@@ -278,7 +278,7 @@ extra field.
 These graders run student code through `submission`, in a container of its own, so their steps
 are seeded with a grader check that passed (`isolated: true` in `GRADERS`). A grader file uploaded
 to a step without that check doesn't grade: submissions wait until it passes.
-`output-broken` has no check, so its step shows "Needs conversion".
+`output-broken` has no check, so its step shows "Needs grader check".
 
 ### Changing the fixtures
 

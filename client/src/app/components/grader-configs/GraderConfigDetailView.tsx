@@ -214,9 +214,6 @@ export function GraderConfigDetailView({
           </Section>
 
           <Section id="student-title" title="Student code">
-            <p className={`${styles.hint} ${styles.panelIntro}`}>
-              Applies to isolated runs only.
-            </p>
             <dl className={styles.details}>
               <dt>Memory limit</dt>
               <dd>{config.studentMemoryMb} MB</dd>

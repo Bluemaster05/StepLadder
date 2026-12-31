@@ -143,9 +143,8 @@ export function GraderConfigFormView({
       {mode === 'edit' && checkedStepCount > 0 && (
         <div className={`${styles.callout} ${styles.calloutWarning}`} role="note">
           <span className={styles.calloutTitle}>Changing settings puts submissions on hold</span>
-          {checkedStepCount === 1 ? '1 step has' : `${checkedStepCount} steps have`} a passed grader check using this
-          config. Saving puts new submissions on hold until {checkedStepCount === 1 ? 'it passes' : 'each step passes'}{' '}
-          again.
+          {checkedStepCount === 1 ? '1 checked step uses' : `${checkedStepCount} checked steps use`} this config and
+          will need to pass the grader check again after you save.
         </div>
       )}
 
