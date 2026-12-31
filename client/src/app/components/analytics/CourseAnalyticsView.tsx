@@ -11,12 +11,13 @@ import { ChartCard } from './charts/ChartCard';
 import { BoxPlot, StackedRows } from './charts/RowCharts';
 import { Scatter } from './charts/PlaneCharts';
 import { correlationText, PROGRESS_LABEL, TEXT } from './copy';
+import { FerpaToggle, type FerpaProps } from './Ferpa';
 import { StudentMatrix } from './StudentMatrix';
 import { formatDay, formatMinutes, formatNumber, formatPercent, needsAttention, niceMinutes, plural, share } from './types';
 import assignmentStyles from '@/app/components/assignment/AssignmentPage.module.css';
 import styles from './analytics.module.css';
 
-export interface CourseAnalyticsViewProps {
+export interface CourseAnalyticsViewProps extends FerpaProps {
   data: CourseAnalyticsDto | null;
   loading: boolean;
   loadError: string | null;
@@ -32,6 +33,8 @@ export function CourseAnalyticsView({
   onRetry,
   assignmentHref,
   studentHref,
+  isFerpaHidden,
+  onToggleFerpa,
 }: CourseAnalyticsViewProps) {
   return (
     <div className={styles.page}>
@@ -45,6 +48,7 @@ export function CourseAnalyticsView({
             ? `${plural(data.studentCount, 'student')} · ${plural(data.assignments.length, 'published assignment')}`
             : undefined
         }
+        actions={<FerpaToggle isFerpaHidden={isFerpaHidden} onToggleFerpa={onToggleFerpa} />}
       />
       {loadError ? (
         <LoadError message={loadError} onRetry={onRetry} />
@@ -55,7 +59,12 @@ export function CourseAnalyticsView({
           {data.studentCount === 0 ? TEXT.noStudents : TEXT.noAssignments}
         </div>
       ) : (
-        <Content data={data} assignmentHref={assignmentHref} studentHref={studentHref} />
+        <Content
+          data={data}
+          assignmentHref={assignmentHref}
+          studentHref={studentHref}
+          isFerpaHidden={isFerpaHidden}
+        />
       )}
     </div>
   );
@@ -65,10 +74,12 @@ function Content({
   data,
   assignmentHref,
   studentHref,
+  isFerpaHidden,
 }: {
   data: CourseAnalyticsDto;
   assignmentHref: (id: number) => string;
   studentHref: (id: number) => string;
+  isFerpaHidden: boolean;
 }) {
   const { assignments, students, studentCount } = data;
   const flagged = students.filter((s) => needsAttention(s.flags)).length;
@@ -87,7 +98,9 @@ function Content({
             id: s.id,
             x: s.minutes,
             y: s.percent,
-            tip: `${formatUserName(s)}\nActive time: ${formatMinutes(s.minutes)}\nGrade: ${formatPercent(s.percent)}`,
+            tip: isFerpaHidden
+              ? undefined
+              : `${formatUserName(s)}\nActive time: ${formatMinutes(s.minutes)}\nGrade: ${formatPercent(s.percent)}`,
           },
         ]
   );
@@ -255,6 +268,7 @@ function Content({
         title={TEXT.gradebook}
         metrics={['grade', 'minutes']}
         studentHref={studentHref}
+        isFerpaHidden={isFerpaHidden}
         columns={assignments.map((a, i) => ({
           id: a.id,
           short: String(i + 1),

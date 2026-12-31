@@ -25,6 +25,7 @@ import { ChartCard } from './charts/ChartCard';
 import { BoxPlot, PairedBars, StackedRows, type StackRow } from './charts/RowCharts';
 import { Scatter, TimelineChart } from './charts/PlaneCharts';
 import { correlationText, STATE_LABEL, TEXT } from './copy';
+import { FerpaToggle, type FerpaProps } from './Ferpa';
 import { StudentMatrix } from './StudentMatrix';
 import {
   formatMinutes,
@@ -58,7 +59,7 @@ export interface TimelineState {
   onPageChange: (page: number) => void;
 }
 
-export interface AssignmentAnalyticsViewProps {
+export interface AssignmentAnalyticsViewProps extends FerpaProps {
   data: AssignmentAnalyticsDto | null;
   loading: boolean;
   loadError: string | null;
@@ -73,7 +74,7 @@ export interface AssignmentAnalyticsViewProps {
 }
 
 export function AssignmentAnalyticsView(props: AssignmentAnalyticsViewProps) {
-  const { data, loading, loadError, onRetry, tab, onTabChange, isExporting, onExport } = props;
+  const { data, loading, loadError, onRetry, tab, onTabChange, isExporting, onExport, isFerpaHidden, onToggleFerpa } = props;
   const [showFlagged, setShowFlagged] = useState(false);
 
   const openFlagged = () => {
@@ -90,18 +91,22 @@ export function AssignmentAnalyticsView(props: AssignmentAnalyticsViewProps) {
         title="Analytics"
         meta={data?.assignment.title}
         actions={
-          loading && !loadError ? (
-            <Skeleton variant="block" width="96px" height="32px" />
-          ) : data && data.studentCount > 0 && (
-            <button
-              type="button"
-              className={assignmentStyles.secondaryButton}
-              onClick={onExport}
-              disabled={isExporting}
-            >
-              {isExporting ? 'Exporting…' : 'Export CSV'}
-            </button>
-          )
+          <>
+            <FerpaToggle isFerpaHidden={isFerpaHidden} onToggleFerpa={onToggleFerpa} />
+            {loading && !loadError ? (
+              <Skeleton variant="block" width="96px" height="32px" />
+            ) : data && data.studentCount > 0 && (
+              <button
+                type="button"
+                className={`${assignmentStyles.secondaryButton} ${styles.exportButton}`}
+                onClick={onExport}
+                disabled={isExporting || isFerpaHidden}
+                title={isFerpaHidden ? TEXT.exportHidden : undefined}
+              >
+                {isExporting ? 'Exporting…' : 'Export CSV'}
+              </button>
+            )}
+          </>
         }
       />
       {loadError ? (
@@ -118,7 +123,7 @@ export function AssignmentAnalyticsView(props: AssignmentAnalyticsViewProps) {
           <AnalyticsTabs tabs={TABS} tab={tab} onTabChange={onTabChange}>
             {tab === 'overview' && <OverviewTab data={data} stepHref={props.stepHref} />}
             {tab === 'steps' && <StepsTab data={data} stepHref={props.stepHref} />}
-            {tab === 'time' && <TimeTab data={data} stepHref={props.stepHref} />}
+            {tab === 'time' && <TimeTab data={data} stepHref={props.stepHref} isFerpaHidden={isFerpaHidden} />}
             {tab === 'students' && (
               <StudentsTab
                 data={data}
@@ -126,6 +131,7 @@ export function AssignmentAnalyticsView(props: AssignmentAnalyticsViewProps) {
                 studentHref={props.studentHref}
                 timeline={props.timeline}
                 isFlaggedFirst={showFlagged}
+                isFerpaHidden={isFerpaHidden}
               />
             )}
           </AnalyticsTabs>
@@ -414,7 +420,7 @@ function AttemptsByStep({ steps, stepHref }: { steps: StepStatsDto[]; stepHref: 
 
 type GradeDriver = 'lead' | 'minutes' | 'attempts';
 
-function TimeTab({ data, stepHref }: TabProps) {
+function TimeTab({ data, stepHref, isFerpaHidden }: TabProps & { isFerpaHidden: boolean }) {
   const [driver, setDriver] = useState<GradeDriver>(data.leadVsGrade.count > 0 ? 'lead' : 'minutes');
   const timed = data.steps.filter((s) => s.minutes);
   // Half again past the slowest quarter; one sitting left open all day would flatten the rest
@@ -451,7 +457,9 @@ function TimeTab({ data, stepHref }: TabProps) {
             id: s.id,
             x,
             y: s.percent,
-            tip: `${formatUserName(s)}\n${drivers.axis}: ${drivers.format(x)}\nGrade: ${formatPercent(s.percent)}`,
+            tip: isFerpaHidden
+              ? undefined
+              : `${formatUserName(s)}\n${drivers.axis}: ${drivers.format(x)}\nGrade: ${formatPercent(s.percent)}`,
           },
         ];
   });
@@ -546,9 +554,17 @@ interface StudentsTabProps extends TabProps {
   studentHref: (studentId: number) => string;
   timeline: TimelineState;
   isFlaggedFirst: boolean;
+  isFerpaHidden: boolean;
 }
 
-function StudentsTab({ data, stepHref, studentHref, timeline, isFlaggedFirst }: StudentsTabProps) {
+function StudentsTab({
+  data,
+  stepHref,
+  studentHref,
+  timeline,
+  isFlaggedFirst,
+  isFerpaHidden,
+}: StudentsTabProps) {
   const stepNames = new Map(data.steps.map((s) => [s.stepId, { number: s.number, label: stepLabel(s) }]));
   return (
     <>
@@ -557,6 +573,7 @@ function StudentsTab({ data, stepHref, studentHref, timeline, isFlaggedFirst }: 
         initialFlagged={isFlaggedFirst}
         metrics={['grade', 'attempts', 'minutes']}
         studentHref={studentHref}
+        isFerpaHidden={isFerpaHidden}
         columns={data.steps.map((s) => ({
           id: s.stepId,
           short: String(s.number),
@@ -586,6 +603,7 @@ function StudentsTab({ data, stepHref, studentHref, timeline, isFlaggedFirst }: 
                 timeline={timeline.data}
                 dueDate={data.assignment.dueDate}
                 stepNames={stepNames}
+                isFerpaHidden={isFerpaHidden}
               />
               <Pager
                 {...timeline.data}

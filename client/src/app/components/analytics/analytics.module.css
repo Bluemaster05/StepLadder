@@ -313,6 +313,25 @@
   background: var(--accent);
 }
 
+/* ---------- Hidden student data ---------- */
+
+.blurredValue {
+  position: relative;
+  display: inline-block;
+}
+
+.blurred {
+  display: inline-block;
+  filter: blur(5px);
+  user-select: none;
+}
+
+.exportButton:disabled,
+.search:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
 /* ---------- Tables ---------- */
 
 .tableCard {

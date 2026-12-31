@@ -425,6 +425,11 @@
   color: var(--text);
 }
 
+/* Cutting the blur off would leave hard edges */
+.rowLabelBlurred {
+  overflow: visible;
+}
+
 .rowLink:hover {
   color: var(--accent);
   text-decoration: underline;
