@@ -4,7 +4,10 @@ import * as os from 'os';
 import * as path from 'path';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { PREPARE_SCRIPT } from './prepareScript';
-import { prepareScriptArgs } from './prepareWorkspace';
+import {
+  prepareScriptArgs,
+  studentPrepareScriptArgs,
+} from './prepareWorkspace';
 import type { ResolvedGraderConfig } from '../grader-configs/graderConfigStore';
 import {
   buildZip,
@@ -67,6 +70,8 @@ describe.skipIf(!python)(
       textAnswer?: string;
       maxUnzippedBytes?: number;
       maxEntries?: number;
+      /** Lay out a student container instead (see gradingPair.ts). */
+      studentOnly?: boolean;
     }
 
     /** Run the script the way the container does, with host paths in place of mounts. */
@@ -86,7 +91,9 @@ describe.skipIf(!python)(
         );
       }
 
-      const args = prepareScriptArgs(
+      const args = (
+        options.studentOnly ? studentPrepareScriptArgs : prepareScriptArgs
+      )(
         {
           jobDir: inputDir,
           graderZip,
@@ -103,9 +110,9 @@ describe.skipIf(!python)(
       const hostArgs = {
         ...args,
         workspace,
-        graderZip,
+        graderZip: args.graderZip && graderZip,
         studentZip,
-        inputFrom: path.join(inputDir, 'input.json'),
+        inputFrom: args.inputFrom && path.join(inputDir, 'input.json'),
         textAnswer: args.textAnswer && {
           ...args.textAnswer,
           from: path.join(inputDir, 'answer.txt'),
@@ -145,6 +152,17 @@ describe.skipIf(!python)(
           'utf8',
         ),
       ).toBe('{"points": 10}');
+    });
+
+    it('lays out only the submission in a student container', async () => {
+      const result = await run({ studentOnly: true, textAnswer: 'mine' });
+
+      expect(result).toEqual({ status: 0, reason: '' });
+      expect(await listTree(workspace)).toEqual([
+        'student/',
+        'student/answer.txt',
+        'student/index.js',
+      ]);
     });
 
     it('keeps the zip folders when unwrapSingleFolder is off', async () => {

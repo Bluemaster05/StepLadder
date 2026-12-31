@@ -10,6 +10,7 @@ import {
   formatScore,
   isLabRunActive,
   labRunResultLabel,
+  runKindLabel,
   scoreMatchesExpected,
   type LabSampleDto,
 } from './types';
@@ -22,6 +23,9 @@ export interface LabSamplesPanelProps {
   runHref: (runId: number) => string;
   /** Runs the given samples, or all of them. Saves unsaved settings first. */
   onRun: (sampleIds?: number[]) => void;
+  /** Runs keep student code in its own container. */
+  isolated: boolean;
+  onIsolatedChange: (isolated: boolean) => void;
   /** A run request is on its way. */
   starting: boolean;
   onAddSample: () => void;
@@ -42,6 +46,8 @@ export function LabSamplesPanel({
   hasGrader,
   runHref,
   onRun,
+  isolated,
+  onIsolatedChange,
   starting,
   onAddSample,
   onDeleteSample,
@@ -78,6 +84,12 @@ export function LabSamplesPanel({
           </DisabledReason>
         </div>
       </div>
+
+      <label className={`${configStyles.checkboxOption} ${styles.isolatedOption}`}>
+        <input type="checkbox" checked={isolated} onChange={(e) => onIsolatedChange(e.target.checked)} />
+        {/* COPY-AUDIT: claude-opus */}
+        Run student code in its own container
+      </label>
 
       {samples.length === 0 ? (
         <p className={configStyles.hint}>Add sample submissions to test your grader.</p>
@@ -178,6 +190,7 @@ export function LabSamplesPanel({
                 {run && (
                   <div className={styles.sampleMeta}>
                     <RunStatusPill status={run.status} />
+                    {runKindLabel(run) && <span>{runKindLabel(run)}</span>}
                     <AppLink
                       href={runHref(run.id)}
                       className={run.status === 'ERROR' ? `${styles.resultLink} ${styles.resultError}` : styles.resultLink}

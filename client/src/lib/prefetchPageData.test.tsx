@@ -180,6 +180,7 @@ const ANSWERS: Record<string, unknown> = {
   '/api/steps/progress': { steps: [] },
   '/api/grader-configs/limits': { images: [] },
   '/api/grader-configs': [CONFIG],
+  '/api/grader-configs/check-confirmations': PAGE,
   '/api/grader-configs/7': CONFIG,
   '/api/grader-configs/7/usage': { page: 1, total: 0, totalPages: 1, items: [] },
   '/api/grader-configs/7/builds': { page: 1, total: 0, totalPages: 1, steps: [], unfinished: false },

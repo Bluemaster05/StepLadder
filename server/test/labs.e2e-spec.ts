@@ -23,7 +23,14 @@ import {
 import { pack } from 'tar-stream';
 import { checkpointPath } from '../src/labs/checkpoints';
 import { closeLiveOutput, LiveOutputPublisher } from '../src/labs/liveOutput';
-import { getSystemDefaultConfig } from '../src/grader-configs/graderConfigStore';
+import {
+  getPlatformSettings,
+  getSystemDefaultConfig,
+} from '../src/grader-configs/graderConfigStore';
+import {
+  type GraderCheck,
+  graderFingerprint,
+} from '../src/grader-configs/graderCheck';
 
 const GRADER_ZIP = path.join(__dirname, 'testingZips/basic-grader.zip');
 const SAMPLE_ZIP = path.join(__dirname, 'testingZips/submission.zip');
@@ -722,6 +729,191 @@ describe('LabsController (e2e)', () => {
         .set('X-CSRF-Token', await csrf(teacher))
         .send({ mode: 'update' })
         .expect(403);
+    });
+  });
+
+  describe('isolated runs and the grader check', () => {
+    const post = async (url: string, body: object, status: number) =>
+      (
+        await teacher
+          .post(url)
+          .set('X-CSRF-Token', await csrf(teacher))
+          .send(body)
+          .expect(status)
+      ).body;
+    const patch = async (url: string, body: object, status = 200) =>
+      (
+        await teacher
+          .patch(url)
+          .set('X-CSRF-Token', await csrf(teacher))
+          .send(body)
+          .expect(status)
+      ).body;
+    const row = (id: number) => t.orm.em.fork().findOneOrFail(Lab, { id });
+    const uploadGrader = async (id: number) =>
+      teacher
+        .put(`/api/labs/${id}/grader`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .attach('file', GRADER_ZIP)
+        .expect(200);
+
+    /** A lab whose sample should get full credit. */
+    const checkable = async () => {
+      const lab = await createLab(teacher, { name: 'Checked' });
+      await uploadGrader(lab.id);
+      const sample = await addTextSample(lab.id);
+      await patch(`/api/labs/${lab.id}/samples/${sample.id}`, {
+        expectedScore: 100,
+      });
+      return { id: lab.id, sampleId: sample.id };
+    };
+
+    /** As the sandbox process saves it. */
+    const saveCheck = async (id: number, over: Partial<GraderCheck> = {}) => {
+      const lab = await row(id);
+      const graderCheck: GraderCheck = {
+        fingerprint: graderFingerprint('sha', lab.buildCommand, lab.settings),
+        graderSha256: 'sha',
+        graderFileName: lab.graderFileName ?? '',
+        passed: true,
+        problems: [],
+        notCovered: [],
+        notCoveredCount: 0,
+        runId: 1,
+        sampleName: 'Text answer',
+        checkedAt: new Date().toISOString(),
+        confirmation: null,
+        ...over,
+      };
+      const before = lab.updatedAt;
+      await t.orm.em.fork().nativeUpdate(Lab, { id }, { graderCheck });
+      expect((await row(id)).updatedAt).toEqual(before);
+    };
+    const checkOf = async (id: number) =>
+      (await teacher.get(`/api/labs/${id}`).expect(200)).body.graderCheck;
+
+    it('marks runs as isolated only when asked', async () => {
+      const lab = await checkable();
+      const plain = await post(`/api/labs/${lab.id}/runs`, {}, 201);
+      expect(plain.items[0]).toMatchObject({ isolated: false, isCheck: false });
+      const isolated = await post(
+        `/api/labs/${lab.id}/runs`,
+        { isolated: true },
+        201,
+      );
+      expect(isolated.items[0]).toMatchObject({
+        isolated: true,
+        isCheck: false,
+      });
+      await post(`/api/labs/${lab.id}/runs`, { isolated: 'yes' }, 400);
+    });
+
+    it('queues one check at a time', async () => {
+      const lab = await checkable();
+      const { items } = await post(
+        `/api/labs/${lab.id}/check`,
+        { sampleId: lab.sampleId },
+        201,
+      );
+      expect(items).toEqual([
+        expect.objectContaining({ isolated: true, isCheck: true }),
+      ]);
+      await post(`/api/labs/${lab.id}/check`, { sampleId: lab.sampleId }, 409);
+    });
+
+    it('needs a sample of this lab that should get full credit', async () => {
+      const lab = await checkable();
+      const url = `/api/labs/${lab.id}/check`;
+      await post(url, { sampleId: 999_999 }, 404);
+      await post(url, {}, 400);
+      for (const expectedScore of [null, 99]) {
+        await patch(`/api/labs/${lab.id}/samples/${lab.sampleId}`, {
+          expectedScore,
+        });
+        await post(url, { sampleId: lab.sampleId }, 400);
+      }
+    });
+
+    it('refuses settings that can’t be isolated, but still runs them', async () => {
+      const lab = await checkable();
+      const body = { sampleId: lab.sampleId };
+      const max = (await getPlatformSettings(t.orm.em.fork()))
+        .maxGraderMemoryMb;
+      await patch(`/api/labs/${lab.id}`, { settings: { memoryMb: max } });
+      const refused = await post(`/api/labs/${lab.id}/check`, body, 400);
+      expect(JSON.stringify(refused)).toContain('together');
+      await post(`/api/labs/${lab.id}/runs`, { isolated: true }, 400);
+      await post(`/api/labs/${lab.id}/runs`, {}, 201);
+
+      // A text sample says nothing about files the grader gets a copy of
+      await patch(`/api/labs/${lab.id}`, {
+        settings: { memoryMb: 256, shareSubmission: true },
+      });
+      await post(`/api/labs/${lab.id}/check`, body, 400);
+    });
+
+    it('is another teacher’s 404', async () => {
+      const lab = await checkable();
+      const token = await csrf(otherTeacher);
+      await otherTeacher
+        .post(`/api/labs/${lab.id}/check`)
+        .set('X-CSRF-Token', token)
+        .send({ sampleId: lab.sampleId })
+        .expect(404);
+      await otherTeacher
+        .post(`/api/labs/${lab.id}/check/confirmation`)
+        .set('X-CSRF-Token', token)
+        .expect(404);
+    });
+
+    it('is only current until the grader, build command or settings change', async () => {
+      const lab = await checkable();
+      expect(await checkOf(lab.id)).toBeNull();
+      await saveCheck(lab.id);
+      expect(await checkOf(lab.id)).toMatchObject({
+        passed: true,
+        isCurrent: true,
+      });
+
+      const { command } = (await row(lab.id)).settings;
+      await patch(`/api/labs/${lab.id}`, { settings: { command: 'x' } });
+      expect(await checkOf(lab.id)).toMatchObject({ isCurrent: false });
+      // Back to what was checked
+      await patch(`/api/labs/${lab.id}`, { settings: { command } });
+      expect(await checkOf(lab.id)).toMatchObject({ isCurrent: true });
+      await patch(`/api/labs/${lab.id}`, { name: 'Renamed' });
+      expect(await checkOf(lab.id)).toMatchObject({ isCurrent: true });
+      await patch(`/api/labs/${lab.id}`, { buildCommand: 'npm ci' });
+      expect(await checkOf(lab.id)).toMatchObject({ isCurrent: false });
+      await patch(`/api/labs/${lab.id}`, { buildCommand: null });
+      await uploadGrader(lab.id);
+      expect(await checkOf(lab.id)).toMatchObject({ isCurrent: false });
+    });
+
+    it('takes a confirmation only for a current pass that needs one', async () => {
+      const lab = await checkable();
+      const url = `/api/labs/${lab.id}/check/confirmation`;
+      await post(url, {}, 409);
+      await saveCheck(lab.id);
+      await post(url, {}, 400);
+      const uncovered = { notCovered: ['main.go'], notCoveredCount: 1 };
+      await saveCheck(lab.id, { ...uncovered, passed: false });
+      await post(url, {}, 400);
+
+      await saveCheck(lab.id, uncovered);
+      expect(await checkOf(lab.id)).toMatchObject({ needsConfirmation: true });
+      const confirmed = await post(url, {}, 200);
+      expect(confirmed.graderCheck).toMatchObject({
+        needsConfirmation: false,
+        confirmedAt: expect.any(String),
+      });
+      const { graderCheck } = await row(lab.id);
+      const owner = (await row(lab.id)).owner.id;
+      expect(graderCheck?.confirmation?.userId).toBe(owner);
+
+      await saveCheck(lab.id, uncovered);
+      await patch(`/api/labs/${lab.id}`, { settings: { command: 'x' } });
+      await post(url, {}, 409);
     });
   });
 });

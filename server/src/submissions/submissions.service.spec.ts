@@ -59,6 +59,15 @@ import {
   createMockEntityManager,
 } from '../test-utils/mock-entity-manager';
 import { stub } from '../test-utils/stub';
+import type { EventNotificationsService } from '../notifications/event-notifications.service';
+import { StepGraderStateEnum } from '../grader-configs/enums/stepGraderState.enum';
+
+// Every step's grader passed the grader check, unless a test says otherwise
+let graderState = StepGraderStateEnum.READY;
+vi.mock('../steps/stepGraderStates', () => ({
+  graderStatesOf: (_em: unknown, ids: number[]) =>
+    Promise.resolve(new Map(ids.map((id) => [id, graderState]))),
+}));
 
 vi.mock('../grading-runs/createQueuedRun', () => ({
   createQueuedRun: vi.fn(),
@@ -104,6 +113,7 @@ describe('SubmissionsService', () => {
   let evaluateStepCompletion: ReturnType<typeof vi.fn>;
   let notifyGradePosted: ReturnType<typeof vi.fn>;
   let queueScan: ReturnType<typeof vi.fn>;
+  let notifyGradingHeld: ReturnType<typeof vi.fn>;
   let service: SubmissionsService;
   let run: GradingRun;
   let fileAccess: MockInstance<typeof fs.access>;
@@ -156,6 +166,8 @@ describe('SubmissionsService', () => {
     run = Object.assign(new GradingRun(), { id: 99 });
     vi.mocked(createQueuedRun).mockResolvedValue(run);
     queueScan = vi.fn();
+    notifyGradingHeld = vi.fn().mockResolvedValue(undefined);
+    graderState = StepGraderStateEnum.READY;
     queueAdd = vi.fn().mockResolvedValue({ id: 'job-1' });
     queueAddBulk = vi.fn((jobs: unknown[]) =>
       Promise.resolve(jobs.map((_, i) => ({ id: `job-${i}` }))),
@@ -197,6 +209,7 @@ describe('SubmissionsService', () => {
       stub<StepCompletionService>({ evaluateStepCompletion }),
       stub<NotificationsService>({ notifyGradePosted }),
       stub<SimilarityQueueService>({ queueScan }),
+      stub<EventNotificationsService>({ notifyGradingHeld }),
     );
   });
 
@@ -255,6 +268,54 @@ describe('SubmissionsService', () => {
       );
       expect(run.jobId).toBe('job-1');
       expect(reload).toHaveBeenCalled();
+    });
+
+    describe("before the step's grader passed the grader check", () => {
+      it.each([StepGraderStateEnum.NOT_CHECKED, StepGraderStateEnum.WAITING])(
+        'keeps the submission waiting without using an attempt (%s)',
+        async (state) => {
+          graderState = state;
+          const solution = makeSolution({ attempts: 1 });
+          findSolution.mockResolvedValue(solution);
+          stepsFindOne.mockResolvedValue(
+            makeStep({ submissionType: textType, max_attempts: 2 }),
+          );
+
+          await service.create({ step_id: 3, content: 'answer' }, student);
+
+          expect(solution.attempts).toBe(1);
+          expect(notifyGradingHeld).toHaveBeenCalledTimes(1);
+          // Still queued, so it is graded as soon as the grader passes
+          expect(queueAdd).toHaveBeenCalledTimes(1);
+        },
+      );
+
+      it('does not hold a step graded by hand', async () => {
+        graderState = StepGraderStateEnum.NOT_CHECKED;
+        const solution = makeSolution();
+        findSolution.mockResolvedValue(solution);
+        stepsFindOne.mockResolvedValue(
+          makeStep({
+            submissionType: textType,
+            gradingType: gradingType(2, GradingTypeEnum.CHECKOFF),
+          }),
+        );
+        await service.create({ step_id: 3, content: 'answer' }, student);
+        expect(solution.attempts).toBe(1);
+        expect(notifyGradingHeld).not.toHaveBeenCalled();
+      });
+
+      it('leaves the attempts alone when the job cannot be queued', async () => {
+        graderState = StepGraderStateEnum.NOT_CHECKED;
+        const solution = makeSolution({ attempts: 1 });
+        findSolution.mockResolvedValue(solution);
+        stepsFindOne.mockResolvedValue(makeStep({ submissionType: textType }));
+        queueAdd.mockRejectedValue(new Error('redis down'));
+        await expect(
+          service.create({ step_id: 3, content: 'answer' }, student),
+        ).rejects.toThrow();
+        expect(solution.attempts).toBe(1);
+      });
     });
 
     it('creates the solution on the first attempt and counts the attempt', async () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   checkGraderSettings,
+  checkIsolation,
   type GraderSettings,
   normalizeGraderSettings,
   pickGraderSettings,
@@ -45,6 +46,31 @@ describe('checkGraderSettings', () => {
     expect(
       checkGraderSettings({ ...settings, studentDir: '../x' }, limits),
     ).toContainEqual(expect.stringContaining('Student folder'));
+  });
+});
+
+describe('the student memory limit', () => {
+  it('is held to the platform maximum on its own when saved', () => {
+    expect(
+      checkGraderSettings({ ...settings, studentMemoryMb: 1025 }, limits),
+    ).toEqual([
+      'Student memory limit can be at most 1024 MB (the platform maximum)',
+    ]);
+    // Over it together, but the config may never run isolated
+    expect(
+      checkGraderSettings({ ...settings, studentMemoryMb: 1024 }, limits),
+    ).toEqual([]);
+  });
+
+  it('counts with the grader’s when isolated', () => {
+    const both = (memoryMb: number, studentMemoryMb?: number) =>
+      checkIsolation({ memoryMb, studentMemoryMb }, limits);
+    expect(both(512, 512)).toEqual([]);
+    // 512 MB when it isn't set
+    expect(both(512)).toEqual([]);
+    expect(both(513)).toEqual([
+      'Memory limit (513 MB) and student memory limit (512 MB) can be at most 1024 MB together (the platform maximum)',
+    ]);
   });
 });
 

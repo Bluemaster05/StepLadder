@@ -21,6 +21,7 @@ const submission = (id: number, name: string, fields: Partial<LiveSubmission>): 
   startedAt: null,
   finishedAt: null,
   queuePosition: null,
+  isOnHold: false,
   grade: null,
   errorReason: null,
   runId: id,

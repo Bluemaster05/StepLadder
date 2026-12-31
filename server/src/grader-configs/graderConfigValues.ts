@@ -1,4 +1,6 @@
 import type { NetworkAccessEnum } from './enums/networkAccess.enum';
+import type { StudentNetworkEnum } from './enums/studentNetwork.enum';
+import { DEFAULT_ISOLATION_SETTINGS } from './graderConfigDefaults';
 import { checkDockerSettings, normalizeDockerImages } from './graderDocker';
 import {
   normalizeWorkspacePath,
@@ -30,6 +32,12 @@ export interface GraderSettings {
   allowDocker?: boolean;
   /** Images loaded into that daemon before the grader starts, one per line. */
   dockerImages?: string | null;
+  // The rest only matter to isolated runs (see submissions/gradingPair.ts)
+  /** Give the grader container a read-only copy of the student's files. */
+  shareSubmission?: boolean;
+  studentNetwork?: StudentNetworkEnum;
+  /** Memory limit of the student container; memoryMb is then the grader container's. */
+  studentMemoryMb?: number;
 }
 
 /** Settings after normalizeGraderSettings: optional values filled in. */
@@ -40,6 +48,9 @@ export interface NormalizedGraderSettings extends GraderSettings {
   recordFileOpens: boolean;
   allowDocker: boolean;
   dockerImages: string | null;
+  shareSubmission: boolean;
+  studentNetwork: StudentNetworkEnum;
+  studentMemoryMb: number;
 }
 
 export interface GraderSettingsLimits {
@@ -67,7 +78,46 @@ export function checkGraderSettings(
       `Memory limit can be at most ${limits.maxGraderMemoryMb} MB (the platform maximum)`,
     );
   }
+  if ((values.studentMemoryMb ?? 0) > limits.maxGraderMemoryMb) {
+    // COPY-AUDIT: claude-opus
+    errors.push(
+      `Student memory limit can be at most ${limits.maxGraderMemoryMb} MB (the platform maximum)`,
+    );
+  }
   return errors;
+}
+
+/**
+ * Why these settings can't be used with the grader and submission in separate containers,
+ * in words a teacher can act on. Not checked when saving: a config from before isolation may
+ * leave no room for a second container, and still has to be editable.
+ */
+export function checkIsolation(
+  values: Pick<GraderSettings, 'memoryMb' | 'studentMemoryMb'>,
+  limits: Pick<GraderSettingsLimits, 'maxGraderMemoryMb'>,
+): string[] {
+  const errors: string[] = [];
+  const studentMemoryMb =
+    values.studentMemoryMb ?? DEFAULT_ISOLATION_SETTINGS.studentMemoryMb;
+  if (values.memoryMb + studentMemoryMb > limits.maxGraderMemoryMb) {
+    // COPY-AUDIT: claude-opus
+    errors.push(
+      `Memory limit (${values.memoryMb} MB) and student memory limit (${studentMemoryMb} MB) can be at most ${limits.maxGraderMemoryMb} MB together (the platform maximum)`,
+    );
+  }
+  return errors;
+}
+
+/** The isolation settings, with defaults for a config or lab saved before they existed. */
+function isolationSettings(values: GraderSettings) {
+  return {
+    shareSubmission:
+      values.shareSubmission ?? DEFAULT_ISOLATION_SETTINGS.shareSubmission,
+    studentNetwork:
+      values.studentNetwork ?? DEFAULT_ISOLATION_SETTINGS.studentNetwork,
+    studentMemoryMb:
+      values.studentMemoryMb ?? DEFAULT_ISOLATION_SETTINGS.studentMemoryMb,
+  };
 }
 
 /** Trims values and tidies paths; call after checkGraderSettings found no problems. */
@@ -100,6 +150,7 @@ export function normalizeGraderSettings(
       values.dockerImages,
       values.allowDocker ?? false,
     ),
+    ...isolationSettings(values),
   };
 }
 
@@ -126,5 +177,6 @@ export function pickGraderSettings(
     recordFileOpens: config.recordFileOpens ?? false,
     allowDocker: config.allowDocker ?? false,
     dockerImages: config.dockerImages ?? null,
+    ...isolationSettings(config),
   };
 }

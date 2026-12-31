@@ -241,6 +241,7 @@ export function timelineFromLatest(latest: GraderQueueLatestDto): GradingTimelin
     startedAt: latest.gradingStartedAt,
     finishedAt: latest.gradingFinishedAt,
     // Filled in by the status polling
+    isOnHold: false,
     queuePosition: null,
   };
 }

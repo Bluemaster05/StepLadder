@@ -1,6 +1,7 @@
 'use client';
 
 import { GraderConfigsListView } from '@/app/components/grader-configs';
+import { CheckConfirmationsContainer } from './CheckConfirmationsContainer';
 import { useGraderConfigs } from '@/lib/hooks/useGraderConfigs';
 
 export default function TeacherGraderConfigsPage() {
@@ -27,6 +28,7 @@ export default function TeacherGraderConfigsPage() {
       onLimitsDraftChange={page.onLimitsDraftChange}
       onSaveLimits={page.onSaveLimits}
       savingLimits={page.savingLimits}
+      confirmations={<CheckConfirmationsContainer />}
     />
   );
 }

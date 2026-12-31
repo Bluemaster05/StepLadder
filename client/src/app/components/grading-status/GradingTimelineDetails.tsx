@@ -7,6 +7,7 @@ import {
   formatQueuePosition,
   isAutogradeActive,
   isGradingDelayed,
+  ON_HOLD_TEXT,
   type GradingTimeline,
 } from './types';
 import styles from './GradingTimelineDetails.module.css';
@@ -56,6 +57,10 @@ export function GradingTimelineDetails({
   switch (timeline.status) {
     case 'QUEUED':
       parts.push(`Submitted ${formatDuration(timings.sinceSubmissionMs)} ago`);
+      if (timeline.isOnHold) {
+        parts.push(ON_HOLD_TEXT[audience]);
+        break;
+      }
       if (timeline.queuedAt && isGradingDelayed(timeline, nowMs)) {
         parts.push(`Grading starts in ${formatDuration(new Date(timeline.queuedAt).getTime() - nowMs)}`);
         break;

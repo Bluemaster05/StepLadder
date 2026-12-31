@@ -1,19 +1,16 @@
-// JavaScript warm-up grader: five functions in student/index.js, one test each.
+// JavaScript warm-up grader: five functions in the student's index.js, one test each.
 const fs = require('fs');
 const path = require('path');
+const { isDeepStrictEqual } = require('util');
+const { Failed, submission } = require('@stepladder/submission');
 
 const input = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
-const studentFile = path.join(input.paths.student, 'index.js');
 
 function escapeHtml(text) {
   return String(text)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
-}
-
-function same(a, b) {
-  return JSON.stringify(a) === JSON.stringify(b);
 }
 
 function writeResult(earned, possible, feedbackHtml) {
@@ -32,78 +29,94 @@ function writeResult(earned, possible, feedbackHtml) {
   );
 }
 
+// Each test: the calls to make, and what they must return
 const tests = [
-  {
-    name: 'add(2, 3) returns 5',
-    check: (m) => [m.add(2, 3) === 5, m.add(2, 3)],
-  },
+  { name: 'add(2, 3) returns 5', calls: [['add', [2, 3]]], expected: [5] },
   {
     name: "reverseString('hello') returns 'olleh'",
-    check: (m) => [m.reverseString('hello') === 'olleh', m.reverseString('hello')],
+    calls: [['reverseString', ['hello']]],
+    expected: ['olleh'],
   },
   {
     name: "isPalindrome('Racecar') is true and isPalindrome('hello') is false",
-    check: (m) => [
-      m.isPalindrome('Racecar') === true && m.isPalindrome('hello') === false,
-      [m.isPalindrome('Racecar'), m.isPalindrome('hello')],
+    calls: [
+      ['isPalindrome', ['Racecar']],
+      ['isPalindrome', ['hello']],
     ],
+    expected: [true, false],
   },
   {
     name: 'fizzBuzz(15) returns the 15 FizzBuzz strings',
-    check: (m) => {
-      const expected = [
-        '1', '2', 'Fizz', '4', 'Buzz', 'Fizz', '7', '8', 'Fizz', 'Buzz',
-        '11', 'Fizz', '13', '14', 'FizzBuzz',
-      ];
-      const actual = m.fizzBuzz(15);
-      return [same(actual, expected), actual];
-    },
+    calls: [['fizzBuzz', [15]]],
+    expected: [
+      [
+        '1',
+        '2',
+        'Fizz',
+        '4',
+        'Buzz',
+        'Fizz',
+        '7',
+        '8',
+        'Fizz',
+        'Buzz',
+        '11',
+        'Fizz',
+        '13',
+        '14',
+        'FizzBuzz',
+      ],
+    ],
   },
   {
     name: "countVowels('Web Services') returns 4",
-    check: (m) => [m.countVowels('Web Services') === 4, m.countVowels('Web Services')],
+    calls: [['countVowels', ['Web Services']]],
+    expected: [4],
   },
 ];
 
-if (!fs.existsSync(studentFile)) {
-  const found = fs.readdirSync(input.paths.student).join(', ') || 'nothing';
+const found = submission.run('ls -A').stdout.trim().split('\n');
+if (!found.includes('index.js')) {
   console.log('index.js is missing');
   writeResult(
     0,
     tests.length,
-    `<p><strong>index.js was not found.</strong> Your zip should contain index.js at the top level.</p><p>Files found: ${escapeHtml(found)}</p>`,
-  );
-  process.exit(0);
-}
-
-let student;
-try {
-  student = require(studentFile);
-} catch (err) {
-  console.log(`Could not load index.js: ${err.name}`);
-  writeResult(
-    0,
-    tests.length,
-    `<p><strong>Your index.js could not be loaded.</strong></p><pre>${escapeHtml(`${err.name}: ${err.message}`)}</pre>`,
+    `<p><strong>index.js was not found.</strong> Your zip should contain index.js at the top level.</p><p>Files found: ${escapeHtml(found.join(', ') || 'nothing')}</p>`,
   );
   process.exit(0);
 }
 
 let passed = 0;
-const rows = tests.map((test) => {
-  let ok = false;
-  let detail = '';
-  try {
-    const [result, actual] = test.check(student);
-    ok = result;
-    if (!ok) detail = `got ${JSON.stringify(actual)}`;
-  } catch (err) {
-    detail = `threw ${err.name}: ${err.message}`;
+const rows = [];
+for (const test of tests) {
+  // The student's code runs in a container of its own; what it returns is compared here
+  const actual = submission.callMany('index.js', test.calls);
+  const failure = actual.find((value) => value instanceof Failed);
+  if (failure?.status === 'loadError') {
+    console.log(`Could not load index.js: ${failure.error}`);
+    writeResult(
+      0,
+      tests.length,
+      `<p><strong>Your index.js could not be loaded.</strong></p><pre>${escapeHtml(`${failure.error}: ${failure.message}`)}</pre>`,
+    );
+    process.exit(0);
   }
+  const ok = isDeepStrictEqual(actual, test.expected);
+  let detail = '';
+  if (failure)
+    detail =
+      [failure.error, failure.message].filter(Boolean).join(': ') ||
+      failure.status;
+  else if (!ok)
+    detail = `got ${JSON.stringify(actual.length === 1 ? actual[0] : actual)}`;
   if (ok) passed += 1;
-  console.log(`${ok ? 'PASS' : 'FAIL'} ${test.name}${detail ? ` (${detail})` : ''}`);
-  return `<li>${ok ? '✅' : '❌'} ${escapeHtml(test.name)}${detail ? ` <em>${escapeHtml(detail)}</em>` : ''}</li>`;
-});
+  console.log(
+    `${ok ? 'PASS' : 'FAIL'} ${test.name}${detail ? ` (${detail})` : ''}`,
+  );
+  rows.push(
+    `<li>${ok ? '✅' : '❌'} ${escapeHtml(test.name)}${detail ? ` <em>${escapeHtml(detail)}</em>` : ''}</li>`,
+  );
+}
 
 writeResult(
   passed,

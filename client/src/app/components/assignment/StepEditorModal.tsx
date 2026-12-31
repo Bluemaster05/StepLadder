@@ -4,6 +4,7 @@ import { useEffect, useRef, type KeyboardEvent } from 'react';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlineOutlined';
 import { ContentEditor } from '@/app/components/content-editor';
 import { GraderConfigFacts } from '@/app/components/grader-configs/GraderConfigFacts';
+import { PLAYGROUND_PATH } from '@/app/components/playground/types';
 import { GraderConfigSelect } from '@/app/components/grader-configs/GraderConfigSelect';
 import { SimilaritySettings } from './SimilaritySettings';
 import { SubmissionTimingSettings } from './SubmissionTimingSettings';
@@ -98,6 +99,10 @@ export function StepEditorModal({
     setGraderConfigId,
     graderConfigOptions,
     graderBuild,
+    graderState,
+    singleContainer,
+    setSingleContainer,
+    isGraderChanged,
     buildCommand,
     setBuildCommand,
     maxUploadMb,
@@ -445,6 +450,42 @@ export function StepEditorModal({
                           Optional. Runs once with internet inside the unpacked grader to install dependencies or compile.
                         </span>
                       </div>
+
+                      <div className={styles.fieldGroup}>
+                        <label className={styles.checkboxLabel}>
+                          <input
+                            type="checkbox"
+                            className={styles.checkbox}
+                            checked={singleContainer}
+                            onChange={(e) => setSingleContainer(e.target.checked)}
+                          />
+                          {/* COPY-AUDIT: claude-opus */}
+                          <span>Run student code in the grader&apos;s container</span>
+                        </label>
+                        {/* COPY-AUDIT: claude-opus */}
+                        <span className={styles.hint}>
+                          For graders that import student code. Graders that use the submission command need this off.
+                        </span>
+                        {singleContainer && (
+                          <div className={styles.graderStateNote} role="note">
+                            {/* COPY-AUDIT: claude-opus */}
+                            Not tamper-resistant: students can change their own scores. Submissions are graded without
+                            the grader check.
+                          </div>
+                        )}
+                      </div>
+
+                      {!singleContainer && graderState && (graderState !== 'READY' || isGraderChanged) && (
+                        <div className={styles.graderStateNote} role="note">
+                          {/* COPY-AUDIT: claude-opus */}
+                          {graderState === 'NOT_CHECKED'
+                            ? 'Needs conversion: submissions wait until this grader passes the grader check.'
+                            : graderState === 'WAITING'
+                              ? 'Submissions on hold: they wait until this grader passes the grader check.'
+                              : 'Saving puts new submissions on hold until this grader passes the grader check.'}{' '}
+                          <Link href={PLAYGROUND_PATH}>Open the playground</Link>
+                        </div>
+                      )}
                     </div>
                   )}
                 </section>

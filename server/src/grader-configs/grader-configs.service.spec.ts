@@ -277,6 +277,7 @@ describe('GraderConfigsService', () => {
             assignmentTitle: 'HW',
             courseId: 7,
             courseTitle: 'CS',
+            graderState: null,
           },
         ],
       });

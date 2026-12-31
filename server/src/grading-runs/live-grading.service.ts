@@ -48,6 +48,7 @@ interface SubmissionRow extends Row {
   grade: number | null;
   grading_error: string | null;
   run_id: number | null;
+  is_on_hold: boolean;
 }
 
 interface CooldownRow extends Row {
@@ -101,6 +102,7 @@ export class LiveGradingService {
         startedAt: isoOrNull(row.grading_started_at),
         finishedAt: isoOrNull(row.grading_finished_at),
         queuePosition: positions.get(row.submission_id) ?? null,
+        isOnHold: row.is_on_hold,
         grade: row.grade,
         errorReason: row.grading_error,
         runId: row.run_id,
@@ -117,7 +119,7 @@ export class LiveGradingService {
     now: Date,
   ): Promise<SubmissionRow[]> {
     return this.em.execute<SubmissionRow[]>(
-      `select ${COLUMNS}, st."points" as "step_points", s."grade", s."grading_error",
+      `select ${COLUMNS}, st."points" as "step_points", s."grade", s."grading_error", s."is_on_hold",
         s."grading_started_at", s."grading_finished_at",
         (select r."id" from "grading_run" r where r."submission_id" = s."id"
           order by r."run_number" desc limit 1) as "run_id"

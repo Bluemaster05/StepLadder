@@ -5,6 +5,7 @@ import { GradingTypeResponseDto } from '../../grading-type/dto/grading-type-resp
 import { StepCompletionCriterionEnum } from '../enums/stepCompletionCriterion.enum';
 import { StepGradePolicyEnum } from '../enums/stepGradePolicy.enum';
 import { StepContentTypeEnum } from '../enums/stepContentType.enum';
+import { StepGraderStateEnum } from '../../grader-configs/enums/stepGraderState.enum';
 import { ContentFormatEnum } from '../../common/content/contentFormat';
 
 export class StepResponseDto {
@@ -147,6 +148,19 @@ export class StepResponseDto {
     enum: ContentFormatEnum,
   })
   gradingNotesFormat?: ContentFormatEnum;
+  @ApiPropertyOptional({
+    description:
+      "Whether the grader passed the grader check. Submissions wait until it has, unless student code runs in the grader's container (see StepGraderStateEnum); null without a grader. Only sent to course staff.",
+    enum: StepGraderStateEnum,
+    enumName: 'StepGraderStateEnum',
+    nullable: true,
+  })
+  graderState?: StepGraderStateEnum | null;
+  @ApiPropertyOptional({
+    description:
+      "Whether student code runs in the grader's container, where it can change its own score. Only sent to course staff.",
+  })
+  isSingleContainer?: boolean;
   @ApiPropertyOptional({
     description:
       "Whether students' submissions are compared with each other. Only sent to course staff.",

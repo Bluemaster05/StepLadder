@@ -25,6 +25,8 @@ export function toLabRunSummary(
     timedOut: run.timedOut,
     errorReason: run.errorReason ?? null,
     agentName: run.agentName ?? null,
+    isolated: run.isolated,
+    isCheck: run.isCheck,
   };
 }
 

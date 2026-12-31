@@ -19,7 +19,7 @@ import type { GradeOverride } from '@/app/components/grade-override';
 import type { AttemptOverride } from '@/app/components/student-override';
 import { keptAttempt, type StepGradePolicy } from '@/lib/gradePolicy';
 import { MAX_STEP_WAIT_MINUTES } from './stepTiming';
-import type { GraderConfigOption } from '@/app/components/grader-configs/types';
+import type { GraderConfigOption, StepGraderState } from '@/app/components/grader-configs/types';
 import type { GradingRunGroupDto } from '@/lib/api/grading-runs.api';
 import type { BrowseSubmissionFiles } from '@/app/components/zip-browser';
 import type { StepGraderBuildDto } from '@/lib/api/grader-images.api';
@@ -29,6 +29,7 @@ export interface StepAttemptItem {
   attemptNumber: number;
   status: 'GRADED' | 'SUBMITTED_FOR_REVIEW';
   gradingStatus: GradingStatus;
+  isOnHold: boolean;
   gradingError?: string | null;
   submittedAt: string;
   gradingQueuedAt?: string | null;
@@ -89,6 +90,7 @@ export function timelineFromAttempt(attempt: StepAttemptItem): GradingTimeline {
     status: attempt.gradingStatus,
     errorReason: attempt.gradingError ?? null,
     submittedAt: attempt.submittedAt,
+    isOnHold: attempt.isOnHold,
     queuedAt: attempt.gradingQueuedAt ?? null,
     startedAt: attempt.gradingStartedAt ?? null,
     finishedAt: attempt.gradingFinishedAt ?? null,
@@ -609,6 +611,13 @@ export interface StepEditorFormState {
   platformMaxUploadMb: number | null;
   /** A saved autograded step's grader image, when its config builds one. */
   graderBuild: StepGraderBuildDto | null;
+  /** How the saved step's grader stands with the grader check. */
+  graderState: StepGraderState | null;
+  /** Student code runs in the grader's container, where it can change its own score. */
+  singleContainer: boolean;
+  setSingleContainer: (on: boolean) => void;
+  /** The test suite, config or build command differs from the saved step's. */
+  isGraderChanged: boolean;
 
   points: number;
   setPoints: (points: number) => void;

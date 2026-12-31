@@ -10,6 +10,8 @@ export interface GradingTimeline {
   status: GradingStatus;
   errorReason: string | null;
   submittedAt: string;
+  /** Waiting for its grader to pass the grader check. It uses no attempt until it is graded. */
+  isOnHold: boolean;
   /** When it joined the queue, or will: it is in the future while grading is delayed. */
   queuedAt: string | null;
   startedAt: string | null;
@@ -42,6 +44,7 @@ export function timelineFromStatusResponse(dto: GradingStatusResponseDto): Gradi
     status: dto.status,
     errorReason: dto.errorReason ?? null,
     submittedAt: dto.submittedAt,
+    isOnHold: dto.isOnHold,
     queuedAt: dto.queuedAt ?? null,
     startedAt: dto.startedAt ?? null,
     finishedAt: dto.finishedAt ?? null,
@@ -71,6 +74,12 @@ export function computeGradingTimings(timeline: GradingTimeline, nowMs: number):
       : null,
   };
 }
+
+// COPY-AUDIT: claude-opus
+export const ON_HOLD_TEXT = {
+  student: 'Your instructor needs to update the autograder. This has not used an attempt.',
+  staff: 'Waits for the grader to pass the grader check. It can be graded by hand.',
+};
 
 /** "8s", "1m 05s", "2h 03m", "3d 4h". Rounded down to the second. */
 export function formatDuration(ms: number): string {
@@ -106,6 +115,7 @@ export function formatStatusDuration(timeline: GradingTimeline, nowMs: number): 
   const t = computeGradingTimings(timeline, nowMs);
   switch (timeline.status) {
     case 'QUEUED':
+      if (timeline.isOnHold) return null;
       if (timeline.queuedAt && isGradingDelayed(timeline, nowMs)) {
         return `starts in ${formatDuration(new Date(timeline.queuedAt).getTime() - nowMs)}`;
       }
@@ -138,8 +148,10 @@ export const GRADING_STATUS_LABELS: Record<GradingStatus, string> = {
 
 /** The label for where an attempt is in grading, with delayed ones told apart from queued ones. */
 export function gradingStatusLabel(
-  timeline: Pick<GradingTimeline, 'status' | 'queuedAt'>,
+  timeline: Pick<GradingTimeline, 'status' | 'queuedAt' | 'isOnHold'>,
   nowMs: number
 ): string {
+  // COPY-AUDIT: claude-opus
+  if (timeline.status === 'QUEUED' && timeline.isOnHold) return 'Grading on hold';
   return isGradingDelayed(timeline, nowMs) ? 'Grading scheduled' : GRADING_STATUS_LABELS[timeline.status];
 }

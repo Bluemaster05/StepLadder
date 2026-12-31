@@ -1,5 +1,6 @@
 import type {
   CapacityRecommendationDto,
+  CheckConfirmationDto,
   CreateGraderConfigDto,
   GraderConfigResponseDto,
   GraderConfigUsageDto,
@@ -8,10 +9,12 @@ import type {
   GraderLimitsDto,
   HostResourcesDto,
   NetworkAccess,
+  StepGraderState,
 } from '@/lib/api/grader-configs.api';
 
 export type {
   CapacityRecommendationDto,
+  CheckConfirmationDto,
   GraderConfigResponseDto,
   GraderConfigUsageDto,
   GraderConfigUsageStepDto,
@@ -19,6 +22,7 @@ export type {
   GraderLimitsDto,
   HostResourcesDto,
   NetworkAccess,
+  StepGraderState,
 };
 export type {
   GraderConfigBuildsDto,
@@ -34,6 +38,28 @@ export const NETWORK_LABELS: Record<NetworkAccess, string> = {
   NONE: 'No network access',
   FULL: 'Full internet access',
 };
+
+/**
+ * How a step's grader stands with the grader check. The server says null for a step with no
+ * grader, and READY needs no notice.
+ */
+export const GRADER_STATE_LABELS: Record<StepGraderState, string> = {
+  // COPY-AUDIT: claude-opus
+  NOT_CHECKED: 'Needs conversion',
+  // COPY-AUDIT: claude-opus
+  WAITING: 'Submissions on hold',
+  // COPY-AUDIT: claude-opus
+  READY: 'Isolated',
+  // COPY-AUDIT: claude-opus
+  SINGLE_CONTAINER: 'Not tamper-resistant',
+};
+
+/** What student code gets in isolated runs, for a config or run from before the settings existed. */
+export const STUDENT_DEFAULTS = {
+  shareSubmission: false,
+  studentNetwork: 'NONE',
+  studentMemoryMb: 512,
+} as const;
 
 /** The editable form of a config. Numbers stay strings while typing. */
 export interface GraderConfigDraft {
@@ -58,6 +84,10 @@ export interface GraderConfigDraft {
   recordFileOpens: boolean;
   allowDocker: boolean;
   dockerImages: string;
+  shareSubmission: boolean;
+  /** Student code uses the grader's network; off means it has none. */
+  studentUsesNetwork: boolean;
+  studentMemoryMb: string;
 }
 
 export function draftFromConfig(config: GraderConfigResponseDto, name = config.name): GraderConfigDraft {
@@ -83,6 +113,9 @@ export function draftFromConfig(config: GraderConfigResponseDto, name = config.n
     recordFileOpens: config.recordFileOpens,
     allowDocker: config.allowDocker,
     dockerImages: config.dockerImages ?? '',
+    shareSubmission: config.shareSubmission,
+    studentUsesNetwork: config.studentNetwork === 'GRADER',
+    studentMemoryMb: String(config.studentMemoryMb),
   };
 }
 
@@ -110,6 +143,9 @@ export function draftToSettings(draft: GraderConfigDraft): GraderSettingsBody {
     recordFileOpens: draft.recordActivity && draft.recordFileOpens,
     allowDocker: draft.allowDocker,
     dockerImages: draft.allowDocker ? draft.dockerImages.trim() || null : null,
+    shareSubmission: draft.shareSubmission,
+    studentNetwork: draft.studentUsesNetwork ? 'GRADER' : 'NONE',
+    studentMemoryMb: Number(draft.studentMemoryMb),
   };
 }
 
@@ -123,11 +159,13 @@ export function draftToBody(draft: GraderConfigDraft): CreateGraderConfigDto {
 }
 
 /** The sections of the grader config form, in tab order. */
-export type GraderConfigTab = 'basics' | 'environment' | 'setup' | 'files' | 'run';
+export type GraderConfigTab = 'basics' | 'environment' | 'student' | 'setup' | 'files' | 'run';
 
 export const GRADER_CONFIG_TABS: { id: GraderConfigTab; label: string }[] = [
   { id: 'basics', label: 'Name and notes' },
   { id: 'environment', label: 'Environment' },
+  // COPY-AUDIT: claude-opus
+  { id: 'student', label: 'Student code' },
   { id: 'setup', label: 'Setup' },
   { id: 'files', label: 'Paths' },
   { id: 'run', label: 'Execution' },
@@ -154,7 +192,35 @@ export function draftProblems(draft: GraderConfigDraft, limits: GraderLimitsDto 
   if (limits && memory > limits.maxGraderMemoryMb) {
     add('environment', `Memory limit can be at most ${limits.maxGraderMemoryMb} MB.`);
   }
+  const studentMemory = Number(draft.studentMemoryMb);
+  if (!Number.isInteger(studentMemory) || studentMemory < 64) {
+    // COPY-AUDIT: claude-opus
+    add('student', 'Student memory limit must be at least 64 MB.');
+  }
+  if (limits && studentMemory > limits.maxGraderMemoryMb) {
+    // COPY-AUDIT: claude-opus
+    add('student', `Student memory limit can be at most ${limits.maxGraderMemoryMb} MB.`);
+  }
   if (!draft.command.trim()) add('run', 'Enter the command that starts the grader.');
+  return problems;
+}
+
+/**
+ * Why these settings can't be used in isolated runs, so they can't pass the grader check. They
+ * can still be saved; the server says the same when a run starts.
+ */
+export function isolationProblems(
+  draft: Pick<GraderConfigDraft, 'memoryMb' | 'studentMemoryMb'>,
+  limits: Pick<GraderLimitsDto, 'maxGraderMemoryMb'> | null
+): string[] {
+  const problems: string[] = [];
+  const total = Number(draft.memoryMb) + Number(draft.studentMemoryMb);
+  if (limits && total > limits.maxGraderMemoryMb) {
+    // COPY-AUDIT: claude-opus
+    problems.push(
+      `Isolated runs need ${total} MB for the grader and student code together, but the most allowed is ${limits.maxGraderMemoryMb} MB.`
+    );
+  }
   return problems;
 }
 

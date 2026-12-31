@@ -2,9 +2,11 @@ import { createHash } from 'crypto';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { NetworkAccessEnum } from '../../grader-configs/enums/networkAccess.enum';
+import { StudentNetworkEnum } from '../../grader-configs/enums/studentNetwork.enum';
 import {
   APPROVED_GRADER_IMAGES,
   BUILT_IN_GRADER_CONFIG,
+  DEFAULT_ISOLATION_SETTINGS,
 } from '../../grader-configs/graderConfigDefaults';
 import { GradingRunPhaseEnum } from '../../grading-runs/enums/gradingRunPhase.enum';
 import type { ActivitySummary } from '../../submissions/activityLog';
@@ -54,11 +56,14 @@ export const SEED_GRADER_CONFIGS = {
     unwrapSingleFolder: true,
     recordActivity: true,
     recordFileOpens: false,
+    ...DEFAULT_ISOLATION_SETTINGS,
+    // The grader calls the student's server on localhost
+    studentNetwork: StudentNetworkEnum.GRADER,
   },
   python: {
     name: 'Python grader (report)',
     description:
-      'Runs grader/grade.py with python3. Student files go in submission/, and the grader writes a plain-text report for staff.',
+      'Runs grader/grade.py with python3, and the grader writes a plain-text report for staff.',
     image: APPROVED_GRADER_IMAGES[0],
     networkAccess: NetworkAccessEnum.NONE,
     timeoutSeconds: 60,
@@ -74,6 +79,7 @@ export const SEED_GRADER_CONFIGS = {
     unwrapSingleFolder: true,
     recordActivity: false,
     recordFileOpens: false,
+    ...DEFAULT_ISOLATION_SETTINGS,
   },
   // Built once into an image: pytest isn't in the base image
   pythonSetup: {
@@ -102,6 +108,7 @@ export const SEED_GRADER_CONFIGS = {
     unwrapSingleFolder: true,
     recordActivity: false,
     recordFileOpens: false,
+    ...DEFAULT_ISOLATION_SETTINGS,
   },
 } as const;
 
@@ -122,34 +129,45 @@ export interface GraderFixture {
   config: SeedConfigKey;
   /** The step's build command, for graders that need one. */
   buildCommand?: string;
+  /**
+   * Written for a submission in a container of its own (it uses the `submission` import).
+   * The others show steps that still need converting.
+   */
+  isolated?: boolean;
 }
 
 export const GRADERS: Record<GraderId, GraderFixture> = {
   'js-warmup': {
     description: 'Node: five functions in index.js, one test each',
     config: 'default',
+    isolated: true,
   },
   'http-api': {
     description:
       'Node: app.js handler served on localhost, weighted endpoint tests',
     config: 'webApi',
+    isolated: true,
   },
   'text-answer': {
     description: 'Node: plain-text answer, full or no credit',
     config: 'default',
+    isolated: true,
   },
   'py-basics': {
     description:
       'Python: weighted tests on solution.py plus extra credit (can score above the step points)',
     config: 'python',
+    isolated: true,
   },
   'ds-stack': {
     description: 'Python: Stack class tests (the fixed grader)',
     config: 'python',
+    isolated: true,
   },
   'ds-stack-broken': {
     description: 'Python: the stack grader with a typo, so every run exits 1',
     config: 'python',
+    isolated: true,
   },
   'output-broken': {
     description:
@@ -162,6 +180,7 @@ export const GRADERS: Record<GraderId, GraderFixture> = {
       'Python: the stack tests run with pytest, which its config installs in a setup image',
     config: 'pythonSetup',
     buildCommand: 'python3 -m py_compile grade.py tests/test_stack.py',
+    isolated: true,
   },
 };
 

@@ -2,16 +2,15 @@
 test, so a perfect submission scores above the step's points (the app caps it).
 Writes a plain-text report next to the score for staff."""
 import html
-import importlib.util
 import json
 import os
 import sys
-import traceback
+
+from stepladder import submission
 
 with open(sys.argv[1]) as f:
     data = json.load(f)
 paths = data["paths"]
-student_file = os.path.join(paths["student"], "solution.py")
 report_lines = []
 
 
@@ -37,48 +36,53 @@ def write_result(earned, possible, feedback_html):
             f.write("\n".join(report_lines) + "\n")
 
 
+def equals(expected):
+    return lambda value: value == expected
+
+
+# What to call, and what it must return. The student's code runs in a container of its own;
+# the answer comes back here to be compared.
 TESTS = [
-    ("celsius_to_fahrenheit(100) == 212", 3, lambda m: m.celsius_to_fahrenheit(100) == 212),
+    ("celsius_to_fahrenheit(100) == 212", 3, ("celsius_to_fahrenheit", 100), equals(212)),
     (
         "word_count('the cat the hat') counts each word",
         3,
-        lambda m: m.word_count("the cat the hat") == {"the": 2, "cat": 1, "hat": 1},
+        ("word_count", "the cat the hat"),
+        equals({"the": 2, "cat": 1, "hat": 1}),
     ),
-    ("second_largest([4, 9, 2, 9, 7]) == 7", 4, lambda m: m.second_largest([4, 9, 2, 9, 7]) == 7),
+    ("second_largest([4, 9, 2, 9, 7]) == 7", 4, ("second_largest", [4, 9, 2, 9, 7]), equals(7)),
 ]
-EXTRA = ("Extra credit: is_anagram('listen', 'silent') is True", 1, lambda m: m.is_anagram("listen", "silent") is True)
-POSSIBLE = sum(weight for _, weight, _ in TESTS)
-
-if not os.path.exists(student_file):
-    log("solution.py is missing")
-    write_result(0, POSSIBLE, "<p><strong>solution.py was not found</strong> in your zip.</p>")
-    sys.exit(0)
-
-try:
-    spec = importlib.util.spec_from_file_location("solution", student_file)
-    student = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(student)
-except Exception as err:
-    log("Could not import solution.py:")
-    log(traceback.format_exc())
-    write_result(
-        0,
-        POSSIBLE,
-        "<p><strong>solution.py could not be imported.</strong></p><pre>%s</pre>"
-        % html.escape("%s: %s" % (type(err).__name__, err)),
-    )
-    sys.exit(0)
+EXTRA = (
+    "Extra credit: is_anagram('listen', 'silent') is True",
+    1,
+    ("is_anagram", "listen", "silent"),
+    # 1 == True in Python, so check that it's the same thing
+    lambda value: value is True,
+)
+POSSIBLE = sum(weight for _, weight, _, _ in TESTS)
 
 earned = 0
 rows = []
-for name, weight, check in TESTS + [EXTRA]:
+for name, weight, call, check in TESTS + [EXTRA]:
+    value = submission.call("solution.py", *call)
+    failed = isinstance(value, submission.Failed)
+    if failed and value.status == "notStarted":
+        log("solution.py is missing")
+        write_result(0, POSSIBLE, "<p><strong>solution.py was not found</strong> in your zip.</p>")
+        sys.exit(0)
+    if failed and value.status == "loadError":
+        log("Could not import solution.py: %s" % value)
+        write_result(
+            0,
+            POSSIBLE,
+            "<p><strong>solution.py could not be imported.</strong></p><pre>%s</pre>"
+            % html.escape("%s: %s" % (value.error, value.message)),
+        )
+        sys.exit(0)
+    ok = check(value)
     detail = ""
-    try:
-        ok = bool(check(student))
-    except Exception as err:
-        ok = False
-        detail = "%s: %s" % (type(err).__name__, err)
-        log("Traceback for %s:\n%s" % (name, traceback.format_exc()))
+    if failed:
+        detail = ": ".join(part for part in (value.error, value.message) if part) or value.status
     if ok:
         earned += weight
     log("%s [%d] %s %s" % ("PASS" if ok else "FAIL", weight, name, detail))

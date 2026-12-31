@@ -25,6 +25,7 @@ import { Submission } from '../src/submissions/entities/submission.entity';
 import { GradingStatusEnum } from '../src/submissions/enums/gradingStatus.enum';
 import { GradingRunTriggerEnum } from '../src/grading-runs/enums/gradingRunTrigger.enum';
 import { RerunLatestResponseDto } from '../src/grading-runs/dto/grading-run.dto';
+import { passGraderCheck } from './helpers/factories';
 import { GradingRunPhaseEnum } from '../src/grading-runs/enums/gradingRunPhase.enum';
 
 type Agent = ReturnType<typeof request.agent>;
@@ -166,6 +167,7 @@ describe('GradingRunsController (e2e)', () => {
       .attach('file', path.join(__dirname, 'testingZips/basic-grader.zip'))
       .expect(201);
     stepId = stepRes.body.id;
+    await passGraderCheck(orm.em.fork(), stepId);
 
     student = await login(emails.student);
     ta = await login(emails.ta);

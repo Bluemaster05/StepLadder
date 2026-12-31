@@ -6,11 +6,15 @@ import {
   MinLength,
   ValidateIf,
 } from 'class-validator';
+import { StepGraderStateEnum } from '../../grader-configs/enums/stepGraderState.enum';
 import {
   IsOptionalNotNull,
   IsPositiveId,
   MaxLength,
 } from '../../common/validation/validationDecorators';
+
+const STATE_DESCRIPTION =
+  'READY: its grader passed the grader check, so each submission runs in a container of its own. NOT_CHECKED: it never passed, so submissions wait. WAITING: the grader, build command or settings changed since it passed, so submissions wait for a new check.';
 
 // ---------------- Request ----------------
 
@@ -93,6 +97,11 @@ export class LabStepConfigOptionDto {
   @ApiProperty({ description: 'Autograded steps in your courses using it' })
   stepCount!: number;
   @ApiProperty({
+    description:
+      'Those that have passed the grader check, whose submissions wait for a new check when its settings change',
+  })
+  checkedStepCount!: number;
+  @ApiProperty({
     type: [String],
     description:
       "Settings that differ from the lab's, by label; empty if the same",
@@ -122,6 +131,12 @@ export class LabStepOptionDto {
   @ApiProperty() points!: number;
   @ApiProperty({ description: 'Students who have submitted to it' })
   submissionCount!: number;
+  @ApiProperty({
+    enum: StepGraderStateEnum,
+    enumName: 'StepGraderStateEnum',
+    description: STATE_DESCRIPTION,
+  })
+  graderState!: StepGraderStateEnum;
 }
 
 export class LabStepAssignmentOptionDto {
@@ -163,4 +178,10 @@ export class SavedLabToStepDto {
   @ApiProperty() created!: boolean;
   @ApiProperty() configId!: number;
   @ApiProperty() configName!: string;
+  @ApiProperty({
+    enum: StepGraderStateEnum,
+    enumName: 'StepGraderStateEnum',
+    description: STATE_DESCRIPTION,
+  })
+  graderState!: StepGraderStateEnum;
 }

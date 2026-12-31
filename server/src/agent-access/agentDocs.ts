@@ -20,6 +20,7 @@ import {
 
 export const AGENT_DOCS = [
   { name: 'overview', title: 'Overview and workflow' },
+  { name: 'submission', title: 'Running student code safely' },
   { name: 'pipeline', title: 'What happens in a run' },
   { name: 'config', title: 'Grader config settings' },
   { name: 'debugging', title: 'Debugging a grader' },

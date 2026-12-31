@@ -1,0 +1,135 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>StepLadder</name>
+    </assembly>
+    <members>
+        <member name="T:StepLadder.Submission">
+            <summary>
+            Works with the student's code, which runs in a container of its own.
+            <code>
+            var passed = Submission.Call("Solution.cs", "Power", 2, 5) == 32;
+            var result = Submission.Run("dotnet run", input: "2 5");
+            using var server = Submission.Start("node server.js");
+            </code>
+            Compare what comes back here, in the grader. Never trust the student's code to say that it
+            passed, and never load or run its files in the grader.
+            </summary>
+        </member>
+        <member name="M:StepLadder.Submission.Run(System.String,System.String,System.Double,System.Nullable{System.Int64},System.String,System.Collections.Generic.IEnumerable{System.Collections.Generic.KeyValuePair{System.String,System.String}})">
+            <summary>Run a shell command as the student, and wait for it.</summary>
+            <param name="command">Text for the shell.</param>
+            <param name="input">Text for its standard input.</param>
+            <param name="timeout">In seconds; infinity for no limit.</param>
+            <param name="maxOutput">Bytes kept of each of stdout and stderr (1 MB if not given).</param>
+            <param name="folder">Where to run it, relative to the submission.</param>
+            <param name="env">Extra environment variables.</param>
+        </member>
+        <member name="M:StepLadder.Submission.Start(System.String,System.Double,System.Nullable{System.Int64},System.String,System.Collections.Generic.IEnumerable{System.Collections.Generic.KeyValuePair{System.String,System.String}})">
+            <summary>Start a shell command, such as a server, without waiting for it. See Run.</summary>
+        </member>
+        <member name="M:StepLadder.Submission.Call(System.String,System.String,System.Object[])">
+            <summary>
+            Call a static method in the student's code, or a function in any other language:
+            Submission.Call("Solution.cs", "Power", 2, 5) == 32.
+            </summary>
+        </member>
+        <member name="M:StepLadder.Submission.CallMany(System.String,System.Collections.Generic.IEnumerable{System.ValueTuple{System.String,System.Object[]}},System.Double)">
+            <summary>
+            Make many calls in one program, which is faster than one at a time. The time limit is for
+            all of them, and a call that crashes or runs out of time fails the ones after it too.
+            </summary>
+        </member>
+        <member name="M:StepLadder.Submission.Put(System.String,System.String)">
+            <summary>Copy a file of the grader's to a path in the submission.</summary>
+        </member>
+        <member name="M:StepLadder.Submission.Get(System.String,System.String)">
+            <summary>
+            Copy a file the student's code made to the grader. Throws if there is none, it is larger
+            than 10 MB or it was uploaded by the student.
+            </summary>
+        </member>
+        <member name="T:StepLadder.Result">
+            <summary>How a command ended.</summary>
+            <param name="Stdout">What it printed, up to the limit.</param>
+            <param name="Stderr">What it printed to stderr, up to the limit.</param>
+            <param name="Status">exited, signaled, timedOut, notStarted, lost, or stopped by the grader.</param>
+            <param name="ExitCode">Null unless it exited by itself.</param>
+            <param name="Signal">Such as SIGSEGV.</param>
+            <param name="Duration">In seconds.</param>
+            <param name="StdoutTruncated">Whether it printed more than the limit.</param>
+            <param name="StderrTruncated">Whether it printed more than the limit to stderr.</param>
+        </member>
+        <member name="M:StepLadder.Result.#ctor(System.String,System.String,System.String,System.Nullable{System.Int32},System.String,System.Nullable{System.Double},System.Boolean,System.Boolean)">
+            <summary>How a command ended.</summary>
+            <param name="Stdout">What it printed, up to the limit.</param>
+            <param name="Stderr">What it printed to stderr, up to the limit.</param>
+            <param name="Status">exited, signaled, timedOut, notStarted, lost, or stopped by the grader.</param>
+            <param name="ExitCode">Null unless it exited by itself.</param>
+            <param name="Signal">Such as SIGSEGV.</param>
+            <param name="Duration">In seconds.</param>
+            <param name="StdoutTruncated">Whether it printed more than the limit.</param>
+            <param name="StderrTruncated">Whether it printed more than the limit to stderr.</param>
+        </member>
+        <member name="P:StepLadder.Result.Stdout">
+            <summary>What it printed, up to the limit.</summary>
+        </member>
+        <member name="P:StepLadder.Result.Stderr">
+            <summary>What it printed to stderr, up to the limit.</summary>
+        </member>
+        <member name="P:StepLadder.Result.Status">
+            <summary>exited, signaled, timedOut, notStarted, lost, or stopped by the grader.</summary>
+        </member>
+        <member name="P:StepLadder.Result.ExitCode">
+            <summary>Null unless it exited by itself.</summary>
+        </member>
+        <member name="P:StepLadder.Result.Signal">
+            <summary>Such as SIGSEGV.</summary>
+        </member>
+        <member name="P:StepLadder.Result.Duration">
+            <summary>In seconds.</summary>
+        </member>
+        <member name="P:StepLadder.Result.StdoutTruncated">
+            <summary>Whether it printed more than the limit.</summary>
+        </member>
+        <member name="P:StepLadder.Result.StderrTruncated">
+            <summary>Whether it printed more than the limit to stderr.</summary>
+        </member>
+        <member name="T:StepLadder.Running">
+            <summary>A command that may still be running. Its output is read in the background.</summary>
+        </member>
+        <member name="M:StepLadder.Running.ReadLine(System.Double)">
+            <summary>The next line it printed, or null if none came in time or it ended.</summary>
+        </member>
+        <member name="P:StepLadder.Running.Lines">
+            <summary>The lines it prints, until it ends.</summary>
+        </member>
+        <member name="M:StepLadder.Running.Wait">
+            <summary>Wait until it ends.</summary>
+        </member>
+        <member name="M:StepLadder.Running.Stop">
+            <summary>Stop it, if it is still running.</summary>
+        </member>
+        <member name="T:StepLadder.Value">
+            <summary>What a call returned. If it failed, the value equals nothing, not even null.</summary>
+        </member>
+        <member name="P:StepLadder.Value.Status">
+            <summary>
+            returned, or why there is nothing to compare: threw, timedOut, notFound, badArguments,
+            compileError, loadError, unsupportedValue, exited, signaled, notStarted or lost.
+            </summary>
+        </member>
+        <member name="P:StepLadder.Value.Message">
+            <summary>More about a failure. The student's code can choose the words.</summary>
+        </member>
+        <member name="P:StepLadder.Value.Thrown">
+            <summary>The type of the error the student's code threw, or null if it threw none.</summary>
+        </member>
+        <member name="M:StepLadder.Value.Get``1">
+            <summary>What it returned, as a type of your own. Throws if the call failed.</summary>
+        </member>
+        <member name="M:StepLadder.Value.Equals(System.Object)">
+            <summary>Whether it returned this. Numbers compare by value, whatever their types.</summary>
+        </member>
+    </members>
+</doc>

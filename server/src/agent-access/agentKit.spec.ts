@@ -46,6 +46,15 @@ describe('agentKitFiles', () => {
     expect(files['grader/run.sh']).toContain('/workspace/graders/input.json');
   });
 
+  it('keeps student code out of the grader', () => {
+    expect(files['AGENTS.md']).toContain('"submission"');
+    expect(files['AGENTS.md']).toContain('check_grader');
+    expect(files['grader/grade.py']).toContain(
+      'from stepladder import submission',
+    );
+    expect(files['grader/grade.py']).not.toContain('importlib');
+  });
+
   it('never holds a token', () => {
     for (const content of Object.values(files)) {
       expect(content).not.toMatch(/slp_[A-Za-z0-9_-]{20,}/);

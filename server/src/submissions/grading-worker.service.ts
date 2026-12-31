@@ -15,6 +15,7 @@ import { cleanupWorkspace } from './cleanupWorkspace';
 import { waitForDatabase } from './waitForDatabase';
 import { Submission } from './entities/submission.entity';
 import { removeStoppedContainers, warmGraderImages } from './dockerRunner';
+import { removeUnusedGradingVolumes } from './gradingPair';
 import { removeOrphanedActivityLogs } from './activityLogFiles';
 import { getActivityLogsDir } from '../common/functions/storagePaths';
 import * as os from 'os';
@@ -37,8 +38,11 @@ import { GradingRun } from '../grading-runs/entities/grading-run.entity';
 import { GradingRunPhaseEnum } from '../grading-runs/enums/gradingRunPhase.enum';
 import { GradingRunTriggerEnum } from '../grading-runs/enums/gradingRunTrigger.enum';
 import { createQueuedRun } from '../grading-runs/createQueuedRun';
+import { StepGraderStateEnum } from '../grader-configs/enums/stepGraderState.enum';
+import { canGrade, stepGraderState } from '../grader-configs/graderCheck';
 import {
   getPlatformSettings,
+  getSystemDefaultConfig,
   resolveConfigForStep,
 } from '../grader-configs/graderConfigStore';
 import { DEFAULT_PLATFORM_LIMITS } from '../grader-configs/graderConfigDefaults';
@@ -56,7 +60,12 @@ import { LogSourceEnum } from '../logging/enums/logSource.enum';
 import { stackOf } from '../logging/stackOf';
 import { isDatabaseUnavailable } from '../common/functions/isUnavailable';
 import { sanitizeFeedbackHtml } from '../common/functions/sanitizeHtml';
-import { GraderImageBuilder } from '../grader-images/graderImageBuilder';
+import {
+  GraderImageBuilder,
+  studentImageOf,
+} from '../grader-images/graderImageBuilder';
+import { endHold, holdAttempt } from './attemptHold';
+import { gradingFileSha256 } from '../grader-images/graderImageRows';
 import { SimilarityQueueService } from '../similarity/similarity-queue.service';
 
 // Skip submissions queued this recently: create() saves the submission just before adding its job
@@ -68,6 +77,8 @@ const CONTAINER_CLEANUP_MS = 10 * 60_000;
 const WORKER_ID = `${os.hostname()}:${process.pid}`;
 // A job whose grader image is still building checks again this often
 const IMAGE_WAIT_POLL_MS = 15_000;
+// A job whose step needs a new grader check looks for one this often
+const CHECK_WAIT_POLL_MS = 60_000;
 // Extra wait on top of the platform build limit before the run builds the image itself
 const IMAGE_WAIT_MARGIN_SECONDS = 600;
 // Periodic DB check so concurrency stays in sync even if a Redis pub/sub message is missed
@@ -146,6 +157,10 @@ export class GradingWorker
       const removed = await removeStoppedContainers();
       if (removed > 0) {
         this.logger.log(`Removed ${removed} leftover container(s)`);
+      }
+      const volumes = await removeUnusedGradingVolumes();
+      if (volumes > 0) {
+        this.logger.log(`Removed ${volumes} leftover volume(s)`);
       }
     } catch (err) {
       this.logger.error('Failed to clean up old containers', stackOf(err));
@@ -275,6 +290,17 @@ export class GradingWorker
                 submission.solution.step.gradingFileName ??
                 job.data.instructorCodeName;
 
+              const graderState = await this.graderState(
+                em,
+                submission,
+                instructorCodeName,
+              );
+              if (!canGrade(graderState)) {
+                await this.waitForCheck(em, job, submission, token);
+                throw new DelayedError();
+              }
+              const isolated = graderState === StepGraderStateEnum.READY;
+
               // A setup or grader image that still needs building is built on the
               // grader-images queue; this job waits for it rather than building it here,
               // which would hold the only grading slot for the whole build
@@ -303,6 +329,7 @@ export class GradingWorker
                   submission,
                   instructorCodeName,
                 );
+                endHold(submission);
                 wrap(submission).assign({
                   status: GradingStatusEnum.RUNNING,
                   gradingStartedAt: run.startedAt,
@@ -331,6 +358,7 @@ export class GradingWorker
                 wrap(run).assign({
                   configSnapshot: config,
                   image: config.image,
+                  isolated,
                 });
                 await em.flush();
 
@@ -346,6 +374,15 @@ export class GradingWorker
                   imageBuild: runImage.build,
                 });
                 await em.flush();
+                const studentImage = isolated
+                  ? studentImageOf(
+                      await this.imageBuilder.layerImages(
+                        em,
+                        config,
+                        instructorCodeName,
+                      ),
+                    )
+                  : undefined;
                 outcome.phase = GradingRunPhaseEnum.PREPARE;
 
                 let files: JobFiles;
@@ -358,6 +395,7 @@ export class GradingWorker
                     graderFileName: instructorCodeName,
                     totalPoints,
                     config,
+                    isolated,
                   });
                 } catch (err) {
                   throw new GradingError(
@@ -369,6 +407,7 @@ export class GradingWorker
                 const parsed = await runGrader({
                   config,
                   runImage,
+                  studentImage,
                   files,
                   outcome,
                   activityLog: {
@@ -469,6 +508,73 @@ export class GradingWorker
     if (this.worker) {
       await this.worker.close();
     }
+  }
+
+  /** Whether, and in how many containers, the submission is graded, or has to wait. */
+  private async graderState(
+    em: EntityManager,
+    submission: Submission,
+    instructorCodeName: string,
+  ): Promise<StepGraderStateEnum> {
+    const { step } = submission.solution;
+    // The run's config comes from the same loaded rows, so it is the one compared here
+    await em.populate(step, ['graderConfig']);
+    return stepGraderState(
+      step,
+      step.graderConfig ?? (await getSystemDefaultConfig(em)),
+      await getPlatformSettings(em),
+      () => gradingFileSha256(instructorCodeName),
+    );
+  }
+
+  /**
+   * Put the job off until the step's grader has passed the check. It only runs in one
+   * container, where the student could change their score, if the teacher chose that. It never
+   * fails: staff can still grade it by hand.
+   */
+  private async waitForCheck(
+    em: EntityManager,
+    job: Job<GradingJobData>,
+    submission: Submission,
+    token: string | undefined,
+  ): Promise<void> {
+    if (job.data.checkWaitSince === undefined) {
+      await this.hold(em, job, submission);
+      this.logger.warn(
+        `Submission ${submission.id} waits: the grader of step ${submission.solution.step.id} has not passed the grader check`,
+      );
+      await job.updateData({ ...job.data, checkWaitSince: Date.now() });
+      await this.eventNotifications.notifyGradingHeld(submission.id);
+    }
+    await job.moveToDelayed(Date.now() + CHECK_WAIT_POLL_MS, token);
+  }
+
+  /** Mark the submission as waiting. A re-run's attempt was used when it was first graded. */
+  private async hold(
+    em: EntityManager,
+    job: Job<GradingJobData>,
+    submission: Submission,
+  ): Promise<void> {
+    await em.transactional(async (em) => {
+      // Staff may have graded it by hand since it was read
+      if (await this.isGraded(em, submission)) {
+        throw new StaleGradingJobError(
+          `Submission ${submission.id} was graded while it waited; skipping it`,
+        );
+      }
+      const run = job.data.runId
+        ? await em.findOne(GradingRun, {
+            id: job.data.runId,
+            submission: submission.id,
+          })
+        : null;
+      if (run?.trigger !== GradingRunTriggerEnum.REGRADE) {
+        holdAttempt(submission);
+      }
+      // A worker that stopped mid-run left it RUNNING
+      submission.status = GradingStatusEnum.QUEUED;
+      await em.flush();
+    });
   }
 
   /**
@@ -733,6 +839,7 @@ export class GradingWorker
           gradingError: reason,
           gradingFinishedAt: new Date(),
         });
+        endHold(submission);
       }
       const run =
         record.run ??

@@ -2,7 +2,7 @@
 
 import { ConfigCardSkeletons, FieldPanelSkeleton } from './ConfigSkeletons';
 import { useRevealClass } from '@/app/components/skeleton';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { AppLink } from '@/app/components/app-link';
 import { LoadError } from '@/app/components/load-error';
 import {
@@ -46,6 +46,8 @@ export interface GraderConfigsListViewProps {
   onLimitsDraftChange: (patch: Partial<PlatformLimitsDraft>) => void;
   onSaveLimits: () => void;
   savingLimits: boolean;
+  /** Confirmed grader checks (CheckConfirmationsPanel), for platform admins and viewers. */
+  confirmations?: ReactNode;
 }
 
 export function GraderConfigsListView({
@@ -68,6 +70,7 @@ export function GraderConfigsListView({
   onLimitsDraftChange,
   onSaveLimits,
   savingLimits,
+  confirmations,
 }: GraderConfigsListViewProps) {
   const reveal = useRevealClass(loading && configs.length === 0);
   // UI-only: which config is waiting for delete confirmation
@@ -225,6 +228,7 @@ export function GraderConfigsListView({
               <Pager {...pager} label="Config pages" />
             </>
           )}
+          {isPlatformWide && confirmations}
         </div>
 
         {isPlatformWide && !limits && loading && <FieldPanelSkeleton fields={8} columns={1} />}

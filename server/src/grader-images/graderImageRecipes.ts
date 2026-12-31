@@ -4,6 +4,12 @@ import {
   isApprovedGraderImage,
   platformImageFor,
 } from '../submissions/graderImages';
+import {
+  CONTAINER_IMPORTS_DIR,
+  CONTAINER_JAVASCRIPT_IMPORT,
+  IMPORTS_ENV,
+  JAVASCRIPT_IMPORT,
+} from '../submissions/graderTools';
 import { GraderImageKindEnum } from './enums/graderImageBuild.enum';
 
 /** Where a grader image keeps the unpacked (and built) grader zip. */
@@ -11,6 +17,7 @@ export const GRADER_IMAGE_DIR = '/opt/stepladder/grader';
 /** Build-context names inside a grader image build. */
 export const BUILD_ZIP_NAME = 'grader.zip';
 export const BUILD_EXTRACT_NAME = 'extract.py';
+export const BUILD_IMPORTS_NAME = 'imports';
 const BUILD_FILES_DIR = '/tmp/stepladder-build';
 
 // The grader user (node in the Node images); same uid the grading run uses
@@ -135,6 +142,18 @@ export function setupRecipe(
   };
 }
 
+/**
+ * The `submission` imports, which Java, C#, C and C++ graders need to compile. Runs mount the
+ * current ones over these, so a change to them doesn't rebuild images (it isn't in the tag).
+ */
+const IMPORTS_STEPS = [
+  `COPY ${BUILD_IMPORTS_NAME} ${CONTAINER_IMPORTS_DIR}`,
+  `COPY ${BUILD_IMPORTS_NAME}/${JAVASCRIPT_IMPORT} ${CONTAINER_JAVASCRIPT_IMPORT}`,
+  `ENV ${Object.entries(IMPORTS_ENV)
+    .map(([name, value]) => `${name}=${value}`)
+    .join(' ')}`,
+];
+
 export function graderRecipe(
   parentTag: string,
   zipSha256: string,
@@ -160,6 +179,7 @@ export function graderRecipe(
       `${BUILD_FILES_DIR}/${BUILD_EXTRACT_NAME}`,
       JSON.stringify(extractArgs),
     ])}`,
+    ...IMPORTS_STEPS,
     `USER ${GRADER_USER}`,
     `WORKDIR ${GRADER_IMAGE_DIR}`,
     runLine(buildCommand),

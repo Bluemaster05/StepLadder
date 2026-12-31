@@ -69,7 +69,10 @@ export function StudentAssignmentView({
   const { earned, total } = calculateTotalPoints(steps);
   const { label, title } = assignmentCourseLabels(assignment);
   const archived = Boolean(assignment?.course?.archivedAt);
-  const submittedCount = steps.filter((step) => step.isComplete || step.attemptsMade > 0).length;
+  // An attempt on hold isn't counted in attemptsMade yet
+  const submittedCount = steps.filter(
+    (step) => step.isComplete || step.attemptsMade > 0 || (step.attempts?.length ?? 0) > 0
+  ).length;
   const handleSelectNextStep = (step: StepDisplayItem) => {
     if (!expandedStepIds.has(step.id)) onToggleStep(step);
   };

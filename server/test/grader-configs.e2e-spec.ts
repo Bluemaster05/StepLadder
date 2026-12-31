@@ -30,6 +30,7 @@ import {
   getSystemDefaultConfig,
   resolveConfigForStep,
 } from '../src/grader-configs/graderConfigStore';
+import { passGraderCheck } from './helpers/factories';
 import { BUILT_IN_GRADER_CONFIG } from '../src/grader-configs/graderConfigDefaults';
 
 type Agent = ReturnType<typeof request.agent>;
@@ -641,6 +642,7 @@ describe('GraderConfigsController (e2e)', () => {
     });
     em.assign(submission, { status: GradingStatusEnum.ERROR });
     await em.flush();
+    await passGraderCheck(orm.em.fork(), stepId);
 
     await (
       await send(student, 'post', `/api/submissions/${submission.id}/regrade`)

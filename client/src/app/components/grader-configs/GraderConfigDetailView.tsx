@@ -6,6 +6,7 @@ import { AppLink } from '@/app/components/app-link';
 import type { ReactNode } from 'react';
 import { LoadError } from '@/app/components/load-error';
 import {
+  GRADER_STATE_LABELS,
   NETWORK_LABELS,
   draftFromConfig,
   type GraderConfigBuildsDto,
@@ -15,7 +16,7 @@ import {
   type GraderImageBuildSummaryDto,
   type GraderLimitsDto,
 } from './types';
-import { BuildRow, ContractPreview, FullNetworkWarning } from './GraderConfigParts';
+import { BuildRow, ContractPreview, FullNetworkWarning, SharedFilesWarning } from './GraderConfigParts';
 import { Pager } from '@/app/components/pager';
 import styles from './grader-configs.module.css';
 
@@ -110,7 +111,7 @@ export function GraderConfigDetailView({
           <ConfigPageSkeleton
             label="Loading grader config..."
             kind="facts"
-            panels={[2, 4, 1, 6, 5]}
+            panels={[2, 4, 3, 1, 6, 5]}
             buttons={['52px', '92px', '104px']}
           />
         ) : (
@@ -207,7 +208,29 @@ export function GraderConfigDetailView({
               <dt>Network access</dt>
               <dd>{NETWORK_LABELS[config.networkAccess]}</dd>
             </dl>
-            {config.networkAccess === 'FULL' && <FullNetworkWarning inPanel />}
+            {config.networkAccess === 'FULL' && (
+              <FullNetworkWarning always={config.studentNetwork === 'GRADER'} inPanel />
+            )}
+          </Section>
+
+          {/* COPY-AUDIT: claude-opus */}
+          <Section id="student-title" title="Student code">
+            {/* COPY-AUDIT: claude-opus */}
+            <p className={`${styles.hint} ${styles.panelIntro}`}>
+              Used in isolated runs, where student code has its own container.
+            </p>
+            <dl className={styles.details}>
+              {/* COPY-AUDIT: claude-opus */}
+              <dt>Memory limit</dt>
+              <dd>{config.studentMemoryMb} MB</dd>
+              {/* COPY-AUDIT: claude-opus */}
+              <dt>Network</dt>
+              <dd>{config.studentNetwork === 'GRADER' ? "The grader's network" : 'No network access'}</dd>
+              {/* COPY-AUDIT: claude-opus */}
+              <dt>Submitted files</dt>
+              <dd>{config.shareSubmission ? 'Shared with the grader (read-only)' : 'Not shared with the grader'}</dd>
+            </dl>
+            {config.shareSubmission && <SharedFilesWarning inPanel />}
           </Section>
 
           <Section id="setup-title" title="Setup">
@@ -339,6 +362,13 @@ export function GraderConfigDetailView({
                           </AppLink>
                         ) : (
                           label
+                        )}
+                        {step.graderState && step.graderState !== 'READY' && (
+                          <span
+                            className={`${styles.tag} ${styles.usageTag} ${styles.tagWarning}`}
+                          >
+                            {GRADER_STATE_LABELS[step.graderState]}
+                          </span>
                         )}
                       </li>
                     );

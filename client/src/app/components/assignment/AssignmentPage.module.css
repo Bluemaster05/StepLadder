@@ -821,6 +821,29 @@ a.resourceName:hover {
   color: var(--color-grading-error);
 }
 
+.graderNotice {
+  margin-bottom: 20px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.graderNoticeWarning {
+  border-left-color: var(--color-grading-error);
+}
+
+.graderNoticeTitle {
+  font-weight: 600;
+}
+
+.graderNoticeLink {
+  color: var(--accent);
+}
+
 .stepBody {
   padding: 20px;
   border-top: 1px solid var(--border);

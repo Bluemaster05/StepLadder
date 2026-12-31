@@ -1,0 +1,8 @@
+{
+  "name": "@stepladder/submission",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Works with a student's submission from a StepLadder grader. StepLadder provides it; it isn't on npm.",
+  "main": "index.js",
+  "types": "index.d.ts"
+}

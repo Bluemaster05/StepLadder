@@ -48,10 +48,12 @@ import {
 } from './api/courses.api';
 import {
   getGraderConfig,
+  listCheckConfirmations,
   getGraderConfigUsage,
   getGraderLimits,
   listGraderConfigs,
 } from './api/grader-configs.api';
+import { canViewPlatform } from './routeAccess';
 import { getGraderConfigBuilds, getGraderImageBuild } from './api/grader-images.api';
 import { getGraderQueueCounts, listGraderQueue } from './api/grader-queue.api';
 import {
@@ -331,7 +333,12 @@ const PAGES: [path: string, load: LoadPage][] = [
   [
     '/teacher/grader-configs',
     () => {
-      void getAppShell();
+      // Only platform admins and viewers may load the confirmations
+      void getAppShell().then((res) => {
+        if (res.success && canViewPlatform(res.data.user.roles)) {
+          void listCheckConfirmations.prefetch({ page: 1, pageSize: 10 });
+        }
+      });
       listGraderConfigs.prefetch();
       getGraderLimits.prefetch();
     },

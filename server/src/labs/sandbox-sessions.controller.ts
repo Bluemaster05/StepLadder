@@ -56,7 +56,9 @@ export class SandboxSessionsController {
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: StartSandboxSessionDto,
   ) {
-    return this.sessions.start(id, user, dto.sampleId, dto.stage);
+    return this.sessions.start(id, user, dto.sampleId, dto.stage, {
+      isolated: dto.isolated,
+    });
   }
 
   @Get('sandbox-sessions/:sessionId')

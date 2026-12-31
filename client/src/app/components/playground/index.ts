@@ -9,6 +9,7 @@ export * from './CheckpointBrowser';
 export * from './LabShellPanel';
 export * from './ShellTerminalView';
 export * from './LabConfigView';
+export * from './GraderCheckPanel';
 export * from './LabRunnerView';
 export * from './RunDetailView';
 export * from './SettingsStatus';

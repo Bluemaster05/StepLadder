@@ -83,7 +83,11 @@ import {
   type ZipFileContent,
   type ZipTree,
 } from '../common/zip/zipArchive';
+import { EventNotificationsService } from '../notifications/event-notifications.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { canGrade } from '../grader-configs/graderCheck';
+import { graderStatesOf } from '../steps/stepGraderStates';
+import { endHold, holdAttempt } from './attemptHold';
 import { SimilarityQueueService } from '../similarity/similarity-queue.service';
 
 export const MAX_STATUS_IDS_PER_REQUEST = 100;
@@ -92,6 +96,9 @@ const ALREADY_CLAIMED =
   'This submission was just queued for grading again by someone else';
 const UPLOAD_GONE =
   'This submission cannot be re-run because its uploaded file was deleted';
+const GRADER_NOT_CHECKED =
+  // COPY-AUDIT: claude-opus
+  'This submission cannot be re-run until the grader passes the grader check. You can still grade it by hand.';
 const GRADING_UNAVAILABLE =
   'Grading is currently unavailable. Please try again later.';
 const NOT_SCHEDULED = 'This submission is no longer held by a grading delay.';
@@ -118,6 +125,7 @@ export class SubmissionsService {
     private readonly stepCompletionService: StepCompletionService,
     private readonly notificationsService: NotificationsService,
     private readonly similarityQueue: SimilarityQueueService,
+    private readonly eventNotifications: EventNotificationsService,
   ) {}
 
   async create(
@@ -156,6 +164,9 @@ export class SubmissionsService {
       }
     }
 
+    const waitsForCheck =
+      step.gradingType.type === GradingTypeEnum.AUTOGRADE &&
+      !(await this.gradableStepIds([step.id])).has(step.id);
     const { solution, submission, run } = await this.saveSubmission(
       step,
       user,
@@ -163,6 +174,7 @@ export class SubmissionsService {
       createSubmissionDto,
       file,
       isStaff,
+      waitsForCheck,
     );
 
     if (run) {
@@ -172,7 +184,7 @@ export class SubmissionsService {
         // Roll back so the student isn't left with an ungraded submission
         // that blocks every future attempt.
         this.logger.error('Failed to queue grading job', stackOf(err));
-        solution.attempts -= 1;
+        if (!submission.isOnHold) solution.attempts -= 1;
         this.em.remove(run);
         this.em.remove(submission);
         await this.em.flush();
@@ -181,6 +193,10 @@ export class SubmissionsService {
     }
 
     if (step.similarityCheckEnabled) this.similarityQueue.queueScan(step.id);
+    // Now rather than when a worker first looks, which a grading delay can put off for days
+    if (submission.isOnHold) {
+      await this.eventNotifications.notifyGradingHeld(submission.id);
+    }
 
     // Using the last attempt finishes the step and unlocks the next one
     await this.stepCompletionService.evaluateStepCompletion(solution);
@@ -200,6 +216,7 @@ export class SubmissionsService {
     createSubmissionDto: CreateSubmissionDto,
     file: Express.Multer.File | undefined,
     isStaff: boolean,
+    waitsForCheck: boolean,
   ): Promise<{
     solution: Solution;
     submission: Submission;
@@ -323,6 +340,7 @@ export class SubmissionsService {
           : GradingStatusEnum.AWAITING_REVIEW,
         gradingQueuedAt: queuedAt,
       });
+      if (waitsForCheck) holdAttempt(submission);
       em.persist([solution, submission]);
       await em.flush();
 
@@ -435,6 +453,10 @@ export class SubmissionsService {
           : [];
       const jobIds = runs.map((run) => run.jobId);
       runs.forEach((run) => em.remove(run));
+      if (submission.isOnHold) {
+        await em.populate(submission, ['solution']);
+        endHold(submission);
+      }
       wrap(submission).assign({
         ...grade,
         status: GradingStatusEnum.GRADED,
@@ -474,8 +496,19 @@ export class SubmissionsService {
     };
   }
 
+  /** The steps, of these, whose submissions are graded now rather than put on hold. */
+  private async gradableStepIds(stepIds: number[]): Promise<Set<number>> {
+    const states = await graderStatesOf(this.em, [...new Set(stepIds)]);
+    return new Set(
+      [...states].filter(([, state]) => canGrade(state)).map(([id]) => id),
+    );
+  }
+
   /** Why a submission can't be re-run, or null when it can. Needs solution.step.gradingType and assignment.course. */
-  private async rerunRefusal(submission: Submission): Promise<string | null> {
+  private async rerunRefusal(
+    submission: Submission,
+    gradableSteps: Set<number>,
+  ): Promise<string | null> {
     const step = submission.solution.step;
     if (step.assignment?.course?.archivedAt) {
       return ARCHIVED_COURSE_MESSAGE;
@@ -487,6 +520,8 @@ export class SubmissionsService {
     if (!FINAL_GRADING_STATUSES.includes(submission.status)) {
       return `Only graded or failed submissions can be re-run (current status: ${submission.status})`;
     }
+    // It would wait with its grade out of date
+    if (!gradableSteps.has(step.id)) return GRADER_NOT_CHECKED;
     // Grading it anyway would fail and replace the grade with an error
     if (await this.isUploadGone(submission)) return UPLOAD_GONE;
     return null;
@@ -533,7 +568,10 @@ export class SubmissionsService {
     const step = submission.solution.step;
     assertCourseNotArchived(step.assignment?.course);
 
-    const refusal = await this.rerunRefusal(submission);
+    const refusal = await this.rerunRefusal(
+      submission,
+      await this.gradableStepIds([step.id]),
+    );
     if (refusal) throw new ConflictException(refusal);
 
     const previous = {
@@ -605,10 +643,13 @@ export class SubmissionsService {
       'solution.step.assignment.course',
     ]);
     const reasons = new Map<number, string>();
+    const gradableSteps = await this.gradableStepIds(
+      submissions.map(({ solution }) => solution.step.id),
+    );
     const eligible: { submission: Submission; gradingFileName: string }[] = [];
     for (const submission of submissions) {
       const { step } = submission.solution;
-      const refusal = await this.rerunRefusal(submission);
+      const refusal = await this.rerunRefusal(submission, gradableSteps);
       if (refusal) {
         reasons.set(submission.id, refusal);
       } else if (!step.gradingFileName) {
@@ -815,6 +856,7 @@ export class SubmissionsService {
         submission.status === GradingStatusEnum.ERROR
           ? (submission.gradingError ?? null)
           : null,
+      isOnHold: submission.isOnHold,
       submittedAt,
       queuedAt,
       startedAt,

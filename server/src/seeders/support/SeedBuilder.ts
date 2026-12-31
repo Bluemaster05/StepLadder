@@ -56,6 +56,7 @@ import {
   type RecordedRun,
   type SeedConfigKey,
 } from './fixtures';
+import { seedGraderCheck } from './seedGraderCheck';
 import { seedBase } from '../scenarios/base';
 
 /** Every seeded account uses this password. */
@@ -347,6 +348,15 @@ export class SeedBuilder {
         ? (GRADERS[input.grader].buildCommand ?? null)
         : null,
     });
+    if (input.grader && GRADERS[input.grader].isolated && meta.graderFileName) {
+      step.graderCheck = seedGraderCheck({
+        graderZip: await this.graderZip(input.grader),
+        graderFileName: meta.graderFileName,
+        buildCommand: step.buildCommand,
+        settings: meta.config ?? this.defaultConfig,
+        checkedAt: this.now,
+      });
+    }
     this.stepMeta.set(step, meta);
     const courseSteps = this.courseSteps.get(assignment.course) ?? [];
     courseSteps.push(step);
@@ -367,13 +377,18 @@ export class SeedBuilder {
     return `${FILE_PREFIX}${n}-${label.replace(/[^a-z0-9]+/gi, '-')}`;
   }
 
-  /** One file per step, like real uploads, so replacing one step's grader leaves others alone. */
-  private async saveGraderFile(grader: GraderId): Promise<string> {
+  private async graderZip(grader: GraderId): Promise<Buffer> {
     let zip = this.graderFiles.get(grader);
     if (!zip) {
       zip = await buildGraderZip(grader);
       this.graderFiles.set(grader, zip);
     }
+    return zip;
+  }
+
+  /** One file per step, like real uploads, so replacing one step's grader leaves others alone. */
+  private async saveGraderFile(grader: GraderId): Promise<string> {
+    const zip = await this.graderZip(grader);
     const name = `${this.nextFileName(grader)}.zip`;
     await fs.writeFile(path.join(getGradingFilesDir(), name), zip);
     return name;
@@ -558,6 +573,7 @@ export class SeedBuilder {
       graderFileName: input.graderFileName,
       image: config.image,
       workerId: 'seed',
+      isolated: GRADERS[recorded.grader].isolated ?? false,
       exitCode: recorded.exitCode,
       timedOut: recorded.timedOut,
       reportedScore: reported,

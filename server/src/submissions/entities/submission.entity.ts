@@ -1,4 +1,4 @@
-import type { Rel } from '@mikro-orm/core';
+import type { Opt, Rel } from '@mikro-orm/core';
 import {
   Entity,
   Enum,
@@ -31,6 +31,11 @@ export class Submission {
   // Why grading failed. Only set when status is ERROR.
   @Property({ nullable: true, type: 'text' })
   gradingError?: string | null;
+
+  // Waiting for the step's grader to pass the grader check, so its attempt isn't counted in
+  // Solution.attempts yet (see attemptHold.ts)
+  @Property({ default: false })
+  isOnHold: boolean & Opt = false;
 
   // When the current autograde job joined the queue (reset on re-run). In the future while
   // the step's grading delay holds it back.

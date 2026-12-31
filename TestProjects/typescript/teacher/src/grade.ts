@@ -1,20 +1,19 @@
-// TypeScript grader. The step's build command (`npm ci && npm run build`) installs
-// TypeScript and compiles this file to dist/ once, when the grader image is built. Each run
-// transpiles the student's textStats.ts with that compiler, so no network is needed.
+// TypeScript grader. The step's build command (`npm ci && npm run build`) compiles this file to
+// dist/ once, when the grader image is built. The student's textStats.ts runs in the student's
+// own container: Node.js 24 runs TypeScript as it is.
 // Usage: node grader/dist/grade.js grader/input.json
 import * as fs from 'fs';
-import * as os from 'os';
 import * as path from 'path';
-import * as ts from 'typescript';
-import { TESTS, type StudentModule } from './tests';
+import { submission } from '@stepladder/submission';
+import { TESTS } from './tests';
 
 interface GraderInput {
   points: number;
-  paths: { student: string; output: string };
+  paths: { output: string };
 }
 
+const STUDENT_FILE = 'textStats.ts';
 const input = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')) as GraderInput;
-const studentFile = path.join(input.paths.student, 'textStats.ts');
 
 function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -28,55 +27,31 @@ function writeResult(earned: number, possible: number, feedbackHtml: string): vo
   );
 }
 
-/** Type errors in the student's file, reported as feedback (they don't cost points). */
-function typeErrors(file: string): string[] {
-  const program = ts.createProgram([file], { strict: true, noEmit: true, target: ts.ScriptTarget.ES2020 });
-  return ts.getPreEmitDiagnostics(program).map((d) => {
-    const message = ts.flattenDiagnosticMessageText(d.messageText, '\n');
-    if (!d.file || d.start === undefined) return message;
-    const { line } = d.file.getLineAndCharacterOfPosition(d.start);
-    return `line ${line + 1}: ${message}`;
+/**
+ * Type errors in the student's file, as feedback (they don't cost points). The compiler reads
+ * the student's files, so it runs in their container too; the setup command installed it.
+ */
+function typeErrors(): string {
+  const checked = submission.run(['tsc', '--noEmit', '--strict', '--target', 'es2022', STUDENT_FILE], {
+    timeout: 60,
   });
+  return checked.exitCode === 0 ? '' : checked.stdout.trim();
 }
 
 function main(): void {
-  if (!fs.existsSync(studentFile)) {
-    writeResult(0, 1, '<p>No <code>textStats.ts</code> was found in your submission.</p>');
-    return;
-  }
-
-  const source = fs.readFileSync(studentFile, 'utf8');
-  const compiled = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
-    reportDiagnostics: true,
-  });
-  if (compiled.diagnostics && compiled.diagnostics.length > 0) {
-    const errors = compiled.diagnostics.map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'));
-    writeResult(0, 1, `<p>textStats.ts has syntax errors:</p><pre>${escapeHtml(errors.join('\n'))}</pre>`);
-    return;
-  }
-
-  // HOME is /tmp in the grading container, the only writable place besides the workspace
-  const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'student-'));
-  const outFile = path.join(outDir, 'textStats.js');
-  fs.writeFileSync(outFile, compiled.outputText);
-
-  let student: StudentModule;
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    student = require(outFile) as StudentModule;
-  } catch (err) {
-    writeResult(0, 1, `<p>textStats.ts could not be loaded: ${escapeHtml(String(err))}</p>`);
+  if (submission.run(['test', '-f', STUDENT_FILE]).exitCode !== 0) {
+    writeResult(0, 1, `<p>No <code>${STUDENT_FILE}</code> was found in your submission.</p>`);
     return;
   }
 
   const results = TESTS.map((test) => {
-    try {
-      test.run(student);
-      return { name: test.name, passed: true, error: '' };
-    } catch (err) {
-      return { name: test.name, passed: false, error: err instanceof Error ? err.message : String(err) };
-    }
+    const problems = test.calls.flatMap(({ name, args, expected }) => {
+      const actual = submission.call(STUDENT_FILE, name, ...args);
+      if (actual === expected) return [];
+      const got = typeof actual === 'object' && actual !== null ? String(actual) : JSON.stringify(actual);
+      return [`expected ${JSON.stringify(expected)}, got ${got}`];
+    });
+    return { name: test.name, passed: problems.length === 0, error: problems.join('; ') };
   });
   for (const r of results) console.log(`${r.passed ? 'PASS' : 'FAIL'} ${r.name}${r.error ? ` (${r.error})` : ''}`);
 
@@ -84,11 +59,10 @@ function main(): void {
   const items = results
     .map((r) => `<li>${r.passed ? 'Passed' : 'Failed'}: ${escapeHtml(r.name)}${r.error ? ` (${escapeHtml(r.error)})` : ''}</li>`)
     .join('');
-  const warnings = typeErrors(studentFile);
-  const typeNote =
-    warnings.length > 0
-      ? `<p>Type errors (not graded, but worth fixing):</p><pre>${escapeHtml(warnings.join('\n'))}</pre>`
-      : '';
+  const warnings = typeErrors();
+  const typeNote = warnings
+    ? `<p>Type errors (not graded, but worth fixing):</p><pre>${escapeHtml(warnings)}</pre>`
+    : '';
   writeResult(earned, results.length, `<p>${earned} of ${results.length} tests passed.</p><ul>${items}</ul>${typeNote}`);
 }
 

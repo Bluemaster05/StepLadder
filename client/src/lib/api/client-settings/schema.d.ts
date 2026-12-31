@@ -1074,6 +1074,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/grader-configs/check-confirmations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Steps graded on a teacher's confirmation about files the grader check could not test, newest first (platform admins and viewers) */
+        get: operations["GraderConfigsController_checkConfirmations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/grader-configs/{id}/export": {
         parameters: {
             query?: never;
@@ -2548,6 +2565,43 @@ export interface paths {
         put?: never;
         /** Run the lab's current settings and grader on some or all of its samples */
         post: operations["LabsController_run"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labs/{id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check that the grader works with the submission kept apart
+         * @description Queues a run; its result is the lab's graderCheck once the run finishes. Steps the lab is saved to after a pass grade each submission in a container of its own.
+         */
+        post: operations["LabsController_checkGrader"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labs/{id}/check/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm that the grader never runs the shared files its check could not test */
+        post: operations["LabsController_confirmCheck"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4783,6 +4837,11 @@ export interface components {
              */
             build_command?: string | null;
             /**
+             * @description Autograded steps: run student code in the grader's container, so the grader can import it. Submissions are then graded without a grader check, and students can change their own scores. Default false.
+             * @example false
+             */
+            single_container?: boolean;
+            /**
              * @description Number of attempts required before unlocking next step (used when criterion is ATTEMPT_THRESHOLD)
              * @example 3
              */
@@ -4826,6 +4885,11 @@ export interface components {
              */
             file?: string;
         };
+        /**
+         * @description Whether the grader passed the grader check. Submissions wait until it has, unless student code runs in the grader's container (see StepGraderStateEnum); null without a grader. Only sent to course staff.
+         * @enum {string}
+         */
+        StepGraderStateEnum: "NOT_CHECKED" | "READY" | "WAITING" | "SINGLE_CONTAINER";
         StepResponseDto: {
             /**
              * @description The unique identifier of the step
@@ -4932,6 +4996,10 @@ export interface components {
              * @enum {string}
              */
             gradingNotesFormat?: "RICH_TEXT" | "HTML" | "PLAIN_TEXT";
+            /** @description Whether the grader passed the grader check. Submissions wait until it has, unless student code runs in the grader's container (see StepGraderStateEnum); null without a grader. Only sent to course staff. */
+            graderState?: components["schemas"]["StepGraderStateEnum"] | null;
+            /** @description Whether student code runs in the grader's container, where it can change its own score. Only sent to course staff. */
+            isSingleContainer?: boolean;
             /** @description Whether students' submissions are compared with each other. Only sent to course staff. */
             similarityCheckEnabled?: boolean;
             /** @description Share of the class above which shared work is starter code, in percent; null for the default. Only sent to course staff. */
@@ -5015,6 +5083,11 @@ export interface components {
              * @example npm ci
              */
             build_command?: string | null;
+            /**
+             * @description Autograded steps: run student code in the grader's container, so the grader can import it. Submissions are then graded without a grader check, and students can change their own scores. Default false.
+             * @example false
+             */
+            single_container?: boolean;
             /**
              * @description Number of attempts required before unlocking next step (used when criterion is ATTEMPT_THRESHOLD)
              * @example 3
@@ -5107,6 +5180,8 @@ export interface components {
             status: "GRADED" | "SUBMITTED_FOR_REVIEW";
             /** @description Where this attempt is in the grading process */
             gradingStatus: components["schemas"]["GradingStatusEnum"];
+            /** @description Whether it waits for the grader to pass the grader check. It uses no attempt until it is graded. */
+            isOnHold: boolean;
             /** @description Why grading failed. Only set when gradingStatus is ERROR. */
             gradingError?: string | null;
             /** @description Timestamp when this attempt was submitted */
@@ -5178,6 +5253,8 @@ export interface components {
         };
         /** @enum {string} */
         NetworkAccessEnum: "NONE" | "FULL";
+        /** @enum {string} */
+        StudentNetworkEnum: "NONE" | "GRADER";
         GraderConfigResponseDto: {
             id: number;
             name: string;
@@ -5189,6 +5266,8 @@ export interface components {
             canEdit: boolean;
             /** @description Autograded steps using this config (for the default: the user's steps without their own config) */
             usageCount: number;
+            /** @description Those that have passed the grader check, whose submissions wait for a new check when these settings change */
+            checkedStepCount: number;
             image: string;
             networkAccess: components["schemas"]["NetworkAccessEnum"];
             timeoutSeconds: number;
@@ -5207,6 +5286,9 @@ export interface components {
             recordFileOpens: boolean;
             allowDocker: boolean;
             dockerImages: string | null;
+            shareSubmission: boolean;
+            studentNetwork: components["schemas"]["StudentNetworkEnum"];
+            studentMemoryMb: number;
             /** Format: date-time */
             updatedAt: string;
         };
@@ -5403,6 +5485,12 @@ export interface components {
              * @example postgres:17
              */
             dockerImages?: string | null;
+            /** @description Isolated runs only. Give the grader container a read-only copy of the student's files, for graders that only read them (images, PDFs, source checks). The grader must never import or run them. */
+            shareSubmission?: boolean;
+            /** @description Isolated runs only. What the student's code can reach: nothing, or the grader container's network (the same localhost, and the internet if the grader has it). */
+            studentNetwork?: components["schemas"]["StudentNetworkEnum"];
+            /** @description Isolated runs only. Memory limit in MB of the student container. With memoryMb, up to the platform maximum. */
+            studentMemoryMb?: number;
         };
         GraderConfigExportDto: {
             /**
@@ -5419,6 +5507,28 @@ export interface components {
             exportedAt?: string;
             config: components["schemas"]["CreateGraderConfigDto"];
         };
+        CheckConfirmationDto: {
+            stepId: number;
+            stepOrder: number;
+            assignmentTitle: string;
+            courseTitle: string;
+            /** @description Null if the account is gone */
+            confirmedByName: string | null;
+            /** Format: date-time */
+            confirmedAt: string;
+            /** @description The files the check could not test (the first 20) */
+            notCovered: string[];
+            notCoveredCount: number;
+        };
+        CheckConfirmationsDto: {
+            /** @description The page returned, from 1 */
+            page: number;
+            pageSize: number;
+            total: number;
+            /** @description At least 1, even with no rows */
+            totalPages: number;
+            items: components["schemas"]["CheckConfirmationDto"][];
+        };
         GraderConfigUsageStepDto: {
             stepId: number;
             stepOrder: number;
@@ -5426,6 +5536,8 @@ export interface components {
             assignmentTitle: string;
             courseId: number;
             courseTitle: string;
+            /** @description Whether its grader passed the grader check; null without a grader */
+            graderState: components["schemas"]["StepGraderStateEnum"] | null;
         };
         GraderConfigUsageDto: {
             /** @description The page returned, from 1 */
@@ -5581,6 +5693,12 @@ export interface components {
              * @example postgres:17
              */
             dockerImages?: string | null;
+            /** @description Isolated runs only. Give the grader container a read-only copy of the student's files, for graders that only read them (images, PDFs, source checks). The grader must never import or run them. */
+            shareSubmission?: boolean;
+            /** @description Isolated runs only. What the student's code can reach: nothing, or the grader container's network (the same localhost, and the internet if the grader has it). */
+            studentNetwork?: components["schemas"]["StudentNetworkEnum"];
+            /** @description Isolated runs only. Memory limit in MB of the student container. With memoryMb, up to the platform maximum. */
+            studentMemoryMb?: number;
         };
         StepGraderBuildDto: {
             graderConfigId: number | null;
@@ -5754,6 +5872,8 @@ export interface components {
              * @example 2026-09-29T12:00:00.000Z
              */
             submittedAt: string;
+            /** @description Whether it waits for the grader to pass the grader check. It uses no attempt until it is graded. */
+            isOnHold: boolean;
             /**
              * Format: date-time
              * @description When the current autograde job was queued. Differs from submittedAt after a re-run, and is in the future while the step delays grading. Null for manually graded steps.
@@ -6038,6 +6158,9 @@ export interface components {
             recordFileOpens: boolean;
             allowDocker?: boolean;
             dockerImages?: string | null;
+            shareSubmission?: boolean;
+            studentNetwork?: components["schemas"]["StudentNetworkEnum"];
+            studentMemoryMb?: number;
             setupCommand?: string | null;
             buildCommand?: string | null;
         };
@@ -6134,6 +6257,8 @@ export interface components {
             activitySummary: components["schemas"]["ActivitySummaryDto"] | null;
             /** @description The grader config this run used. Only for the course teacher and platform admins; null for TAs and for runs from before configs. */
             configSnapshot: components["schemas"]["GraderConfigSnapshotDto"] | null;
+            /** @description The submission ran in a container of its own */
+            isolated: boolean;
             /** @description Re-running is allowed: the step is autograded and the run's submission is graded or failed (not being graded) */
             canRerun: boolean;
             /** @description All runs of this submission, newest first */
@@ -6213,6 +6338,8 @@ export interface components {
             finishedAt: string | null;
             /** @description Place in the grading queue, across every course: 1 is next */
             queuePosition: number | null;
+            /** @description Whether it waits for the grader to pass the grader check */
+            isOnHold: boolean;
             grade: number | null;
             errorReason: string | null;
             /** @description Its latest grading run */
@@ -7150,6 +7277,9 @@ export interface components {
             recordFileOpens: boolean;
             allowDocker: boolean;
             dockerImages: string | null;
+            shareSubmission: boolean;
+            studentNetwork: components["schemas"]["StudentNetworkEnum"];
+            studentMemoryMb: number;
         };
         /** @enum {string} */
         LabSampleKindEnum: "ZIP" | "FILE" | "TEXT";
@@ -7177,6 +7307,10 @@ export interface components {
             errorReason: string | null;
             /** @description The access token's name when a coding agent started the run */
             agentName: string | null;
+            /** @description The submission ran in a container of its own */
+            isolated: boolean;
+            /** @description A grader check; its result is the lab's graderCheck */
+            isCheck: boolean;
         };
         LabSampleDto: {
             id: number;
@@ -7186,6 +7320,24 @@ export interface components {
             originalName: string | null;
             expectedScore: number | null;
             latestRun: components["schemas"]["LabRunSummaryDto"] | null;
+        };
+        LabGraderCheckDto: {
+            passed: boolean;
+            /** @description The grader zip, build command and settings are still the ones checked */
+            isCurrent: boolean;
+            /** @description Why it failed */
+            problems: string[];
+            /** @description Shared files the check cannot test, e.g. in other languages (the first few; see notCoveredCount) */
+            notCovered: string[];
+            notCoveredCount: number;
+            /** @description It passed, but only counts once the teacher confirms that the grader never runs the files in notCovered */
+            needsConfirmation: boolean;
+            /** Format: date-time */
+            confirmedAt: string | null;
+            runId: number;
+            sampleName: string;
+            /** Format: date-time */
+            checkedAt: string;
         };
         LabDto: {
             id: number;
@@ -7199,6 +7351,8 @@ export interface components {
             sourceConfigName: string | null;
             /** @description The lab was started from a config this user may overwrite */
             canUpdateSourceConfig: boolean;
+            /** @description Autograded steps using that config that have passed the grader check, whose submissions wait for a new check when its settings change */
+            sourceConfigCheckedStepCount: number;
             samples: components["schemas"]["LabSampleDto"][];
             /** Format: date-time */
             updatedAt: string;
@@ -7206,6 +7360,7 @@ export interface components {
             activeConfig: components["schemas"]["GraderConfigSnapshotDto"] | null;
             /** @description Which upload of the grader zip runs use now */
             graderFileName: string | null;
+            graderCheck: components["schemas"]["LabGraderCheckDto"] | null;
             /** @description Whether the sandbox process is up. Queued runs wait until it is. */
             sandboxRunning: boolean;
         };
@@ -7294,6 +7449,12 @@ export interface components {
              * @example postgres:17
              */
             dockerImages?: string | null;
+            /** @description Isolated runs only. Give the grader container a read-only copy of the student's files, for graders that only read them (images, PDFs, source checks). The grader must never import or run them. */
+            shareSubmission?: boolean;
+            /** @description Isolated runs only. What the student's code can reach: nothing, or the grader container's network (the same localhost, and the internet if the grader has it). */
+            studentNetwork?: components["schemas"]["StudentNetworkEnum"];
+            /** @description Isolated runs only. Memory limit in MB of the student container. With memoryMb, up to the platform maximum. */
+            studentMemoryMb?: number;
         };
         UpdateLabDto: {
             name?: string;
@@ -7323,9 +7484,15 @@ export interface components {
         RunLabDto: {
             /** @description Samples to run; all of them when left out */
             sampleIds?: number[];
+            /** @description Run the submission in a container of its own */
+            isolated?: boolean;
         };
         LabRunsResponseDto: {
             items: components["schemas"]["LabRunSummaryDto"][];
+        };
+        CheckLabGraderDto: {
+            /** @description A sample that should get full credit: its expected score is the lab's total points */
+            sampleId: number;
         };
         LabCheckpointDto: {
             /** @enum {string} */
@@ -7360,6 +7527,10 @@ export interface components {
             errorReason: string | null;
             /** @description The access token's name when a coding agent started the run */
             agentName: string | null;
+            /** @description The submission ran in a container of its own */
+            isolated: boolean;
+            /** @description A grader check; its result is the lab's graderCheck */
+            isCheck: boolean;
             labId: number;
             sampleName: string;
             feedbackHtml: string | null;
@@ -7453,6 +7624,8 @@ export interface components {
             points: number;
             /** @description Students who have submitted to it */
             submissionCount: number;
+            /** @description READY: its grader passed the grader check, so each submission runs in a container of its own. NOT_CHECKED: it never passed, so submissions wait. WAITING: the grader, build command or settings changed since it passed, so submissions wait for a new check. */
+            graderState: components["schemas"]["StepGraderStateEnum"];
         };
         LabStepConfigOptionDto: {
             id: number;
@@ -7464,6 +7637,8 @@ export interface components {
             canEdit: boolean;
             /** @description Autograded steps in your courses using it */
             stepCount: number;
+            /** @description Those that have passed the grader check, whose submissions wait for a new check when its settings change */
+            checkedStepCount: number;
             /** @description Settings that differ from the lab's, by label; empty if the same */
             differences: string[];
         };
@@ -7510,6 +7685,8 @@ export interface components {
             created: boolean;
             configId: number;
             configName: string;
+            /** @description READY: its grader passed the grader check, so each submission runs in a container of its own. NOT_CHECKED: it never passed, so submissions wait. WAITING: the grader, build command or settings changed since it passed, so submissions wait for a new check. */
+            graderState: components["schemas"]["StepGraderStateEnum"];
         };
         /** @enum {string} */
         SandboxSessionStatusEnum: "STARTING" | "READY" | "CHANGING" | "ENDED";
@@ -7536,6 +7713,8 @@ export interface components {
             error: string | null;
             /** @description The step the container is at, or is moving to while CHANGING */
             stage: components["schemas"]["SandboxStageEnum"];
+            /** @description The submission runs in a container of its own */
+            isolated: boolean;
             /** @description The settings have a setup command (a setup step) */
             hasSetupStep: boolean;
             /** @description The lab has a build command (a build step) */
@@ -7562,6 +7741,8 @@ export interface components {
             sampleId: number;
             /** @description The step to start at; the workspace laid out when left out */
             stage?: components["schemas"]["SandboxStageEnum"];
+            /** @description Run the submission in a container of its own. Terminals open in the grader's. */
+            isolated?: boolean;
         };
         ChangeSandboxStageDto: {
             stage: components["schemas"]["SandboxStageEnum"];
@@ -11853,6 +12034,40 @@ export interface operations {
             };
         };
     };
+    GraderConfigsController_checkConfirmations: {
+        parameters: {
+            query?: {
+                /** @description Page number, from 1 (default 1) */
+                page?: number;
+                /** @description Rows per page (1-100, default 25) */
+                pageSize?: number;
+                /** @description Course or assignment title, or who confirmed it */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckConfirmationsDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     GraderConfigsController_exportConfig: {
         parameters: {
             query?: never;
@@ -15471,6 +15686,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LabRunsResponseDto"];
+                };
+            };
+        };
+    };
+    LabsController_checkGrader: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckLabGraderDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabRunsResponseDto"];
+                };
+            };
+        };
+    };
+    LabsController_confirmCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabDto"];
                 };
             };
         };

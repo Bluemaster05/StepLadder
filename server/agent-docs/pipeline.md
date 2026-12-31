@@ -1,5 +1,12 @@
 # What happens when a submission is graded
 
+An **isolated** run has two containers: the grader's, described below, and the student's, which only
+has the submission and the image from the setup command. The grader reaches it with `submission`
+(see `submission`). Students' submissions are graded this way, and wait until the grader has passed
+`check_grader`. The exception is a step whose teacher chose, in the web app, to run student code in the
+grader's container: students can change their own scores there, and `submission` doesn't work. You can't
+turn that on, so don't rely on it. A playground run with `isolated: false` does the same, to compare
+with an old grader.
 Every run goes through the same steps, in the playground and in real grading.
 
 ## 1. Image (setup and build)
@@ -26,7 +33,8 @@ A fresh, size-capped, in-memory folder at `/workspace`, owned by the grader user
 
 - the grader zip is unpacked into the config's **graderDir** (default `teachers/`), or
   copied from the image when there is a build command;
-- the submission goes into **studentDir** (default `student/`): a zip is unpacked (a single
+- the submission goes into **studentDir** (in an isolated run, into the student's container; the
+  grader's only has a text answer, or a read-only copy with **shareSubmission**) (default `student/`): a zip is unpacked (a single
   top folder is unwrapped when **unwrapSingleFolder** is on), a single file keeps its name,
   and a text answer is written to **textAnswerFileName** (default `answer.txt`);
 - an input file is written at **inputFilePath** (default `teachers/assignment.json`):
@@ -72,6 +80,7 @@ After the command exits, the platform reads **outputFilePath** (default `out/out
 ```
 
 - `score`: a finite number ≥ 0, in points (`points` in the input is the total).
+- Compare in the grader. The student's code can print anything and exit with any code.
 - `feedbackHtml`: a string of HTML shown to the student. It is sanitized: scripts and
   event handlers are removed. Extra keys are ignored.
 - The command must exit 0: a non-zero exit fails the run ("Grader exited with code N")

@@ -28,6 +28,8 @@ Plan for 4 GB of memory or more and 40 GB of free disk. The grader images alone 
 
 2. **Install Sysbox**, if grader configs will use "Allow Docker". Follow
    [its package instructions](https://github.com/nestybox/sysbox/blob/master/docs/user-guide/install-package.md).
+   Use Ubuntu 24.04 if you can: on 26.04 Sysbox 0.7.2 can't start containers
+   ([issue 1005](https://github.com/nestybox/sysbox/issues/1005)).
    Do it now: its installer needs every container removed first. It must be **0.7.2 or newer**,
    which their instructions may not link to: take the package from
    [their releases](https://github.com/nestybox/sysbox/releases). In older ones a student's program
@@ -143,6 +145,14 @@ sudo ./update.sh 0.1.5
 It takes a backup, builds the new version, updates the database and restarts everything. A branch
 name or commit works in place of a release. If the build or the database update fails, the old
 version keeps running.
+
+**When grading isolation arrives**: submissions only grade on steps whose grader has
+passed the grader check. Steps from before wait, without using an attempt, and show **Needs
+conversion** to their teachers. A grader that can't be
+converted can keep grading if its teacher turns on **Run student code in the grader's container** for
+the step, which lets students change their own scores. Try it on a staging server first, and have teachers convert the
+graders in use (see [WritingGraders.md](WritingGraders.md#converting-a-grader)). Going back means
+installing the version before it.
 
 The site is down for a few seconds while it restarts. The worker first finishes the submission
 it's grading, for up to 10 minutes. One that's cut off is graded again from the start.

@@ -18,6 +18,13 @@ import { SubmissionTypeEnum } from '../../src/submission-type/enums/SubmissionTy
 import { Solution } from '../../src/submissions/entities/solution.entity';
 import { Submission } from '../../src/submissions/entities/submission.entity';
 import { GradingStatusEnum } from '../../src/submissions/enums/gradingStatus.enum';
+import {
+  type GraderCheck,
+  graderFingerprint,
+} from '../../src/grader-configs/graderCheck';
+import { GraderConfig } from '../../src/grader-configs/entities/grader-config.entity';
+import { BUILT_IN_GRADER_CONFIG } from '../../src/grader-configs/graderConfigDefaults';
+import type { GraderSettings } from '../../src/grader-configs/graderConfigValues';
 import { TEST_PASSWORD, uniqueEmail } from './auth';
 
 // These write straight to the database for setup; the behavior under test still goes through HTTP
@@ -121,6 +128,53 @@ export async function seedLookupTypes(em: EntityManager): Promise<LookupTypes> {
   return { grading, submission };
 }
 
+/** The system default config's settings, also before anything has made that config. */
+async function defaultSettings(em: EntityManager): Promise<GraderSettings> {
+  return (
+    (await em.findOne(GraderConfig, { isSystemDefault: true })) ??
+    BUILT_IN_GRADER_CONFIG
+  );
+}
+
+/** The check a step has once its grader, with this hash, passed with these settings. */
+export function passedGraderCheck(
+  graderSha256: string,
+  settings: GraderSettings,
+  buildCommand: string | null = null,
+): GraderCheck {
+  return {
+    fingerprint: graderFingerprint(graderSha256, buildCommand, settings),
+    graderSha256,
+    graderFileName: 'grader.zip',
+    passed: true,
+    problems: [],
+    notCovered: [],
+    notCoveredCount: 0,
+    runId: 1,
+    sampleName: 'Correct answer',
+    checkedAt: new Date().toISOString(),
+    confirmation: null,
+  };
+}
+
+/** Marks a step made through the API as having passed the grader check as it is now. */
+export async function passGraderCheck(
+  em: EntityManager,
+  stepId: number,
+): Promise<void> {
+  const step = await em.findOneOrFail(
+    Step,
+    { id: stepId },
+    { populate: ['graderConfig'], refresh: true },
+  );
+  step.graderCheck = passedGraderCheck(
+    step.gradingFileSha256 ?? '',
+    step.graderConfig ?? (await defaultSettings(em)),
+    step.buildCommand,
+  );
+  await em.flush();
+}
+
 export async function seedStep(
   em: EntityManager,
   assignment: Assignment,
@@ -135,6 +189,7 @@ export async function seedStep(
       | 'completionCriterion'
       | 'unlockedAttempts'
       | 'gradingFileName'
+      | 'graderCheck'
       | 'isDraft'
       | 'title'
       | 'gradingNotes'
@@ -153,6 +208,14 @@ export async function seedStep(
     completionCriterion: StepCompletionCriterionEnum.FULL_POINTS,
     ...overrides,
   });
+  // As if its teacher had run the grader check. Without it, submissions wait
+  if (step.gradingFileName && !('graderCheck' in overrides)) {
+    step.gradingFileSha256 = 'a'.repeat(64);
+    step.graderCheck = passedGraderCheck(
+      step.gradingFileSha256,
+      await defaultSettings(em),
+    );
+  }
   await em.persist(step).flush();
   return step;
 }

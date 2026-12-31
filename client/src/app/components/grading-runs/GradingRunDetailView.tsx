@@ -343,6 +343,12 @@ export function GradingRunDetailView({
                   </dd>
                   <dt>Worker</dt>
                   <dd className={styles.mono}>{run.workerId ?? '–'}</dd>
+                  <dt>
+                    {/* COPY-AUDIT: claude-opus */}
+                    Isolated <InfoTip label="Isolated">{TIPS.isolated}</InfoTip>
+                  </dt>
+                  {/* COPY-AUDIT: claude-opus */}
+                  <dd>{run.isolated ? 'Yes' : 'No, not tamper-resistant'}</dd>
                   <dt>Image</dt>
                   <dd className={styles.mono}>{run.image ?? '–'}</dd>
                   {run.imageBuildId !== null && run.imageTag && (

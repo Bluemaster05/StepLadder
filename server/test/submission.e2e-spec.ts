@@ -21,6 +21,7 @@ import argon2 from 'argon2';
 import path from 'path';
 import { StepProgressionModeEnum } from '../src/steps/enums/stepProgressionMode.enum';
 import { Submission } from '../src/submissions/entities/submission.entity';
+import { passGraderCheck } from './helpers/factories';
 import { GradingStatusEnum } from '../src/submissions/enums/gradingStatus.enum';
 
 describe('SubmissionsController (e2e)', () => {
@@ -160,6 +161,7 @@ describe('SubmissionsController (e2e)', () => {
       .attach('file', path.join(__dirname, 'testingZips/basic-grader.zip'))
       .expect(201);
     stepId = fileStepRes.body.id;
+    await passGraderCheck(orm.em.fork(), stepId);
 
     const textStepRes = await teacherAgent
       .post('/api/steps')

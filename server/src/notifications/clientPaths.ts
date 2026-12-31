@@ -5,6 +5,9 @@ import { CourseMembershipRole } from '../courses/enums/course-membership-role.en
 export const studentAssignmentPath = (courseId: number, assignmentId: number) =>
   `/student/courses/${courseId}/assignments/${assignmentId}`;
 
+export const teacherAssignmentPath = (courseId: number, assignmentId: number) =>
+  `/teacher/courses/${courseId}/assignments/${assignmentId}`;
+
 export const coursePath = (
   section: 'teacher' | 'ta' | 'student',
   courseId: number,

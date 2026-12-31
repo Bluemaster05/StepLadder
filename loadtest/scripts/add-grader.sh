@@ -22,3 +22,4 @@ for lab in $(call "$base/assignments" | jq '.[] | select(.title == "Lab 2") | .i
     -F completion_criterion=FULL_POINTS -F "grader_config_id=$config" -F "file=@$dir/grader.zip;type=application/zip" |
     jq -c '{id, title}'
 done
+echo "Submissions to these steps wait until the grader passes the grader check: run it in the playground and save the lab to each step."
