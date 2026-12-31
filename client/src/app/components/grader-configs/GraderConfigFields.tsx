@@ -5,12 +5,13 @@ import {
   GRADER_CONFIG_TABS,
   NETWORK_LABELS,
   NETWORK_OPTIONS,
+  isolationProblems,
   type GraderConfigDraft,
   type GraderConfigProblem,
   type GraderConfigTab,
   type GraderLimitsDto,
 } from './types';
-import { FullNetworkWarning } from './GraderConfigParts';
+import { FullNetworkWarning, SharedFilesWarning } from './GraderConfigParts';
 import { GraderImagePicker } from './GraderImagePicker';
 import { ScrollableTabList } from '@/app/components/scrollable-tabs';
 import styles from './grader-configs.module.css';
@@ -213,7 +214,72 @@ export function GraderConfigFields({
               </div>
             </fieldset>
           </div>
-          {draft.networkAccess === 'FULL' && <FullNetworkWarning inPanel />}
+          {draft.networkAccess === 'FULL' && <FullNetworkWarning always={draft.studentUsesNetwork} inPanel />}
+        </>
+      )}
+
+      {activeTab === 'student' && (
+        <>
+          {/* COPY-AUDIT: claude-opus */}
+          <p className={`${styles.hint} ${styles.panelIntro}`}>
+            Used in isolated runs, where student code has its own container.
+          </p>
+          <div className={styles.fieldGrid}>
+            <label className={styles.field}>
+              {/* COPY-AUDIT: claude-opus */}
+              <span className={styles.label}>Student memory limit (MB)</span>
+              <input
+                className={styles.input}
+                type="number"
+                min={64}
+                max={limits?.maxGraderMemoryMb}
+                value={draft.studentMemoryMb}
+                onChange={(e) => onChange({ studentMemoryMb: e.target.value })}
+              />
+              {limits && (
+                <span className={styles.hint}>
+                  {/* COPY-AUDIT: claude-opus */}
+                  With the grader&apos;s memory limit, up to {limits.maxGraderMemoryMb} MB.
+                </span>
+              )}
+            </label>
+            <div className={`${styles.field} ${styles.fieldWide}`}>
+              <label className={styles.checkboxOption}>
+                <input
+                  type="checkbox"
+                  checked={draft.studentUsesNetwork}
+                  onChange={(e) => onChange({ studentUsesNetwork: e.target.checked })}
+                />
+                {/* COPY-AUDIT: claude-opus */}
+                Connect student code to the grader&apos;s network
+              </label>
+              {/* COPY-AUDIT: claude-opus */}
+              <span className={`${styles.hint} ${styles.checkboxHint}`}>
+                Needed when the grader sends requests to a student&apos;s server.
+              </span>
+            </div>
+            <div className={`${styles.field} ${styles.fieldWide}`}>
+              <label className={styles.checkboxOption}>
+                <input
+                  type="checkbox"
+                  checked={draft.shareSubmission}
+                  onChange={(e) => onChange({ shareSubmission: e.target.checked })}
+                />
+                {/* COPY-AUDIT: claude-opus */}
+                Share submitted files with the grader
+              </label>
+              {/* COPY-AUDIT: claude-opus */}
+              <span className={`${styles.hint} ${styles.checkboxHint}`}>
+                Gives the grader a read-only copy, for images, PDFs or source checks.
+              </span>
+            </div>
+          </div>
+          {draft.shareSubmission && <SharedFilesWarning inPanel />}
+          {isolationProblems(draft, limits).map((problem) => (
+            <div key={problem} className={`${styles.callout} ${styles.calloutInPanel}`} role="note">
+              {problem}
+            </div>
+          ))}
         </>
       )}
 
@@ -234,7 +300,11 @@ export function GraderConfigFields({
                 placeholder="e.g. apt-get update && apt-get install -y python3-pip"
                 spellCheck={false}
               />
-              <span className={styles.hint}>Install runtimes and system packages here.</span>
+              {/* COPY-AUDIT: claude-opus */}
+              <span className={styles.hint}>
+                Install runtimes and system packages here. Student code can read everything this
+                adds, so keep tests and secrets in the grader zip.
+              </span>
             </label>
           </div>
           {setupExtra}

@@ -21,11 +21,13 @@ Where things are:
 MCP tools: `get_grading_guide`, `list_labs`, `get_lab`, `create_lab`, `update_lab`,
 `delete_lab`, `list_grader_images`, `list_grader_configs`, `push_grader`,
 `create_upload_link`, `add_text_sample`, `update_sample`, `delete_sample`, `run_samples`,
-`get_run`, `list_runs`, `get_run_output`, `get_build_log`, `list_checkpoint_files`,
+`check_grader`, `get_run`, `list_runs`, `get_run_output`, `get_build_log`, `list_checkpoint_files`,
 `read_checkpoint_file`, `diff_checkpoints`, `start_shell`, `get_shell`, `shell_exec`,
 `change_stage`, `reset_shell`, `get_shell_build_logs`, `end_shell`. The guides are also MCP
 resources (`stepladder://docs/<name>`) and plain URLs (`/api/agent-docs/<name>.md`,
-`/api/agent-docs/llms.txt`). The client also has the index at `/llms.txt`, written on each
+`/api/agent-docs/llms.txt`). `run_samples` and `start_shell` keep student code in a container of its
+own unless `isolated` is false (labs with "Allow Docker" can't). The `submission` guide says how to
+write graders for that, and its examples run in `agentExamples.docker.spec.ts`. The client also has the index at `/llms.txt`, written on each
 build by `client/scripts/generate-llms-txt.mjs`.
 
 Environment (all optional):

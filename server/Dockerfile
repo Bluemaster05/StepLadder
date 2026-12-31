@@ -29,6 +29,7 @@ COPY --from=dependencies /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY server/package.json ./
 COPY server/agent-docs ./agent-docs
+COPY server/grader-tools ./grader-tools
 USER node
 EXPOSE 4000
 CMD ["node", "dist/src/main"]

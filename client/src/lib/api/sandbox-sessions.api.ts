@@ -30,11 +30,12 @@ export async function getActiveSession(labId: number): Promise<ApiResponse<Activ
 export async function startSession(
   labId: number,
   sampleId: number,
-  stage?: SandboxStageValue
+  stage: SandboxStageValue,
+  isolated: boolean
 ): Promise<ApiResponse<SandboxSessionDto>> {
   const { data, error } = await client.POST('/api/labs/{id}/session', {
     params: { path: { id: labId } },
-    body: stage ? { sampleId, stage } : { sampleId },
+    body: { sampleId, stage, isolated },
   });
   if (error || !data) return apiFailure(error, 'Could not start shell session');
   return { success: true, data, error: null };

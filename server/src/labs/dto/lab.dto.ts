@@ -8,6 +8,7 @@ import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsEnum,
   IsIn,
   IsInt,
@@ -38,6 +39,7 @@ import { GradingStatusEnum } from '../../submissions/enums/gradingStatus.enum';
 import { GradingRunPhaseEnum } from '../../grading-runs/enums/gradingRunPhase.enum';
 import { ActivityStatusEnum } from '../../submissions/activityLog';
 import { NetworkAccessEnum } from '../../grader-configs/enums/networkAccess.enum';
+import { StudentNetworkEnum } from '../../grader-configs/enums/studentNetwork.enum';
 import { LabSampleKindEnum } from '../enums/labSampleKind.enum';
 
 export const MAX_BUILD_COMMAND_LENGTH = 4000;
@@ -180,6 +182,22 @@ export class RunLabDto {
   @IsPositiveId({ each: true })
   @IsOptionalNotNull()
   sampleIds?: number[];
+
+  @ApiPropertyOptional({
+    description: 'Run the submission in a container of its own',
+  })
+  @IsBoolean()
+  @IsOptionalNotNull()
+  isolated?: boolean;
+}
+
+export class CheckLabGraderDto {
+  @ApiProperty({
+    description:
+      "A sample that should get full credit: its expected score is the lab's total points",
+  })
+  @IsPositiveId()
+  sampleId!: number;
 }
 
 export class SaveLabConfigDto {
@@ -222,6 +240,10 @@ export class LabSettingsResponseDto {
   @ApiProperty() recordFileOpens!: boolean;
   @ApiProperty() allowDocker!: boolean;
   @ApiProperty({ type: String, nullable: true }) dockerImages!: string | null;
+  @ApiProperty() shareSubmission!: boolean;
+  @ApiProperty({ enum: StudentNetworkEnum, enumName: 'StudentNetworkEnum' })
+  studentNetwork!: StudentNetworkEnum;
+  @ApiProperty() studentMemoryMb!: number;
 }
 
 export class LabRunSummaryDto {
@@ -261,6 +283,14 @@ export class LabRunSummaryDto {
     description: "The access token's name when a coding agent started the run",
   })
   agentName!: string | null;
+  @ApiProperty({
+    description: 'The submission ran in a container of its own',
+  })
+  isolated!: boolean;
+  @ApiProperty({
+    description: "A grader check; its result is the lab's graderCheck",
+  })
+  isCheck!: boolean;
 }
 
 export class LabCheckpointDto {
@@ -380,6 +410,35 @@ export class LabSummaryDto {
   @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: string;
 }
 
+/** A lab's latest grader check. A pass means no known problems were found. */
+export class LabGraderCheckDto {
+  @ApiProperty() passed!: boolean;
+  @ApiProperty({
+    description:
+      'The grader zip, build command and settings are still the ones checked',
+  })
+  isCurrent!: boolean;
+  @ApiProperty({ type: [String], description: 'Why it failed' })
+  problems!: string[];
+  @ApiProperty({
+    type: [String],
+    description:
+      'Shared files the check cannot test, e.g. in other languages (the first few; see notCoveredCount)',
+  })
+  notCovered!: string[];
+  @ApiProperty() notCoveredCount!: number;
+  @ApiProperty({
+    description:
+      'It passed, but only counts once the teacher confirms that the grader never runs the files in notCovered',
+  })
+  needsConfirmation!: boolean;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  confirmedAt!: string | null;
+  @ApiProperty() runId!: number;
+  @ApiProperty() sampleName!: string;
+  @ApiProperty({ type: String, format: 'date-time' }) checkedAt!: string;
+}
+
 export class LabDto {
   @ApiProperty() id!: number;
   @ApiProperty() name!: string;
@@ -398,6 +457,11 @@ export class LabDto {
     description: 'The lab was started from a config this user may overwrite',
   })
   canUpdateSourceConfig!: boolean;
+  @ApiProperty({
+    description:
+      'Autograded steps using that config that have passed the grader check, whose submissions wait for a new check when its settings change',
+  })
+  sourceConfigCheckedStepCount!: number;
   @ApiProperty({ type: () => [LabSampleDto] }) samples!: LabSampleDto[];
   @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: string;
   @ApiProperty({
@@ -413,6 +477,8 @@ export class LabDto {
     description: 'Which upload of the grader zip runs use now',
   })
   graderFileName!: string | null;
+  @ApiProperty({ type: () => LabGraderCheckDto, nullable: true })
+  graderCheck!: LabGraderCheckDto | null;
   @ApiProperty({
     description:
       'Whether the sandbox process is up. Queued runs wait until it is.',

@@ -2,8 +2,8 @@
   "js-warmup :: js-warmup/perfect": {
     "grader": "js-warmup",
     "case": "js-warmup/perfect",
-    "fixtureHash": "163223709341390a",
-    "durationMs": 709,
+    "fixtureHash": "c46532196825b09c",
+    "durationMs": 2742,
     "phase": null,
     "errorReason": null,
     "errorDetail": null,
@@ -26,32 +26,32 @@
   "js-warmup :: js-warmup/partial": {
     "grader": "js-warmup",
     "case": "js-warmup/partial",
-    "fixtureHash": "4b520ca5b895ce43",
-    "durationMs": 609,
+    "fixtureHash": "092b098db7adf945",
+    "durationMs": 1860,
     "phase": null,
     "errorReason": null,
     "errorDetail": null,
     "exitCode": 0,
     "timedOut": false,
-    "stdout": "Running JavaScript warm-up tests...\nPASS add(2, 3) returns 5\nPASS reverseString('hello') returns 'olleh'\nFAIL isPalindrome('Racecar') is true and isPalindrome('hello') is false (got [false,false])\nPASS fizzBuzz(15) returns the 15 FizzBuzz strings\nFAIL countVowels('Web Services') returns 4 (threw TypeError: m.countVowels is not a function)\nDone: 3/5\n",
-    "stderr": "",
+    "stdout": "Running JavaScript warm-up tests...\nPASS add(2, 3) returns 5\nPASS reverseString('hello') returns 'olleh'\nFAIL isPalindrome('Racecar') is true and isPalindrome('hello') is false (got [false,false])\nPASS fizzBuzz(15) returns the 15 FizzBuzz strings\nFAIL countVowels('Web Services') returns 4 (there is no exported function called countVowels)\nDone: 3/5\n",
+    "stderr": "submission: countVowels notFound: there is no exported function called countVowels\n",
     "stdoutTruncated": false,
     "stderrTruncated": false,
     "report": null,
     "reportTruncated": false,
-    "rawOutput": "{\n  \"score\": 60,\n  \"feedbackHtml\": \"<p>Passed 3 of 5 tests.</p><ul><li>✅ add(2, 3) returns 5</li><li>✅ reverseString('hello') returns 'olleh'</li><li>❌ isPalindrome('Racecar') is true and isPalindrome('hello') is false <em>got [false,false]</em></li><li>✅ fizzBuzz(15) returns the 15 FizzBuzz strings</li><li>❌ countVowels('Web Services') returns 4 <em>threw TypeError: m.countVowels is not a function</em></li></ul>\",\n  \"breakdown\": {\n    \"earned\": 3,\n    \"possible\": 5\n  }\n}",
+    "rawOutput": "{\n  \"score\": 60,\n  \"feedbackHtml\": \"<p>Passed 3 of 5 tests.</p><ul><li>✅ add(2, 3) returns 5</li><li>✅ reverseString('hello') returns 'olleh'</li><li>❌ isPalindrome('Racecar') is true and isPalindrome('hello') is false <em>got [false,false]</em></li><li>✅ fizzBuzz(15) returns the 15 FizzBuzz strings</li><li>❌ countVowels('Web Services') returns 4 <em>there is no exported function called countVowels</em></li></ul>\",\n  \"breakdown\": {\n    \"earned\": 3,\n    \"possible\": 5\n  }\n}",
     "result": {
       "earned": 3,
       "possible": 5,
-      "feedbackHtml": "<p>Passed 3 of 5 tests.</p><ul><li>✅ add(2, 3) returns 5</li><li>✅ reverseString('hello') returns 'olleh'</li><li>❌ isPalindrome('Racecar') is true and isPalindrome('hello') is false <em>got [false,false]</em></li><li>✅ fizzBuzz(15) returns the 15 FizzBuzz strings</li><li>❌ countVowels('Web Services') returns 4 <em>threw TypeError: m.countVowels is not a function</em></li></ul>"
+      "feedbackHtml": "<p>Passed 3 of 5 tests.</p><ul><li>✅ add(2, 3) returns 5</li><li>✅ reverseString('hello') returns 'olleh'</li><li>❌ isPalindrome('Racecar') is true and isPalindrome('hello') is false <em>got [false,false]</em></li><li>✅ fizzBuzz(15) returns the 15 FizzBuzz strings</li><li>❌ countVowels('Web Services') returns 4 <em>there is no exported function called countVowels</em></li></ul>"
     },
     "activity": null
   },
   "js-warmup :: js-warmup/mostly-wrong": {
     "grader": "js-warmup",
     "case": "js-warmup/mostly-wrong",
-    "fixtureHash": "34a005aef4dd05a3",
-    "durationMs": 523,
+    "fixtureHash": "b52f5892edd9bd0e",
+    "durationMs": 1642,
     "phase": null,
     "errorReason": null,
     "errorDetail": null,
@@ -74,15 +74,15 @@
   "js-warmup :: js-warmup/syntax-error": {
     "grader": "js-warmup",
     "case": "js-warmup/syntax-error",
-    "fixtureHash": "08013012a792be09",
-    "durationMs": 527,
+    "fixtureHash": "dc43ab4757e3b190",
+    "durationMs": 1399,
     "phase": null,
     "errorReason": null,
     "errorDetail": null,
     "exitCode": 0,
     "timedOut": false,
     "stdout": "Running JavaScript warm-up tests...\nCould not load index.js: SyntaxError\n",
-    "stderr": "",
+    "stderr": "submission: add loadError: SyntaxError: Unexpected end of input\n",
     "stdoutTruncated": false,
     "stderrTruncated": false,
     "report": null,
@@ -98,8 +98,8 @@
   "js-warmup :: js-warmup/missing-file": {
     "grader": "js-warmup",
     "case": "js-warmup/missing-file",
-    "fixtureHash": "de5bf8cfb7281559",
-    "durationMs": 516,
+    "fixtureHash": "6f1d343b83378e29",
+    "durationMs": 1392,
     "phase": null,
     "errorReason": null,
     "errorDetail": null,
@@ -122,8 +122,8 @@
   "js-warmup :: js-warmup/nested-folder": {
     "grader": "js-warmup",
     "case": "js-warmup/nested-folder",
-    "fixtureHash": "2f10554828534968",
-    "durationMs": 526,
+    "fixtureHash": "1a3db53d12235ee4",
+    "durationMs": 1707,
     "phase": null,
     "errorReason": null,
     "errorDetail": null,
@@ -146,8 +146,8 @@
   "js-warmup :: js-warmup/corrupt": {
     "grader": "js-warmup",
     "case": "js-warmup/corrupt",
-    "fixtureHash": "04ea8c529727bd48",
-    "durationMs": 404,
+    "fixtureHash": "c7489f479c9a1524",
+    "durationMs": 1025,
     "phase": "PREPARE",
     "errorReason": "The submission is not a valid zip file",
     "errorDetail": "The submission is not a valid zip file",
@@ -166,8 +166,8 @@
   "http-api :: http-api/perfect": {
     "grader": "http-api",
     "case": "http-api/perfect",
-    "fixtureHash": "9aaf9ea9e412507d",
-    "durationMs": 1028,
+    "fixtureHash": "745d9a37dbbf9c31",
+    "durationMs": 2214,
     "phase": null,
     "errorReason": null,
     "errorDetail": null,
@@ -188,10 +188,10 @@
     "activity": {
       "status": "RECORDED",
       "fileName": "http-api-http-api-perfect.log.gz",
-      "bytes": 2037,
+      "bytes": 3900,
       "summary": {
-        "totalEvents": 74,
-        "processesStarted": 8,
+        "totalEvents": 144,
+        "processesStarted": 11,
         "programs": [
           {
             "detail": "/usr/bin/timeout",
@@ -207,18 +207,28 @@
             "detail": "/usr/local/bin/node",
             "result": "0",
             "count": 1
+          },
+          {
+            "detail": "/usr/local/bin/submission",
+            "result": "0",
+            "count": 3
+          },
+          {
+            "detail": "/usr/bin/python3",
+            "result": "0",
+            "count": 3
           }
         ],
         "network": [
           {
             "detail": "socket AF_UNIX",
             "result": "3",
-            "count": 4
+            "count": 10
           },
           {
             "detail": "connect unix:/var/run/nscd/socket",
             "result": "-1 ENOENT",
-            "count": 4
+            "count": 8
           },
           {
             "detail": "getpeername",
@@ -226,28 +236,68 @@
             "count": 1
           },
           {
-            "detail": "socket AF_INET",
-            "result": "18",
+            "detail": "socketpair AF_UNIX",
+            "result": "0",
+            "count": 6
+          },
+          {
+            "detail": "shutdown",
+            "result": "0",
+            "count": 3
+          },
+          {
+            "detail": "connect unix:/stepladder/submission.sock",
+            "result": "0",
+            "count": 3
+          },
+          {
+            "detail": "sendto",
+            "result": "104",
             "count": 1
           },
           {
-            "detail": "setsockopt",
-            "result": "0",
-            "count": 23
+            "detail": "sendto",
+            "result": "5",
+            "count": 3
           },
           {
-            "detail": "bind 127.0.0.1:0",
+            "detail": "recvfrom",
+            "result": "134",
+            "count": 2
+          },
+          {
+            "detail": "getsockname AF_UNIX",
             "result": "0",
+            "count": 2
+          },
+          {
+            "detail": "getpeername unix:/stepladder-helper/socket/submission.sock",
+            "result": "0",
+            "count": 2
+          },
+          {
+            "detail": "socket AF_UNIX",
+            "result": "4",
             "count": 1
           },
           {
-            "detail": "listen",
-            "result": "0",
+            "detail": "sendto",
+            "result": "902",
             "count": 1
           },
           {
-            "detail": "getsockname 127.0.0.1:40233",
-            "result": "0",
+            "detail": "sendto",
+            "result": "567",
+            "count": 1
+          },
+          {
+            "detail": "sendto",
+            "result": "110",
+            "count": 1
+          },
+          {
+            "detail": "recvfrom",
+            "result": "15",
             "count": 1
           },
           {
@@ -256,14 +306,14 @@
             "count": 1
           },
           {
-            "detail": "connect 127.0.0.1:40233",
-            "result": "-1 EINPROGRESS",
-            "count": 2
+            "detail": "setsockopt",
+            "result": "0",
+            "count": 20
           },
           {
-            "detail": "accept4",
-            "result": "20",
-            "count": 1
+            "detail": "connect 127.0.0.1:3000",
+            "result": "-1 EINPROGRESS",
+            "count": 2
           },
           {
             "detail": "getsockopt",
@@ -274,14 +324,59 @@
             "detail": "socket AF_INET",
             "result": "21",
             "count": 1
-          },
-          {
-            "detail": "accept4",
-            "result": "22",
-            "count": 1
           }
         ],
         "fileOperations": [
+          {
+            "detail": "mkdir /tmp/submission-sWqCEt",
+            "result": "0",
+            "count": 1
+          },
+          {
+            "detail": "rename /tmp/submission-sWqCEt/status.json.37 -> /tmp/submission-sWqCEt/status.json",
+            "result": "0",
+            "count": 2
+          },
+          {
+            "detail": "rmdir /tmp/submission-sWqCEt",
+            "result": "-1 ENOTEMPTY",
+            "count": 1
+          },
+          {
+            "detail": "unlink /tmp/submission-sWqCEt/status.json",
+            "result": "0",
+            "count": 1
+          },
+          {
+            "detail": "rmdir /tmp/submission-sWqCEt",
+            "result": "0",
+            "count": 1
+          },
+          {
+            "detail": "mkdir /tmp/submission-qtOl0r",
+            "result": "0",
+            "count": 1
+          },
+          {
+            "detail": "rename /tmp/submission-qtOl0r/status.json.39 -> /tmp/submission-qtOl0r/status.json",
+            "result": "0",
+            "count": 1
+          },
+          {
+            "detail": "rmdir /tmp/submission-qtOl0r",
+            "result": "-1 ENOTEMPTY",
+            "count": 1
+          },
+          {
+            "detail": "unlink /tmp/submission-qtOl0r/status.json",
+            "result": "0",
+            "count": 1
+          },
+          {
+            "detail": "rmdir /tmp/submission-qtOl0r",
+            "result": "0",
+            "count": 1
+          },
           {
             "detail": "mkdir /workspace/out",
             "result": "-1 EEXIST",
@@ -306,8 +401,8 @@
   "http-api :: http-api/partial": {
     "grader": "http-api",
     "case": "http-api/partial",
-    "fixtureHash": "284b5ad83eba70c9",
-    "durationMs": 957,
+    "fixtureHash": "74d9adeb6eedecf0",
+    "durationMs": 2242,
     "phase": null,
     "errorReason": null,
     "errorDetail": null,
@@ -328,10 +423,10 @@
     "activity": {
       "status": "RECORDED",
       "fileName": "http-api-http-api-partial.log.gz",
-      "bytes": 2035,
+      "bytes": 3929,
       "summary": {
-        "totalEvents": 74,
-        "processesStarted": 8,
+        "totalEvents": 144,
+        "processesStarted": 11,
         "programs": [
           {
             "detail": "/usr/bin/timeout",
@@ -347,18 +442,28 @@
             "detail": "/usr/local/bin/node",
             "result": "0",
             "count": 1
+          },
+          {
+            "detail": "/usr/local/bin/submission",
+            "result": "0",
+            "count": 3
+          },
+          {
+            "detail": "/usr/bin/python3",
+            "result": "0",
+            "count": 3
           }
         ],
         "network": [
           {
             "detail": "socket AF_UNIX",
             "result": "3",
-            "count": 4
+            "count": 10
           },
           {
             "detail": "connect unix:/var/run/nscd/socket",
             "result": "-1 ENOENT",
-            "count": 4
+            "count": 8
           },
           {
             "detail": "getpeername",
@@ -366,28 +471,68 @@
             "count": 1
           },
           {
-            "detail": "socket AF_INET",
-            "result": "18",
+            "detail": "socketpair AF_UNIX",
+            "result": "0",
+            "count": 6
+          },
+          {
+            "detail": "shutdown",
+            "result": "0",
+            "count": 3
+          },
+          {
+            "detail": "connect unix:/stepladder/submission.sock",
+            "result": "0",
+            "count": 3
+          },
+          {
+            "detail": "sendto",
+            "result": "104",
             "count": 1
           },
           {
-            "detail": "setsockopt",
-            "result": "0",
-            "count": 23
+            "detail": "sendto",
+            "result": "5",
+            "count": 3
           },
           {
-            "detail": "bind 127.0.0.1:0",
+            "detail": "recvfrom",
+            "result": "134",
+            "count": 2
+          },
+          {
+            "detail": "getsockname AF_UNIX",
             "result": "0",
+            "count": 2
+          },
+          {
+            "detail": "getpeername unix:/stepladder-helper/socket/submission.sock",
+            "result": "0",
+            "count": 2
+          },
+          {
+            "detail": "socket AF_UNIX",
+            "result": "4",
             "count": 1
           },
           {
-            "detail": "listen",
-            "result": "0",
+            "detail": "sendto",
+            "result": "902",
             "count": 1
           },
           {
-            "detail": "getsockname 127.0.0.1:40279",
-            "result": "0",
+            "detail": "sendto",
+            "result": "567",
+            "count": 1
+          },
+          {
+            "detail": "sendto",
+            "result": "110",
+            "count": 1
+          },
+          {
+            "detail": "recvfrom",
+            "result": "15",
             "count": 1
           },
           {
@@ -396,14 +541,14 @@
             "count": 1
           },
           {
-            "detail": "connect 127.0.0.1:40279",
-            "result": "-1 EINPROGRESS",
-            "count": 2
+            "detail": "setsockopt",
+            "result": "0",
+            "count": 20
           },
           {
-            "detail": "accept4",
-            "result": "20",
-            "count": 1
+            "detail": "connect 127.0.0.1:3000",
+            "result": "-1 EINPROGRESS",
+            "count": 2
           },
           {
             "detail": "getsockopt",
@@ -414,14 +559,59 @@
             "detail": "socket AF_INET",
             "result": "21",
             "count": 1
-          },
-          {
-            "detail": "accept4",
-            "result": "22",
-            "count": 1
           }
         ],
         "fileOperations": [
+          {
+            "detail": "mkdir /tmp/submission-A8aIgu",
+            "result": "0",
+            "count": 1
+          },
+          {
+            "detail": "rename /tmp/submission-A8aIgu/status.json.37 -> /tmp/submission-A8aIgu/status.json",
+            "result": "0",
+            "count": 2
+          },
+          {
+            "detail": "rmdir /tmp/submission-A8aIgu",
+            "result": "-1 ENOTEMPTY",
+            "count": 1
+          },
+          {
+            "detail": "unlink /tmp/submission-A8aIgu/status.json",
+            "result": "0",
+            "count": 1
+          },
+          {
+            "detail": "rmdir /tmp/submission-A8aIgu",
+            "result": "0",
+            "count": 1
+          },
+          {
+            "detail": "mkdir /tmp/submission-9nQMkv",
+            "result": "0",
+            "count": 1
+          },
+          {
+            "detail": "rename /tmp/submission-9nQMkv/status.json.39 -> /tmp/submission-9nQMkv/status.json",
+            "result": "0",
+            "count": 1
+          },
+          {
+            "detail": "rmdir /tmp/submission-9nQMkv",
+            "result": "-1 ENOTEMPTY",
+            "count": 1
+          },
+          {
+            "detail": "unlink /tmp/submission-9nQMkv/status.json",
+            "result": "0",
+            "count": 1
+          },
+          {
+            "detail": "rmdir /tmp/submission-9nQMkv",
+            "result": "0",
+            "count": 1
+          },
           {
             "detail": "mkdir /workspace/out",
             "result": "-1 EEXIST",
@@ -446,8 +636,8 @@
   "http-api :: http-api/crash-on-load": {
     "grader": "http-api",
     "case": "http-api/crash-on-load",
-    "fixtureHash": "55248625422694ed",
-    "durationMs": 722,
+    "fixtureHash": "9dc3f5fd368b701e",
+    "durationMs": 1555,
     "phase": null,
     "errorReason": null,
     "errorDetail": null,
@@ -468,10 +658,10 @@
     "activity": {
       "status": "RECORDED",
       "fileName": "http-api-http-api-crash-on-load.log.gz",
-      "bytes": 1434,
+      "bytes": 3369,
       "summary": {
-        "totalEvents": 39,
-        "processesStarted": 8,
+        "totalEvents": 116,
+        "processesStarted": 11,
         "programs": [
           {
             "detail": "/usr/bin/timeout",
@@ -487,26 +677,136 @@
             "detail": "/usr/local/bin/node",
             "result": "0",
             "count": 1
+          },
+          {
+            "detail": "/usr/local/bin/submission",
+            "result": "0",
+            "count": 3
+          },
+          {
+            "detail": "/usr/bin/python3",
+            "result": "0",
+            "count": 3
           }
         ],
         "network": [
           {
             "detail": "socket AF_UNIX",
             "result": "3",
-            "count": 4
+            "count": 10
           },
           {
             "detail": "connect unix:/var/run/nscd/socket",
             "result": "-1 ENOENT",
-            "count": 4
+            "count": 8
           },
           {
             "detail": "getpeername",
             "result": "-1 ENOTSOCK",
             "count": 1
+          },
+          {
+            "detail": "socketpair AF_UNIX",
+            "result": "0",
+            "count": 6
+          },
+          {
+            "detail": "shutdown",
+            "result": "0",
+            "count": 1
+          },
+          {
+            "detail": "connect unix:/stepladder/submission.sock",
+            "result": "0",
+            "count": 3
+          },
+          {
+            "detail": "sendto",
+            "result": "104",
+            "count": 1
+          },
+          {
+            "detail": "sendto",
+            "result": "5",
+            "count": 3
+          },
+          {
+            "detail": "recvfrom",
+            "result": "134",
+            "count": 3
+          },
+          {
+            "detail": "getsockname AF_UNIX",
+            "result": "0",
+            "count": 3
+          },
+          {
+            "detail": "getpeername unix:/stepladder-helper/socket/submission.sock",
+            "result": "0",
+            "count": 3
+          },
+          {
+            "detail": "socket AF_UNIX",
+            "result": "4",
+            "count": 1
+          },
+          {
+            "detail": "sendto",
+            "result": "902",
+            "count": 1
+          },
+          {
+            "detail": "sendto",
+            "result": "567",
+            "count": 1
+          },
+          {
+            "detail": "sendto",
+            "result": "110",
+            "count": 1
+          },
+          {
+            "detail": "recvfrom",
+            "result": "40",
+            "count": 1
           }
         ],
         "fileOperations": [
+          {
+            "detail": "mkdir /tmp/submission-iGJ7Nr",
+            "result": "0",
+            "count": 1
+          },
+          {
+            "detail": "rename /tmp/submission-iGJ7Nr/status.json.37 -> /tmp/submission-iGJ7Nr/status.json",
+            "result": "0",
+            "count": 2
+          },
+          {
+            "detail": "rmdir /tmp/submission-iGJ7Nr",
+            "result": "-1 ENOTEMPTY",
+            "count": 1
+          },
+          {
+            "detail": "unlink /tmp/submission-iGJ7Nr/status.json",
+            "result": "0",
+            "count": 1
+          },
+          {
+            "detail": "rmdir /tmp/submission-iGJ7Nr",
+            "result": "0",
+            "count": 1
+          },
+          {
+            "detail": "mkdir /tmp/submission-woDE8r",
+            "result": "0",
+            "count": 1
+          },
+          {
+            "detail": "rename /tmp/submission-woDE8r/status.json.39 -> /tmp/submission-woDE8r/status.json",
+            "result": "0",
+            "count": 2
+          },
           {
             "detail": "mkdir /workspace/out",
             "result": "-1 EEXIST",
@@ -531,8 +831,8 @@
   "http-api :: http-api/infinite-loop": {
     "grader": "http-api",
     "case": "http-api/infinite-loop",
-    "fixtureHash": "9b0140c5997a190e",
-    "durationMs": 20685,
+    "fixtureHash": "0eb457ba740ba76a",
+    "durationMs": 21576,
     "phase": "RUN",
     "errorReason": "Grading timed out after 20 seconds",
     "errorDetail": "Grading timed out after 20 seconds",
@@ -549,10 +849,10 @@
     "activity": {
       "status": "RECORDED",
       "fileName": "http-api-http-api-infinite-loop.log.gz",
-      "bytes": 1548,
+      "bytes": 3430,
       "summary": {
-        "totalEvents": 35,
-        "processesStarted": 8,
+        "totalEvents": 106,
+        "processesStarted": 11,
         "programs": [
           {
             "detail": "/usr/bin/timeout",
@@ -568,26 +868,132 @@
             "detail": "/usr/local/bin/node",
             "result": "0",
             "count": 1
+          },
+          {
+            "detail": "/usr/local/bin/submission",
+            "result": "0",
+            "count": 3
+          },
+          {
+            "detail": "/usr/bin/python3",
+            "result": "0",
+            "count": 3
           }
         ],
         "network": [
           {
             "detail": "socket AF_UNIX",
             "result": "3",
-            "count": 4
+            "count": 10
           },
           {
             "detail": "connect unix:/var/run/nscd/socket",
             "result": "-1 ENOENT",
-            "count": 4
+            "count": 8
           },
           {
             "detail": "getpeername",
             "result": "-1 ENOTSOCK",
             "count": 1
+          },
+          {
+            "detail": "socketpair AF_UNIX",
+            "result": "0",
+            "count": 6
+          },
+          {
+            "detail": "shutdown",
+            "result": "0",
+            "count": 1
+          },
+          {
+            "detail": "connect unix:/stepladder/submission.sock",
+            "result": "0",
+            "count": 3
+          },
+          {
+            "detail": "sendto",
+            "result": "104",
+            "count": 1
+          },
+          {
+            "detail": "sendto",
+            "result": "5",
+            "count": 3
+          },
+          {
+            "detail": "recvfrom",
+            "result": "134",
+            "count": 2
+          },
+          {
+            "detail": "getsockname AF_UNIX",
+            "result": "0",
+            "count": 2
+          },
+          {
+            "detail": "getpeername unix:/stepladder-helper/socket/submission.sock",
+            "result": "0",
+            "count": 2
+          },
+          {
+            "detail": "socket AF_UNIX",
+            "result": "4",
+            "count": 1
+          },
+          {
+            "detail": "sendto",
+            "result": "902",
+            "count": 1
+          },
+          {
+            "detail": "sendto",
+            "result": "567",
+            "count": 1
+          },
+          {
+            "detail": "sendto",
+            "result": "110",
+            "count": 1
           }
         ],
-        "fileOperations": [],
+        "fileOperations": [
+          {
+            "detail": "mkdir /tmp/submission-fCWu7q",
+            "result": "0",
+            "count": 1
+          },
+          {
+            "detail": "rename /tmp/submission-fCWu7q/status.json.37 -> /tmp/submission-fCWu7q/status.json",
+            "result": "0",
+            "count": 2
+          },
+          {
+            "detail": "rmdir /tmp/submission-fCWu7q",
+            "result": "-1 ENOTEMPTY",
+            "count": 1
+          },
+          {
+            "detail": "unlink /tmp/submission-fCWu7q/status.json",
+            "result": "0",
+            "count": 1
+          },
+          {
+            "detail": "rmdir /tmp/submission-fCWu7q",
+            "result": "0",
+            "count": 1
+          },
+          {
+            "detail": "mkdir /tmp/submission-ZQI3Cs",
+            "result": "0",
+            "count": 1
+          },
+          {
+            "detail": "rename /tmp/submission-ZQI3Cs/status.json.39 -> /tmp/submission-ZQI3Cs/status.json",
+            "result": "0",
+            "count": 1
+          }
+        ],
         "permissionChanges": [],
         "securityCalls": [],
         "fileOpens": [],
@@ -601,7 +1007,7 @@
     "grader": "text-answer",
     "case": "text-answer/correct",
     "fixtureHash": "6ac7271834339dea",
-    "durationMs": 542,
+    "durationMs": 1812,
     "phase": null,
     "errorReason": null,
     "errorDetail": null,
@@ -625,7 +1031,7 @@
     "grader": "text-answer",
     "case": "text-answer/verbose",
     "fixtureHash": "7939aa65e9eaac2c",
-    "durationMs": 520,
+    "durationMs": 1561,
     "phase": null,
     "errorReason": null,
     "errorDetail": null,
@@ -649,7 +1055,7 @@
     "grader": "text-answer",
     "case": "text-answer/wrong",
     "fixtureHash": "ad079b534410c7de",
-    "durationMs": 574,
+    "durationMs": 1526,
     "phase": null,
     "errorReason": null,
     "errorDetail": null,
@@ -672,8 +1078,8 @@
   "py-basics :: py-basics/extra-credit": {
     "grader": "py-basics",
     "case": "py-basics/extra-credit",
-    "fixtureHash": "23f7d107c7109b91",
-    "durationMs": 590,
+    "fixtureHash": "29b2e998942dd884",
+    "durationMs": 5406,
     "phase": null,
     "errorReason": null,
     "errorDetail": null,
@@ -696,66 +1102,66 @@
   "py-basics :: py-basics/perfect": {
     "grader": "py-basics",
     "case": "py-basics/perfect",
-    "fixtureHash": "bf69fc23e4a95108",
-    "durationMs": 551,
+    "fixtureHash": "3d2cdf50fb2a26b4",
+    "durationMs": 2610,
     "phase": null,
     "errorReason": null,
     "errorDetail": null,
     "exitCode": 0,
     "timedOut": false,
-    "stdout": "PASS [3] celsius_to_fahrenheit(100) == 212 \nPASS [3] word_count('the cat the hat') counts each word \nPASS [4] second_largest([4, 9, 2, 9, 7]) == 7 \nTraceback for Extra credit: is_anagram('listen', 'silent') is True:\nTraceback (most recent call last):\n  File \"/workspace/grader/grade.py\", line 77, in <module>\n    ok = bool(check(student))\n  File \"/workspace/grader/grade.py\", line 49, in <lambda>\n    EXTRA = (\"Extra credit: is_anagram('listen', 'silent') is True\", 1, lambda m: m.is_anagram(\"listen\", \"silent\") is True)\nAttributeError: module 'solution' has no attribute 'is_anagram'\n\nFAIL [1] Extra credit: is_anagram('listen', 'silent') is True AttributeError: module 'solution' has no attribute 'is_anagram'\nDone: 10/10\n",
-    "stderr": "",
+    "stdout": "PASS [3] celsius_to_fahrenheit(100) == 212 \nPASS [3] word_count('the cat the hat') counts each word \nPASS [4] second_largest([4, 9, 2, 9, 7]) == 7 \nFAIL [1] Extra credit: is_anagram('listen', 'silent') is True there is no function called is_anagram\nDone: 10/10\n",
+    "stderr": "submission: is_anagram notFound: there is no function called is_anagram\n",
     "stdoutTruncated": false,
     "stderrTruncated": false,
-    "report": "PASS [3] celsius_to_fahrenheit(100) == 212 \nPASS [3] word_count('the cat the hat') counts each word \nPASS [4] second_largest([4, 9, 2, 9, 7]) == 7 \nTraceback for Extra credit: is_anagram('listen', 'silent') is True:\nTraceback (most recent call last):\n  File \"/workspace/grader/grade.py\", line 77, in <module>\n    ok = bool(check(student))\n  File \"/workspace/grader/grade.py\", line 49, in <lambda>\n    EXTRA = (\"Extra credit: is_anagram('listen', 'silent') is True\", 1, lambda m: m.is_anagram(\"listen\", \"silent\") is True)\nAttributeError: module 'solution' has no attribute 'is_anagram'\n\nFAIL [1] Extra credit: is_anagram('listen', 'silent') is True AttributeError: module 'solution' has no attribute 'is_anagram'\n",
+    "report": "PASS [3] celsius_to_fahrenheit(100) == 212 \nPASS [3] word_count('the cat the hat') counts each word \nPASS [4] second_largest([4, 9, 2, 9, 7]) == 7 \nFAIL [1] Extra credit: is_anagram('listen', 'silent') is True there is no function called is_anagram\n",
     "reportTruncated": false,
-    "rawOutput": "{\n  \"score\": 100,\n  \"feedbackHtml\": \"<p>Earned 10 of 10 test points.</p><ul><li>\\u2705 celsius_to_fahrenheit(100) == 212 <small>(3 pts)</small></li><li>\\u2705 word_count(&#x27;the cat the hat&#x27;) counts each word <small>(3 pts)</small></li><li>\\u2705 second_largest([4, 9, 2, 9, 7]) == 7 <small>(4 pts)</small></li><li>\\u274c Extra credit: is_anagram(&#x27;listen&#x27;, &#x27;silent&#x27;) is True <small>(1 pt)</small> <em>AttributeError: module &#x27;solution&#x27; has no attribute &#x27;is_anagram&#x27;</em></li></ul>\",\n  \"breakdown\": {\n    \"earned\": 10,\n    \"possible\": 10\n  }\n}",
+    "rawOutput": "{\n  \"score\": 100,\n  \"feedbackHtml\": \"<p>Earned 10 of 10 test points.</p><ul><li>\\u2705 celsius_to_fahrenheit(100) == 212 <small>(3 pts)</small></li><li>\\u2705 word_count(&#x27;the cat the hat&#x27;) counts each word <small>(3 pts)</small></li><li>\\u2705 second_largest([4, 9, 2, 9, 7]) == 7 <small>(4 pts)</small></li><li>\\u274c Extra credit: is_anagram(&#x27;listen&#x27;, &#x27;silent&#x27;) is True <small>(1 pt)</small> <em>there is no function called is_anagram</em></li></ul>\",\n  \"breakdown\": {\n    \"earned\": 10,\n    \"possible\": 10\n  }\n}",
     "result": {
       "earned": 10,
       "possible": 10,
-      "feedbackHtml": "<p>Earned 10 of 10 test points.</p><ul><li>✅ celsius_to_fahrenheit(100) == 212 <small>(3 pts)</small></li><li>✅ word_count(&#x27;the cat the hat&#x27;) counts each word <small>(3 pts)</small></li><li>✅ second_largest([4, 9, 2, 9, 7]) == 7 <small>(4 pts)</small></li><li>❌ Extra credit: is_anagram(&#x27;listen&#x27;, &#x27;silent&#x27;) is True <small>(1 pt)</small> <em>AttributeError: module &#x27;solution&#x27; has no attribute &#x27;is_anagram&#x27;</em></li></ul>"
+      "feedbackHtml": "<p>Earned 10 of 10 test points.</p><ul><li>✅ celsius_to_fahrenheit(100) == 212 <small>(3 pts)</small></li><li>✅ word_count(&#x27;the cat the hat&#x27;) counts each word <small>(3 pts)</small></li><li>✅ second_largest([4, 9, 2, 9, 7]) == 7 <small>(4 pts)</small></li><li>❌ Extra credit: is_anagram(&#x27;listen&#x27;, &#x27;silent&#x27;) is True <small>(1 pt)</small> <em>there is no function called is_anagram</em></li></ul>"
     },
     "activity": null
   },
   "py-basics :: py-basics/partial": {
     "grader": "py-basics",
     "case": "py-basics/partial",
-    "fixtureHash": "f73242c3a9400064",
-    "durationMs": 592,
+    "fixtureHash": "26d67807597d7a11",
+    "durationMs": 2628,
     "phase": null,
     "errorReason": null,
     "errorDetail": null,
     "exitCode": 0,
     "timedOut": false,
-    "stdout": "PASS [3] celsius_to_fahrenheit(100) == 212 \nFAIL [3] word_count('the cat the hat') counts each word \nFAIL [4] second_largest([4, 9, 2, 9, 7]) == 7 \nTraceback for Extra credit: is_anagram('listen', 'silent') is True:\nTraceback (most recent call last):\n  File \"/workspace/grader/grade.py\", line 77, in <module>\n    ok = bool(check(student))\n  File \"/workspace/grader/grade.py\", line 49, in <lambda>\n    EXTRA = (\"Extra credit: is_anagram('listen', 'silent') is True\", 1, lambda m: m.is_anagram(\"listen\", \"silent\") is True)\nAttributeError: module 'solution' has no attribute 'is_anagram'\n\nFAIL [1] Extra credit: is_anagram('listen', 'silent') is True AttributeError: module 'solution' has no attribute 'is_anagram'\nDone: 3/10\n",
-    "stderr": "",
+    "stdout": "PASS [3] celsius_to_fahrenheit(100) == 212 \nFAIL [3] word_count('the cat the hat') counts each word \nFAIL [4] second_largest([4, 9, 2, 9, 7]) == 7 \nFAIL [1] Extra credit: is_anagram('listen', 'silent') is True there is no function called is_anagram\nDone: 3/10\n",
+    "stderr": "submission: is_anagram notFound: there is no function called is_anagram\n",
     "stdoutTruncated": false,
     "stderrTruncated": false,
-    "report": "PASS [3] celsius_to_fahrenheit(100) == 212 \nFAIL [3] word_count('the cat the hat') counts each word \nFAIL [4] second_largest([4, 9, 2, 9, 7]) == 7 \nTraceback for Extra credit: is_anagram('listen', 'silent') is True:\nTraceback (most recent call last):\n  File \"/workspace/grader/grade.py\", line 77, in <module>\n    ok = bool(check(student))\n  File \"/workspace/grader/grade.py\", line 49, in <lambda>\n    EXTRA = (\"Extra credit: is_anagram('listen', 'silent') is True\", 1, lambda m: m.is_anagram(\"listen\", \"silent\") is True)\nAttributeError: module 'solution' has no attribute 'is_anagram'\n\nFAIL [1] Extra credit: is_anagram('listen', 'silent') is True AttributeError: module 'solution' has no attribute 'is_anagram'\n",
+    "report": "PASS [3] celsius_to_fahrenheit(100) == 212 \nFAIL [3] word_count('the cat the hat') counts each word \nFAIL [4] second_largest([4, 9, 2, 9, 7]) == 7 \nFAIL [1] Extra credit: is_anagram('listen', 'silent') is True there is no function called is_anagram\n",
     "reportTruncated": false,
-    "rawOutput": "{\n  \"score\": 30,\n  \"feedbackHtml\": \"<p>Earned 3 of 10 test points.</p><ul><li>\\u2705 celsius_to_fahrenheit(100) == 212 <small>(3 pts)</small></li><li>\\u274c word_count(&#x27;the cat the hat&#x27;) counts each word <small>(3 pts)</small></li><li>\\u274c second_largest([4, 9, 2, 9, 7]) == 7 <small>(4 pts)</small></li><li>\\u274c Extra credit: is_anagram(&#x27;listen&#x27;, &#x27;silent&#x27;) is True <small>(1 pt)</small> <em>AttributeError: module &#x27;solution&#x27; has no attribute &#x27;is_anagram&#x27;</em></li></ul>\",\n  \"breakdown\": {\n    \"earned\": 3,\n    \"possible\": 10\n  }\n}",
+    "rawOutput": "{\n  \"score\": 30,\n  \"feedbackHtml\": \"<p>Earned 3 of 10 test points.</p><ul><li>\\u2705 celsius_to_fahrenheit(100) == 212 <small>(3 pts)</small></li><li>\\u274c word_count(&#x27;the cat the hat&#x27;) counts each word <small>(3 pts)</small></li><li>\\u274c second_largest([4, 9, 2, 9, 7]) == 7 <small>(4 pts)</small></li><li>\\u274c Extra credit: is_anagram(&#x27;listen&#x27;, &#x27;silent&#x27;) is True <small>(1 pt)</small> <em>there is no function called is_anagram</em></li></ul>\",\n  \"breakdown\": {\n    \"earned\": 3,\n    \"possible\": 10\n  }\n}",
     "result": {
       "earned": 3,
       "possible": 10,
-      "feedbackHtml": "<p>Earned 3 of 10 test points.</p><ul><li>✅ celsius_to_fahrenheit(100) == 212 <small>(3 pts)</small></li><li>❌ word_count(&#x27;the cat the hat&#x27;) counts each word <small>(3 pts)</small></li><li>❌ second_largest([4, 9, 2, 9, 7]) == 7 <small>(4 pts)</small></li><li>❌ Extra credit: is_anagram(&#x27;listen&#x27;, &#x27;silent&#x27;) is True <small>(1 pt)</small> <em>AttributeError: module &#x27;solution&#x27; has no attribute &#x27;is_anagram&#x27;</em></li></ul>"
+      "feedbackHtml": "<p>Earned 3 of 10 test points.</p><ul><li>✅ celsius_to_fahrenheit(100) == 212 <small>(3 pts)</small></li><li>❌ word_count(&#x27;the cat the hat&#x27;) counts each word <small>(3 pts)</small></li><li>❌ second_largest([4, 9, 2, 9, 7]) == 7 <small>(4 pts)</small></li><li>❌ Extra credit: is_anagram(&#x27;listen&#x27;, &#x27;silent&#x27;) is True <small>(1 pt)</small> <em>there is no function called is_anagram</em></li></ul>"
     },
     "activity": null
   },
   "py-basics :: py-basics/syntax-error": {
     "grader": "py-basics",
     "case": "py-basics/syntax-error",
-    "fixtureHash": "619fb456fec8f13b",
-    "durationMs": 564,
+    "fixtureHash": "e9554b8bb658a38d",
+    "durationMs": 1400,
     "phase": null,
     "errorReason": null,
     "errorDetail": null,
     "exitCode": 0,
     "timedOut": false,
-    "stdout": "Could not import solution.py:\nTraceback (most recent call last):\n  File \"/workspace/grader/grade.py\", line 60, in <module>\n    spec.loader.exec_module(student)\n  File \"<frozen importlib._bootstrap_external>\", line 786, in exec_module\n  File \"<frozen importlib._bootstrap_external>\", line 923, in get_code\n  File \"<frozen importlib._bootstrap_external>\", line 853, in source_to_code\n  File \"<frozen importlib._bootstrap>\", line 228, in _call_with_frames_removed\n  File \"/workspace/submission/solution.py\", line 1\n    def celsius_to_fahrenheit(c)\n                                ^\nSyntaxError: invalid syntax\n\n",
-    "stderr": "",
+    "stdout": "Could not import solution.py: Failed(loadError: SyntaxError: invalid syntax (solution.py, line 1))\n",
+    "stderr": "submission: celsius_to_fahrenheit loadError: SyntaxError: invalid syntax (solution.py, line 1)\n",
     "stdoutTruncated": false,
     "stderrTruncated": false,
-    "report": "Could not import solution.py:\nTraceback (most recent call last):\n  File \"/workspace/grader/grade.py\", line 60, in <module>\n    spec.loader.exec_module(student)\n  File \"<frozen importlib._bootstrap_external>\", line 786, in exec_module\n  File \"<frozen importlib._bootstrap_external>\", line 923, in get_code\n  File \"<frozen importlib._bootstrap_external>\", line 853, in source_to_code\n  File \"<frozen importlib._bootstrap>\", line 228, in _call_with_frames_removed\n  File \"/workspace/submission/solution.py\", line 1\n    def celsius_to_fahrenheit(c)\n                                ^\nSyntaxError: invalid syntax\n\n",
+    "report": "Could not import solution.py: Failed(loadError: SyntaxError: invalid syntax (solution.py, line 1))\n",
     "reportTruncated": false,
     "rawOutput": "{\n  \"score\": 0,\n  \"feedbackHtml\": \"<p><strong>solution.py could not be imported.</strong></p><pre>SyntaxError: invalid syntax (solution.py, line 1)</pre>\",\n  \"breakdown\": {\n    \"earned\": 0,\n    \"possible\": 10\n  }\n}",
     "result": {
@@ -768,39 +1174,39 @@
   "py-basics :: py-basics/runtime-error": {
     "grader": "py-basics",
     "case": "py-basics/runtime-error",
-    "fixtureHash": "2e990eac7c17bc52",
-    "durationMs": 543,
+    "fixtureHash": "f140697550acd91b",
+    "durationMs": 1574,
     "phase": null,
     "errorReason": null,
     "errorDetail": null,
     "exitCode": 0,
     "timedOut": false,
-    "stdout": "PASS [3] celsius_to_fahrenheit(100) == 212 \nTraceback for word_count('the cat the hat') counts each word:\nTraceback (most recent call last):\n  File \"/workspace/grader/grade.py\", line 77, in <module>\n    ok = bool(check(student))\n  File \"/workspace/grader/grade.py\", line 45, in <lambda>\n    lambda m: m.word_count(\"the cat the hat\") == {\"the\": 2, \"cat\": 1, \"hat\": 1},\n  File \"/workspace/submission/solution.py\", line 8, in word_count\n    counts[word] += 1\nKeyError: 'the'\n\nFAIL [3] word_count('the cat the hat') counts each word KeyError: 'the'\nPASS [4] second_largest([4, 9, 2, 9, 7]) == 7 \nTraceback for Extra credit: is_anagram('listen', 'silent') is True:\nTraceback (most recent call last):\n  File \"/workspace/grader/grade.py\", line 77, in <module>\n    ok = bool(check(student))\n  File \"/workspace/grader/grade.py\", line 49, in <lambda>\n    EXTRA = (\"Extra credit: is_anagram('listen', 'silent') is True\", 1, lambda m: m.is_anagram(\"listen\", \"silent\") is True)\nAttributeError: module 'solution' has no attribute 'is_anagram'\n\nFAIL [1] Extra credit: is_anagram('listen', 'silent') is True AttributeError: module 'solution' has no attribute 'is_anagram'\nDone: 7/10\n",
-    "stderr": "",
+    "stdout": "PASS [3] celsius_to_fahrenheit(100) == 212 \nFAIL [3] word_count('the cat the hat') counts each word KeyError: 'the'\nPASS [4] second_largest([4, 9, 2, 9, 7]) == 7 \nFAIL [1] Extra credit: is_anagram('listen', 'silent') is True there is no function called is_anagram\nDone: 7/10\n",
+    "stderr": "submission: word_count threw: KeyError: 'the'\nsubmission: is_anagram notFound: there is no function called is_anagram\n",
     "stdoutTruncated": false,
     "stderrTruncated": false,
-    "report": "PASS [3] celsius_to_fahrenheit(100) == 212 \nTraceback for word_count('the cat the hat') counts each word:\nTraceback (most recent call last):\n  File \"/workspace/grader/grade.py\", line 77, in <module>\n    ok = bool(check(student))\n  File \"/workspace/grader/grade.py\", line 45, in <lambda>\n    lambda m: m.word_count(\"the cat the hat\") == {\"the\": 2, \"cat\": 1, \"hat\": 1},\n  File \"/workspace/submission/solution.py\", line 8, in word_count\n    counts[word] += 1\nKeyError: 'the'\n\nFAIL [3] word_count('the cat the hat') counts each word KeyError: 'the'\nPASS [4] second_largest([4, 9, 2, 9, 7]) == 7 \nTraceback for Extra credit: is_anagram('listen', 'silent') is True:\nTraceback (most recent call last):\n  File \"/workspace/grader/grade.py\", line 77, in <module>\n    ok = bool(check(student))\n  File \"/workspace/grader/grade.py\", line 49, in <lambda>\n    EXTRA = (\"Extra credit: is_anagram('listen', 'silent') is True\", 1, lambda m: m.is_anagram(\"listen\", \"silent\") is True)\nAttributeError: module 'solution' has no attribute 'is_anagram'\n\nFAIL [1] Extra credit: is_anagram('listen', 'silent') is True AttributeError: module 'solution' has no attribute 'is_anagram'\n",
+    "report": "PASS [3] celsius_to_fahrenheit(100) == 212 \nFAIL [3] word_count('the cat the hat') counts each word KeyError: 'the'\nPASS [4] second_largest([4, 9, 2, 9, 7]) == 7 \nFAIL [1] Extra credit: is_anagram('listen', 'silent') is True there is no function called is_anagram\n",
     "reportTruncated": false,
-    "rawOutput": "{\n  \"score\": 70,\n  \"feedbackHtml\": \"<p>Earned 7 of 10 test points.</p><ul><li>\\u2705 celsius_to_fahrenheit(100) == 212 <small>(3 pts)</small></li><li>\\u274c word_count(&#x27;the cat the hat&#x27;) counts each word <small>(3 pts)</small> <em>KeyError: &#x27;the&#x27;</em></li><li>\\u2705 second_largest([4, 9, 2, 9, 7]) == 7 <small>(4 pts)</small></li><li>\\u274c Extra credit: is_anagram(&#x27;listen&#x27;, &#x27;silent&#x27;) is True <small>(1 pt)</small> <em>AttributeError: module &#x27;solution&#x27; has no attribute &#x27;is_anagram&#x27;</em></li></ul>\",\n  \"breakdown\": {\n    \"earned\": 7,\n    \"possible\": 10\n  }\n}",
+    "rawOutput": "{\n  \"score\": 70,\n  \"feedbackHtml\": \"<p>Earned 7 of 10 test points.</p><ul><li>\\u2705 celsius_to_fahrenheit(100) == 212 <small>(3 pts)</small></li><li>\\u274c word_count(&#x27;the cat the hat&#x27;) counts each word <small>(3 pts)</small> <em>KeyError: &#x27;the&#x27;</em></li><li>\\u2705 second_largest([4, 9, 2, 9, 7]) == 7 <small>(4 pts)</small></li><li>\\u274c Extra credit: is_anagram(&#x27;listen&#x27;, &#x27;silent&#x27;) is True <small>(1 pt)</small> <em>there is no function called is_anagram</em></li></ul>\",\n  \"breakdown\": {\n    \"earned\": 7,\n    \"possible\": 10\n  }\n}",
     "result": {
       "earned": 7,
       "possible": 10,
-      "feedbackHtml": "<p>Earned 7 of 10 test points.</p><ul><li>✅ celsius_to_fahrenheit(100) == 212 <small>(3 pts)</small></li><li>❌ word_count(&#x27;the cat the hat&#x27;) counts each word <small>(3 pts)</small> <em>KeyError: &#x27;the&#x27;</em></li><li>✅ second_largest([4, 9, 2, 9, 7]) == 7 <small>(4 pts)</small></li><li>❌ Extra credit: is_anagram(&#x27;listen&#x27;, &#x27;silent&#x27;) is True <small>(1 pt)</small> <em>AttributeError: module &#x27;solution&#x27; has no attribute &#x27;is_anagram&#x27;</em></li></ul>"
+      "feedbackHtml": "<p>Earned 7 of 10 test points.</p><ul><li>✅ celsius_to_fahrenheit(100) == 212 <small>(3 pts)</small></li><li>❌ word_count(&#x27;the cat the hat&#x27;) counts each word <small>(3 pts)</small> <em>KeyError: &#x27;the&#x27;</em></li><li>✅ second_largest([4, 9, 2, 9, 7]) == 7 <small>(4 pts)</small></li><li>❌ Extra credit: is_anagram(&#x27;listen&#x27;, &#x27;silent&#x27;) is True <small>(1 pt)</small> <em>there is no function called is_anagram</em></li></ul>"
     },
     "activity": null
   },
   "ds-stack :: ds-stack/perfect": {
     "grader": "ds-stack",
     "case": "ds-stack/perfect",
-    "fixtureHash": "72b7e0793103e994",
-    "durationMs": 551,
+    "fixtureHash": "11409546377eba07",
+    "durationMs": 1713,
     "phase": null,
     "errorReason": null,
     "errorDetail": null,
     "exitCode": 0,
     "timedOut": false,
     "stdout": "PASS push then pop returns items last-in, first-out\nPASS peek returns the top item without removing it\nPASS a new stack is empty\nPASS pop on an empty stack raises IndexError\n",
-    "stderr": "",
+    "stderr": "submission: run threw: IndexError: pop from empty stack\n",
     "stdoutTruncated": false,
     "stderrTruncated": false,
     "report": null,
@@ -816,8 +1222,8 @@
   "ds-stack :: ds-stack/partial": {
     "grader": "ds-stack",
     "case": "ds-stack/partial",
-    "fixtureHash": "16bd4fa352b55bc5",
-    "durationMs": 546,
+    "fixtureHash": "98c2b7da005944ed",
+    "durationMs": 1598,
     "phase": null,
     "errorReason": null,
     "errorDetail": null,
@@ -840,39 +1246,39 @@
   "ds-stack :: ds-stack/missing-class": {
     "grader": "ds-stack",
     "case": "ds-stack/missing-class",
-    "fixtureHash": "7f867acee7b95129",
-    "durationMs": 526,
+    "fixtureHash": "fe08f1592f2892a7",
+    "durationMs": 1420,
     "phase": null,
     "errorReason": null,
     "errorDetail": null,
     "exitCode": 0,
     "timedOut": false,
-    "stdout": "Could not load stack.py: module 'stack' has no attribute 'Stack'\n",
-    "stderr": "",
+    "stdout": "Could not load stack.py: Failed(loadError: ImportError: cannot import name 'Stack' from 'stack' (/workspace/submission/stack.py))\n",
+    "stderr": "submission: run loadError: ImportError: cannot import name 'Stack' from 'stack' (/workspace/submission/stack.py)\n",
     "stdoutTruncated": false,
     "stderrTruncated": false,
     "report": null,
     "reportTruncated": false,
-    "rawOutput": "{\n  \"score\": 0,\n  \"feedbackHtml\": \"<p><strong>stack.py could not be loaded.</strong></p><pre>AttributeError: module &#x27;stack&#x27; has no attribute &#x27;Stack&#x27;</pre>\",\n  \"breakdown\": {\n    \"earned\": 0,\n    \"possible\": 4\n  }\n}",
+    "rawOutput": "{\n  \"score\": 0,\n  \"feedbackHtml\": \"<p><strong>stack.py could not be loaded.</strong></p><pre>ImportError: cannot import name &#x27;Stack&#x27; from &#x27;stack&#x27; (/workspace/submission/stack.py)</pre>\",\n  \"breakdown\": {\n    \"earned\": 0,\n    \"possible\": 4\n  }\n}",
     "result": {
       "earned": 0,
       "possible": 4,
-      "feedbackHtml": "<p><strong>stack.py could not be loaded.</strong></p><pre>AttributeError: module &#x27;stack&#x27; has no attribute &#x27;Stack&#x27;</pre>"
+      "feedbackHtml": "<p><strong>stack.py could not be loaded.</strong></p><pre>ImportError: cannot import name &#x27;Stack&#x27; from &#x27;stack&#x27; (/workspace/submission/stack.py)</pre>"
     },
     "activity": null
   },
   "ds-stack-broken :: ds-stack/perfect": {
     "grader": "ds-stack-broken",
     "case": "ds-stack/perfect",
-    "fixtureHash": "041cf7fd3c8c934e",
-    "durationMs": 507,
+    "fixtureHash": "d5c2c4f642dd9af4",
+    "durationMs": 1348,
     "phase": "RUN",
     "errorReason": "Grader exited with code 1",
     "errorDetail": "Grader exited with code 1",
     "exitCode": 1,
     "timedOut": false,
     "stdout": "",
-    "stderr": "Traceback (most recent call last):\n  File \"/workspace/grader/grade.py\", line 13, in <module>\n    student_file = os.path.join(paths[\"studnet\"], \"stack.py\")\nKeyError: 'studnet'\n",
+    "stderr": "Traceback (most recent call last):\n  File \"/workspace/grader/grade.py\", line 14, in <module>\n    print(\"Grading %s\" % paths[\"studnet\"])\nKeyError: 'studnet'\n",
     "stdoutTruncated": false,
     "stderrTruncated": false,
     "report": null,
@@ -884,15 +1290,15 @@
   "ds-stack-broken :: ds-stack/partial": {
     "grader": "ds-stack-broken",
     "case": "ds-stack/partial",
-    "fixtureHash": "a2312f95f598c71a",
-    "durationMs": 500,
+    "fixtureHash": "8415d3afa3a71a86",
+    "durationMs": 1100,
     "phase": "RUN",
     "errorReason": "Grader exited with code 1",
     "errorDetail": "Grader exited with code 1",
     "exitCode": 1,
     "timedOut": false,
     "stdout": "",
-    "stderr": "Traceback (most recent call last):\n  File \"/workspace/grader/grade.py\", line 13, in <module>\n    student_file = os.path.join(paths[\"studnet\"], \"stack.py\")\nKeyError: 'studnet'\n",
+    "stderr": "Traceback (most recent call last):\n  File \"/workspace/grader/grade.py\", line 14, in <module>\n    print(\"Grading %s\" % paths[\"studnet\"])\nKeyError: 'studnet'\n",
     "stdoutTruncated": false,
     "stderrTruncated": false,
     "report": null,
@@ -905,7 +1311,7 @@
     "grader": "output-broken",
     "case": "js-warmup/perfect",
     "fixtureHash": "5cf9ee970f8dfb36",
-    "durationMs": 500,
+    "durationMs": 604,
     "phase": "READ_OUTPUT",
     "errorReason": "Grader output out/out.json is not valid JSON",
     "errorDetail": "Grader output out/out.json is not valid JSON\nCaused by: Unexpected token 's', \"score: 10\n\"... is not valid JSON",
@@ -925,7 +1331,7 @@
     "grader": "output-broken",
     "case": "js-warmup/partial",
     "fixtureHash": "85bcf15a844f225a",
-    "durationMs": 528,
+    "durationMs": 582,
     "phase": "READ_OUTPUT",
     "errorReason": "Grader output out/out.json is not valid JSON",
     "errorDetail": "Grader output out/out.json is not valid JSON\nCaused by: Unexpected token 's', \"score: 10\n\"... is not valid JSON",

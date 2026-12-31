@@ -9,7 +9,7 @@ relative to `/workspace` and can't leave it.
 | `networkAccess` | `NONE` (default) or `FULL`. Only during the run; builds always have network. |
 | `timeoutSeconds` | Time limit for the command. Capped by the platform. |
 | `memoryMb` | Memory limit. Capped by the platform. |
-| `setupCommand` | Optional. Runs as root when the setup image is built (install packages). |
+| `setupCommand` | Optional. Runs as root when the setup image is built (install packages). Student code runs in this image too, so never put tests or secrets in it. |
 | `command` | What runs the grader, with `bash -c`, as the grader user. It must exit 0. |
 | `workingDir` | Folder the command runs in. `.` is `/workspace`. |
 | `graderDir` | Where the grader zip is unpacked. |
@@ -23,6 +23,9 @@ relative to `/workspace` and can't leave it.
 | `recordFileOpens` | Also record every file opened. Much slower; for debugging. |
 | `allowDocker` | Give each run its own Docker daemon, so the grader can use `docker` and `docker compose` (see "Docker in runs"). Can't be combined with `recordActivity`. |
 | `dockerImages` | Images loaded into that daemon before the grader starts, one per line (at most 5), by tag (`postgres:17`, not a digest), from a public registry or one the server's admin allows. Ignored, and cleared, when `allowDocker` is off. |
+| `shareSubmission` | Isolated runs only: give the grader a read-only copy of the student's files, to read (source, images, PDFs). It must never import or run them. |
+| `studentNetwork` | Isolated runs only: `NONE` (default), or `GRADER` to put the student's code on the grader's network, so the grader can call its web server on `localhost`. |
+| `studentMemoryMb` | Isolated runs only: memory limit of the student's container (default 512). With `memoryMb`, up to the platform's cap. |
 
 On the lab itself (not in `settings`):
 
@@ -65,7 +68,6 @@ npx jest   # the app connects to localhost:5432
 - Keep `command` short and put logic in a script in the grader, e.g. `bash teachers/run.sh`.
 - Install test frameworks with `setupCommand`, not at run time: runs have no network by
   default, and builds are cached.
-- Give the grader its own time budget below `timeoutSeconds`, so it can still write
-  out.json with partial credit when a student's code hangs (e.g. `timeout 20 python3 …`
-  around each test).
+- `submission.call` and `submission.run` stop after 10 seconds unless told otherwise, so the grader can
+  still write out.json when a student's code hangs. Keep the total below `timeoutSeconds`.
 - Raise `memoryMb` only when needed; the platform caps it.

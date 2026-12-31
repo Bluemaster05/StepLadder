@@ -4,6 +4,7 @@ import { useEffect, useRef, type KeyboardEvent } from 'react';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlineOutlined';
 import { ContentEditor } from '@/app/components/content-editor';
 import { GraderConfigFacts } from '@/app/components/grader-configs/GraderConfigFacts';
+import { PLAYGROUND_PATH } from '@/app/components/playground/types';
 import { GraderConfigSelect } from '@/app/components/grader-configs/GraderConfigSelect';
 import { SimilaritySettings } from './SimilaritySettings';
 import { SubmissionTimingSettings } from './SubmissionTimingSettings';
@@ -98,6 +99,8 @@ export function StepEditorModal({
     setGraderConfigId,
     graderConfigOptions,
     graderBuild,
+    graderState,
+    isGraderChanged,
     buildCommand,
     setBuildCommand,
     maxUploadMb,
@@ -445,6 +448,18 @@ export function StepEditorModal({
                           Optional. Runs once with internet inside the unpacked grader to install dependencies or compile.
                         </span>
                       </div>
+
+                      {graderState && (graderState !== 'READY' || isGraderChanged) && (
+                        <div className={styles.graderStateNote} role="note">
+                          {/* COPY-AUDIT: claude-opus */}
+                          {graderState === 'NOT_CHECKED'
+                            ? 'Needs conversion: this grader has not passed the grader check.'
+                            : graderState === 'WAITING'
+                              ? 'Submissions on hold: they wait until this grader passes the grader check.'
+                              : 'Saving puts new submissions on hold until the changed grader passes the grader check.'}{' '}
+                          <Link href={PLAYGROUND_PATH}>Open the playground</Link>
+                        </div>
+                      )}
                     </div>
                   )}
                 </section>

@@ -20,7 +20,7 @@ import { GradingTypeEnum } from '../grading-type/enums/gradingType.enum';
 import { GraderConfig } from '../grader-configs/entities/grader-config.entity';
 import { getSystemDefaultConfig } from '../grader-configs/graderConfigStore';
 import { pageOf, type PageQueryDto } from '../common/dto/page.dto';
-import type { GraderConfigUsageStepDto } from '../grader-configs/dto/grader-config.dto';
+import type { GraderConfigStepDto } from '../grader-configs/dto/grader-config.dto';
 import { GraderImageBuild } from './entities/grader-image-build.entity';
 import { GraderImageBuildStatusEnum } from './enums/graderImageBuild.enum';
 import {
@@ -343,7 +343,7 @@ export class GraderImageBuildsService {
   /** A config's setup image and one page of the using steps' images, for the config page. */
   async buildsForConfig(
     config: GraderConfig,
-    steps: GraderConfigUsageStepDto[],
+    steps: GraderConfigStepDto[],
     query: PageQueryDto = {},
   ): Promise<GraderConfigBuildsDto> {
     const em = this.em.fork();

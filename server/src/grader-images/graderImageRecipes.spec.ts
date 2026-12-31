@@ -97,6 +97,11 @@ describe('planImages', () => {
     expect(plan.grader?.tag).toMatch(/^stepladder-build:[0-9a-f]{16}$/);
     expect(plan.grader?.dockerfile).toContain(`WORKDIR ${GRADER_IMAGE_DIR}`);
     expect(plan.grader?.dockerfile).toContain('USER node');
+    // The submission imports are there before the build command, and only in grader images
+    expect(plan.grader?.dockerfile).toMatch(
+      /COPY imports [\s\S]*ENV PYTHONPATH=[\s\S]*USER node[\s\S]*RUN/,
+    );
+    expect(plan.setup?.dockerfile ?? '').not.toContain('imports');
     expect(plan.grader?.dockerfile).toContain(
       'RUN ["bash","-e","-c","npm ci"]',
     );

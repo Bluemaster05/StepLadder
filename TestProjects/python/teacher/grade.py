@@ -1,10 +1,12 @@
 """Python grader: runs the pytest tests in tests/ against the student's inventory.py.
 
+pytest and the tests run here, with the grader. Only the student's functions run in the
+student's container: the tests call them with `submission.call` and compare the answers.
+
 pytest isn't in the base image. The grader config's setup command installs it once into the
 setup image, so runs need no internet. Usage: python3 grader/grade.py grader/input.json
 """
 import html
-import importlib.util
 import io
 import json
 import os
@@ -12,11 +14,11 @@ import sys
 from contextlib import redirect_stdout
 
 import pytest
+from stepladder import submission
 
 with open(sys.argv[1]) as f:
     data = json.load(f)
 paths = data["paths"]
-student_file = os.path.join(paths["student"], "inventory.py")
 tests_dir = os.path.join(paths["grader"], "tests")
 
 
@@ -45,18 +47,9 @@ class Results:
             self.outcomes.append((name, report.passed))
 
 
-if not os.path.exists(student_file):
+if submission.run(["test", "-f", "inventory.py"]).exit_code != 0:
     write_result(0, 1, "<p>No <code>inventory.py</code> was found in your submission.</p>")
     sys.exit(0)
-
-spec = importlib.util.spec_from_file_location("inventory", student_file)
-module = importlib.util.module_from_spec(spec)
-try:
-    spec.loader.exec_module(module)
-except Exception as err:  # noqa: BLE001 - an import error is the student's to fix
-    write_result(0, 1, "<p>inventory.py could not be loaded: %s</p>" % html.escape(str(err)))
-    sys.exit(0)
-sys.modules["inventory"] = module
 
 results = Results()
 log = io.StringIO()

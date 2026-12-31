@@ -97,6 +97,8 @@ describe('summarizeRun', () => {
     timedOut: false,
     errorReason: null,
     agentName: null,
+    isolated: false,
+    isCheck: false,
     labId: 3,
     sampleName: 'Right',
     feedbackHtml: '<p>Good</p>',

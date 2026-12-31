@@ -1,4 +1,4 @@
-import { OptionalProps, type Rel } from '@mikro-orm/core';
+import { type Opt, OptionalProps, type Rel } from '@mikro-orm/core';
 import {
   Entity,
   Enum,
@@ -153,6 +153,10 @@ export class GradingRun {
 
   @Property({ type: 'boolean', default: false })
   stderrTruncated: boolean = false;
+
+  // The submission ran in a container of its own (see submissions/gradingPair.ts)
+  @Property({ type: 'boolean', default: false })
+  isolated: boolean & Opt = false;
 
   // The grader config this run used, as it was then (configs can change or be deleted later)
   @Property({ type: 'json', nullable: true })

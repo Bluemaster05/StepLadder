@@ -76,7 +76,7 @@ export default function TeacherLabPage() {
 
   const { reload } = lab;
   const onShellRun = useCallback(() => void reload(), [reload]);
-  const shell = useLabShell(labId, sampleIds, onShellRun);
+  const shell = useLabShell(labId, sampleIds, onShellRun, lab.isolated);
   const shellRun = useRunDetail(labId, shell.session?.lastRunId ?? null);
 
   const setUrlRunId = useCallback((runId: number | null) => go('runner', runId), [go]);
@@ -136,7 +136,7 @@ export default function TeacherLabPage() {
       <button
         type="button"
         className={`${configStyles.button} ${configStyles.buttonPrimary}`}
-        onClick={() => runner.detail.run && runner.onRun([runner.detail.run.sampleId])}
+        onClick={() => runner.detail.run && runner.onRun([runner.detail.run.sampleId], runner.detail.run.isolated)}
         disabled={lab.starting || lab.saving || isLabRunActive(runner.detail.run) || !lab.lab?.hasGrader}
         title="Run this sample again with the lab's current settings"
       >
@@ -182,6 +182,12 @@ export default function TeacherLabPage() {
             onUploadGrader={lab.onUploadGrader}
             uploadingGrader={lab.uploadingGrader}
             graderUrl={lab.graderUrl}
+            onCheck={lab.onCheck}
+            checking={lab.checking}
+            starting={lab.starting}
+            onConfirmCheck={lab.onConfirmCheck}
+            confirmingCheck={lab.confirmingCheck}
+            runHref={lab.runHref}
             onSaveAsConfig={lab.onSaveAsConfig}
             onUpdateSourceConfig={lab.onUpdateSourceConfig}
             savingConfig={lab.savingConfig}
@@ -199,6 +205,8 @@ export default function TeacherLabPage() {
             onSelectSample={shell.onSelectSample}
             startStage={shell.startStage}
             onSelectStartStage={shell.onSelectStartStage}
+            isolated={lab.isolated}
+            onIsolatedChange={lab.onIsolatedChange}
             labSteps={{ setup: !!current?.setupCommand, build: !!current?.buildCommand }}
             session={shell.session}
             now={shell.now}
@@ -258,6 +266,8 @@ export default function TeacherLabPage() {
                 hasGrader={lab.lab.hasGrader}
                 runHref={(runId) => labRunHref(labId, runId)}
                 onRun={runner.onRun}
+                isolated={lab.isolated}
+                onIsolatedChange={lab.onIsolatedChange}
                 starting={lab.starting || lab.saving}
                 onAddSample={lab.onOpenAddSample}
                 onDeleteSample={lab.onDeleteSample}

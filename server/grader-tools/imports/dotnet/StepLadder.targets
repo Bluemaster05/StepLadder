@@ -1,0 +1,10 @@
+<Project>
+  <!-- Gives every C# and F# project in a grader the StepLadder namespace. The containers set
+       CustomAfterMicrosoftCommonTargets to this file, which the .NET SDK reads. -->
+  <ItemGroup>
+    <Reference Include="StepLadder">
+      <HintPath>$(MSBuildThisFileDirectory)StepLadder.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

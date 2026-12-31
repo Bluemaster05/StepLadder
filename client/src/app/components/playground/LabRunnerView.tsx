@@ -5,7 +5,7 @@ import { SkeletonRegion } from '@/app/components/skeleton';
 import type { ReactNode } from 'react';
 import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
 import { RUN_STATUS_LABELS } from '@/app/components/grading-runs/types';
-import { formatScore, type LabRunSummaryDto } from './types';
+import { formatScore, runKindLabel, type LabRunSummaryDto } from './types';
 import styles from './playground.module.css';
 import { LoadError } from '@/app/components/load-error';
 
@@ -35,7 +35,8 @@ function runLabel(run: LabRunSummaryDto): string {
     minute: '2-digit',
   });
   const result = run.score !== null ? formatScore(run.score) : RUN_STATUS_LABELS[run.status];
-  return `#${run.id} · ${when} · ${result}`;
+  const kind = runKindLabel(run)?.toLowerCase();
+  return `#${run.id} · ${when} · ${result}${kind ? ` · ${kind}` : ''}`;
 }
 
 /** Run the samples and read the results: samples on the left, the chosen run on the right. */

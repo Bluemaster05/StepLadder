@@ -3,6 +3,7 @@
 import { GradingNotes } from '@/app/components/grading-notes';
 import { isFileSubmissionType } from '@/lib/submissionFiles';
 import type { BrowseSubmissionFiles } from '@/app/components/zip-browser';
+import { GraderStateNotice } from './GraderStateNotice';
 import { AssignmentResources } from './AssignmentResources';
 import { StepInstructions } from './StepInstructions';
 import { formatMinutes } from './stepTiming';
@@ -26,6 +27,8 @@ export interface StaffStepBodyProps {
   /** Archived courses are read-only, so test submissions are hidden. */
   readOnly?: boolean;
   onBrowseFiles?: BrowseSubmissionFiles;
+  /** Where the course's teacher runs the grader check; TAs can't. */
+  playgroundHref?: string;
 }
 
 /** The read-only view of a step for teachers and TAs, with their test submission tucked away. */
@@ -35,6 +38,7 @@ export function StaffStepBody({
   attachments,
   readOnly = false,
   onBrowseFiles,
+  playgroundHref,
 }: StaffStepBodyProps) {
   // An ungraded step takes no submissions, so there is nothing to test
   const showTimings = !isReadOnlyStep(step);
@@ -42,6 +46,7 @@ export function StaffStepBody({
 
   return (
     <>
+      {!readOnly && <GraderStateNotice state={step.graderState} playgroundHref={playgroundHref} />}
       <GradingNotes format={step.gradingNotesFormat} content={step.gradingNotes} collapsed />
       <StepInstructions step={step} label="Instructions shown to students" />
       {attachments.items.length > 0 && (

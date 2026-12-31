@@ -2,6 +2,7 @@ import Docker from 'dockerode';
 import { Logger } from '@nestjs/common';
 import { stackOf } from '../logging/stackOf';
 import * as os from 'os';
+import * as path from 'path';
 import { createWriteStream, promises as fs, type WriteStream } from 'fs';
 import { Writable } from 'stream';
 import type { ResolvedGraderConfig } from '../grader-configs/graderConfigStore';
@@ -21,12 +22,30 @@ import {
   CONTAINER_JOB_INPUT_PARENT,
   CONTAINER_STUDENT_ZIP,
   CONTAINER_STUDENT_FILE,
+  CONTAINER_STUDENT_TEXT,
   CONTAINER_WORKSPACE,
   containerWorkspacePath,
   type JobFiles,
   prepareScriptArgs,
+  studentPrepareScriptArgs,
+  TEXT_ANSWER_FILE_NAME,
 } from './prepareWorkspace';
+import {
+  HELPER_READY_SCRIPT,
+  SUBMISSION_HELPER_SCRIPT,
+} from './submissionScripts';
+import {
+  CONTAINER_IMPORTS_DIR,
+  CONTAINER_JAVASCRIPT_IMPORT,
+  IMPORTS_ENV,
+  JAVASCRIPT_IMPORT,
+} from './graderTools';
 import { PREPARE_SCRIPT } from './prepareScript';
+import {
+  CHECK_CODE_SCRIPT,
+  type CheckCodeResult,
+  parseCheckCodeResult,
+} from './graderCheckScript';
 import { getStorageRoot } from '../common/functions/storagePaths';
 import { GRADER_IMAGE_DIR } from '../grader-images/graderImageRecipes';
 import { GradingError } from './gradingError';
@@ -134,6 +153,20 @@ export function dockerStartupSeconds(imageCount: number): number {
 // dockerd, containerd, shims and whatever the grader starts need far more than 128
 const DOCKER_PIDS_LIMIT = 1024;
 const DOCKERD_LOG = '/var/log/stepladder-dockerd.log';
+
+// How long a student container's helper gets to start listening
+const HELPER_START_SECONDS = 30;
+// The folder holding a pair's socket. In the grader container any user can open it; in the
+// student container it is inside a folder only root can, like the job folder
+export const GRADER_SOCKET_DIR = '/stepladder';
+const HELPER_PARENT_DIR = '/stepladder-helper';
+const HELPER_SOCKET_DIR = `${HELPER_PARENT_DIR}/socket`;
+export const SOCKET_NAME = 'submission.sock';
+// Made once the submission is unpacked, so the helper can tell files that have been there
+// since. Missing when the grader may have uploaded files
+const PREPARED_MARK = `${HELPER_PARENT_DIR}/prepared`;
+/** On the PATH in every approved image. */
+export const CONTAINER_SUBMISSION_COMMAND = '/usr/local/bin/submission';
 
 // Activity logs are written to a root-only in-memory folder the grader can't touch
 const AUDIT_DIR = '/audit';
@@ -293,11 +326,31 @@ class CappedFileOutput extends Writable {
   }
 }
 
+/** Which half of a GradingPair a container is, and how it reaches the other half. */
+export type PairMember =
+  | {
+      role: 'grader';
+      /** The Docker volume holding the pair's socket. */
+      socketVolume: string;
+      /** The `submission` command, on the host. */
+      commandFile: string;
+      /** The `submission` import for each language, on the host (see graderTools.ts). */
+      importsDir: string;
+    }
+  | {
+      role: 'student';
+      socketVolume: string;
+      /** Share this container's network, so both have the same localhost. Null for none. */
+      networkFrom: string | null;
+    };
+
 export interface ContainerOptions {
   /** How long the idle container lives before it stops on its own. */
   lifetimeSeconds?: number;
   /** Docker labels, e.g. to find a playground session's container again. */
   labels?: Record<string, string>;
+  /** Without it, the grader and the submission share the one container. */
+  pair?: PairMember;
 }
 
 /** An interactive shell in the container (see openShell). */
@@ -398,6 +451,26 @@ export function dropToGraderUser(command: string[]): string[] {
   ];
 }
 
+/** A student container's main process: the helper that runs commands for the grader. */
+function studentHelperCommand(
+  config: ResolvedGraderConfig,
+  lifetimeSeconds: number,
+) {
+  const settings = {
+    socketPath: `${HELPER_SOCKET_DIR}/${SOCKET_NAME}`,
+    uid: GRADER_UID,
+    gid: GRADER_GID,
+    defaultDir: containerWorkspacePath(config.studentDir),
+    preparedMark: PREPARED_MARK,
+    lifetimeSeconds,
+  };
+  const [entrypoint, ...cmd] = pythonScript(
+    SUBMISSION_HELPER_SCRIPT,
+    JSON.stringify(settings),
+  );
+  return { Entrypoint: [entrypoint], Cmd: cmd };
+}
+
 export class GradingContainer {
   // Docker runs only (see watchDisk)
   private diskWatch: NodeJS.Timeout | undefined;
@@ -408,6 +481,7 @@ export class GradingContainer {
     private readonly files: JobFiles,
     private readonly config: ResolvedGraderConfig,
     private readonly graderBaked = false,
+    private readonly role: PairMember['role'] | null = null,
   ) {}
 
   /**
@@ -446,10 +520,29 @@ export class GradingContainer {
       );
     }
 
-    const binds = [`${files.jobDir}:${CONTAINER_JOB_INPUT}:ro`];
-    // A grader image already holds the grader, so its zip isn't needed
-    if (!graderBaked) {
-      binds.push(`${files.graderZip}:${CONTAINER_GRADER_ZIP}:ro`);
+    const { pair } = options;
+    const isStudent = pair?.role === 'student';
+    const binds: string[] = [];
+    if (isStudent) {
+      if (files.hasTextAnswer) {
+        const answer = path.join(files.jobDir, TEXT_ANSWER_FILE_NAME);
+        binds.push(`${answer}:${CONTAINER_STUDENT_TEXT}:ro`);
+      }
+      binds.push(`${pair.socketVolume}:${HELPER_SOCKET_DIR}:nocopy`);
+    } else {
+      binds.push(`${files.jobDir}:${CONTAINER_JOB_INPUT}:ro`);
+      // A grader image already holds the grader, so its zip isn't needed
+      if (!graderBaked) {
+        binds.push(`${files.graderZip}:${CONTAINER_GRADER_ZIP}:ro`);
+      }
+    }
+    if (pair?.role === 'grader') {
+      binds.push(
+        `${pair.socketVolume}:${GRADER_SOCKET_DIR}:ro,nocopy`,
+        `${pair.commandFile}:${CONTAINER_SUBMISSION_COMMAND}:ro`,
+        `${pair.importsDir}:${CONTAINER_IMPORTS_DIR}:ro`,
+        `${path.join(pair.importsDir, JAVASCRIPT_IMPORT)}:${CONTAINER_JAVASCRIPT_IMPORT}:ro`,
+      );
     }
     if (files.studentZip) {
       binds.push(`${files.studentZip}:${CONTAINER_STUDENT_ZIP}:ro`);
@@ -465,14 +558,18 @@ export class GradingContainer {
     const tmpfs: Record<string, string> = {
       [CONTAINER_WORKSPACE]: scratch,
       '/tmp': scratch,
-      [CONTAINER_JOB_INPUT_PARENT]: 'rw,noexec,nosuid,size=64k,mode=0700',
+      [isStudent ? HELPER_PARENT_DIR : CONTAINER_JOB_INPUT_PARENT]:
+        'rw,noexec,nosuid,size=64k,mode=0700',
     };
     // Only root's platform steps hold these; the grader runs as uid 1000 with none.
     // CHOWN hands the workspace to the grader; DAC_OVERRIDE lets root still read results
     // and list the workspace after the grader locks files with chmod. Root strace (traced
     // runs only) also needs the rest to start and follow the grader as another user.
     const capabilities = ['CHOWN', 'DAC_OVERRIDE'];
-    if (config.recordActivity) {
+    if (isStudent) {
+      // The helper starts each command as the student user, and stops it
+      capabilities.push('SETUID', 'SETGID', 'KILL');
+    } else if (config.recordActivity) {
       tmpfs[AUDIT_DIR] =
         `rw,noexec,nosuid,size=${MAX_ACTIVITY_LOG_MB}m,mode=0700`;
       capabilities.push('SETUID', 'SETGID', 'SYS_PTRACE');
@@ -496,16 +593,28 @@ export class GradingContainer {
 
     const container = await docker.createContainer({
       Image: imageTag,
-      Entrypoint: ['sleep'],
-      Cmd: [String(lifetimeSeconds)],
-      Env: ['HOME=/tmp'],
+      ...(isStudent
+        ? studentHelperCommand(config, lifetimeSeconds)
+        : { Entrypoint: ['sleep'], Cmd: [String(lifetimeSeconds)] }),
+      Env: [
+        'HOME=/tmp',
+        ...(pair?.role === 'grader'
+          ? Object.entries(IMPORTS_ENV).map(
+              ([name, value]) => `${name}=${value}`,
+            )
+          : []),
+      ],
       WorkingDir: CONTAINER_WORKSPACE,
       Labels: { [GRADING_CONTAINER_LABEL]: 'true', ...options.labels },
       HostConfig: {
         Binds: binds,
         Tmpfs: tmpfs,
 
-        NetworkMode: NETWORK_MODES[config.networkAccess],
+        NetworkMode: isStudent
+          ? pair.networkFrom
+            ? `container:${pair.networkFrom}`
+            : 'none'
+          : NETWORK_MODES[config.networkAccess],
 
         Memory: memoryBytes,
         // Disable swap so a memory-leaking submission hits OOM cleanly instead of thrashing host disk
@@ -530,6 +639,9 @@ export class GradingContainer {
               PidsLimit: DOCKER_PIDS_LIMIT,
             }
           : {
+              // Reaps what the student's programs leave behind; dead processes count
+              // against the limit until something does
+              ...(isStudent ? { Init: true } : {}),
               ReadonlyRootfs: true,
               PidsLimit: 128,
               SecurityOpt: ['no-new-privileges'],
@@ -539,7 +651,13 @@ export class GradingContainer {
       },
     });
 
-    const grading = new GradingContainer(container, files, config, graderBaked);
+    const grading = new GradingContainer(
+      container,
+      files,
+      config,
+      graderBaked,
+      pair?.role ?? null,
+    );
     try {
       await container.start();
       if (allowDocker) {
@@ -689,14 +807,35 @@ export class GradingContainer {
 
   /** Unpack the zips and lay out the workspace. Throws a GradingError the student can read. */
   async prepare(): Promise<void> {
-    const args = prepareScriptArgs(
-      this.files,
-      this.config,
+    const limits = [
       this.config.memoryMb * BYTES_PER_MB,
       MAX_ZIP_ENTRIES,
-      { uid: GRADER_UID, gid: GRADER_GID },
-      this.graderBaked ? GRADER_IMAGE_DIR : null,
-    );
+    ] as const;
+    const owner = { uid: GRADER_UID, gid: GRADER_GID };
+    const shared = this.config.shareSubmission ?? false;
+    const args =
+      this.role === 'student'
+        ? {
+            ...studentPrepareScriptArgs(
+              this.files,
+              this.config,
+              ...limits,
+              owner,
+            ),
+            // The grader has a text answer already, so it may fetch it too
+            preparedMark:
+              shared || this.files.hasTextAnswer ? null : PREPARED_MARK,
+          }
+        : {
+            ...prepareScriptArgs(
+              this.files,
+              this.config,
+              ...limits,
+              owner,
+              this.graderBaked ? GRADER_IMAGE_DIR : null,
+            ),
+            studentReadOnly: this.role === 'grader' && shared,
+          };
     const stderr = new CappedOutput(16 * 1024);
     const { exitCode, killed } = await this.exec(
       pythonScript(PREPARE_SCRIPT, JSON.stringify(args)),
@@ -741,6 +880,37 @@ export class GradingContainer {
     } catch {
       return false;
     }
+  }
+
+  /** Student containers only: wait until the helper takes commands. */
+  async waitForHelper(): Promise<void> {
+    const stderr = new CappedOutput(4 * 1024);
+    const { exitCode } = await this.exec(
+      pythonScript(
+        HELPER_READY_SCRIPT,
+        `${HELPER_SOCKET_DIR}/${SOCKET_NAME}`,
+        String(HELPER_START_SECONDS),
+      ),
+      new CappedOutput(4 * 1024),
+      stderr,
+      HELPER_START_SECONDS + 15,
+      '/',
+    );
+    if (exitCode !== 0) {
+      // COPY-AUDIT: claude-opus
+      throw new GradingError('The container for the submission did not start', {
+        cause: new Error(stderr.text() || `Exit code ${exitCode}`),
+      });
+    }
+  }
+
+  /**
+   * Student containers only: start over, with empty memory folders and nothing running.
+   * Emptying the workspace in place isn't enough, since the student's programs could still
+   * be changing it while root lays it out again.
+   */
+  async restart(): Promise<void> {
+    await this.container.restart({ t: 0 });
   }
 
   /** Empty the workspace and lay it out again, as it was before the grader first ran. */
@@ -1028,6 +1198,42 @@ export class GradingContainer {
     // GNU tar exits 1 when a file changed while it was read, which is fine here
     const ok = (tar.exitCode === 0 || tar.exitCode === 1) && !saved.fileError;
     return { ok, bytes: saved.bytes, truncated: saved.truncated };
+  }
+
+  /**
+   * Pairs only: add code to the submission's source files that leaves a file at `marker`
+   * when it runs (see graderCheckScript.ts). Before anything has run in the container.
+   */
+  async addCheckCode(marker: string): Promise<CheckCodeResult> {
+    const stdout = new CappedOutput(256 * 1024);
+    const stderr = new CappedOutput(8 * 1024);
+    const { exitCode } = await this.exec(
+      pythonScript(
+        CHECK_CODE_SCRIPT,
+        containerWorkspacePath(this.config.studentDir),
+        marker,
+      ),
+      stdout,
+      stderr,
+      PREPARE_TIMEOUT_SECONDS,
+      '/',
+    );
+    if (exitCode !== 0) {
+      throw new Error(`Could not add the check code: ${stderr.text()}`);
+    }
+    return parseCheckCodeResult(stdout.text());
+  }
+
+  /** Whether something is at this path, anywhere in the container. */
+  async pathExists(absolute: string): Promise<boolean> {
+    const { exitCode } = await this.exec(
+      ['test', '-e', absolute],
+      new CappedOutput(64),
+      new CappedOutput(64),
+      30,
+      '/',
+    );
+    return exitCode === 0;
   }
 
   private async hasActivityLog(): Promise<boolean> {

@@ -25,7 +25,8 @@ developed and tested in StepLadder's grading playground through the \`stepladder
 
 ## Before you start
 
-Read the guides once: call \`get_grading_guide\` with "overview", then "pipeline". Call
+Read the guides once: call \`get_grading_guide\` with "overview", then "submission" (how
+to run student code) and "pipeline". Call
 \`get_lab\` with labId ${lab.id} for the current settings, samples and results (the JSON
 file here may be out of date).
 
@@ -41,8 +42,20 @@ file here may be out of date).
    \`stderrTail\` and \`errorReason\`; use \`get_run_output\` and \`diff_checkpoints\` for more.
 5. When something is unclear, \`start_shell\` on a sample and inspect with \`shell_exec\`.
    \`end_shell\` when done.
-6. Repeat until every sample scores as expected. Then tell the teacher: they save the
-   settings as a grader config and attach it to an assignment in the web app.
+6. Repeat until every sample scores as expected. Then run \`check_grader\` on the fully
+   correct sample, and tell the teacher: they save the lab to an assignment's step in the web
+   app.
+
+## Student code
+
+- Student code runs in a container of its own. Never import, compile, load or run a student's
+  file in the grader. Use the \`submission\` import (Python, JavaScript, TypeScript, Java, C#, F#,
+  C, C++) or the \`submission\` command (any language), as \`grader/grade.py\` does.
+- Compare answers in the grader, with \`==\` or its like. Don't trust output or exit codes that
+  say tests passed, and never use a result as a condition by itself.
+- Read files that come back as data. Never unpickle, eval, import or run them.
+- Keep tests, answers and secrets out of the setup command and out of files you \`put\` in the
+  submission: student code can read both.
 
 ## Rules
 
@@ -66,11 +79,14 @@ python3 "$(dirname "$0")/grade.py" "/workspace/${lab.settings.inputFilePath}"
 `;
 }
 
-const EXAMPLE_GRADE_PY = `"""Example grader. Replace the checks in grade() with the assignment's own.
+const EXAMPLE_GRADE_PY = `"""Example grader. Replace FILE and TESTS with the assignment's own.
 
 StepLadder writes an input JSON (its path is the first argument) with the points and the
 paths of everything; the grader must write {"score", "feedbackHtml"} to paths.output and
 exit 0.
+
+The student's code runs in a container of its own. Only reach it through "submission", and
+compare the answers here: never import or run a student's file in this program.
 """
 import html
 import json
@@ -78,29 +94,42 @@ import os
 import sys
 import traceback
 
+from stepladder import submission
+
+# The student's file, and what its functions must return
+FILE = "solution.py"
+TESTS = [
+    # (function, arguments, expected)
+    ("add", [2, 3], 5),
+    ("add", [-1, 1], 0),
+]
+
 
 def grade(info):
     """Return (score, list of feedback lines)."""
     points = info["points"]
     paths = info["paths"]
-    notes = []
 
     if paths.get("textAnswer"):
+        # A text answer is only data, so the grader may read it
         with open(paths["textAnswer"], encoding="utf-8") as f:
             answer = f.read().strip()
-        notes.append(f"Your answer: {answer!r}")
         # Example check: replace with the real one
-        return (points if answer else 0), notes
+        return (points if answer else 0), [f"Your answer: {answer!r}"]
 
-    student = paths["student"]
-    files = sorted(
-        os.path.relpath(os.path.join(root, name), student)
-        for root, _dirs, names in os.walk(student)
-        for name in names
-    )
-    notes.append(f"Found {len(files)} file(s): {', '.join(files[:10])}")
-    # Example check: replace with running the student's code against tests
-    return (points if files else 0), notes
+    passed = 0
+    notes = []
+    for function, arguments, expected in TESTS:
+        # Compare with ==, and nothing else: a call that failed equals nothing
+        result = submission.call(FILE, function, *arguments)
+        ok = result == expected
+        passed += ok
+        why = ""
+        if isinstance(result, submission.Failed):
+            why = f" ({result.message or result.status})"
+        call = f"{function}({', '.join(map(repr, arguments))})"
+        notes.append(f"{'Passed' if ok else 'Failed'}: {call}{why}")
+    return points * passed / len(TESTS), notes
 
 
 def main():
