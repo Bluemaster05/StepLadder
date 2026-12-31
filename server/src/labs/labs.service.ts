@@ -466,10 +466,9 @@ export class LabsService {
   ): Promise<LabRunsResponseDto> {
     const lab = await this.findOwned(id, user);
     const sample = await this.findSample(lab, sampleId);
-    // COPY-AUDIT: claude-opus
     if (sample.expectedScore !== lab.totalPoints) {
       throw new BadRequestException(
-        `Choose a sample with an expected score of ${lab.totalPoints}, the lab's total points`,
+        `Choose a sample with an expected score of ${lab.totalPoints} (full credit)`,
       );
     }
     if (
@@ -477,7 +476,7 @@ export class LabsService {
       sample.kind === LabSampleKindEnum.TEXT
     ) {
       throw new BadRequestException(
-        'Choose a zip or file sample, since the grader gets a copy of the submission',
+        'Choose a zip or file sample when sharing submitted files with the grader',
       );
     }
     const checking = await this.em.count(LabRun, {
@@ -486,7 +485,9 @@ export class LabsService {
       status: { $in: [GradingStatusEnum.QUEUED, GradingStatusEnum.RUNNING] },
     });
     if (checking > 0) {
-      throw new ConflictException('This lab is already being checked');
+      throw new ConflictException(
+        'A grader check is already running for this lab',
+      );
     }
     return this.queueRuns(lab, [sample], {
       agentName,
@@ -500,10 +501,14 @@ export class LabsService {
     const lab = await this.findOwned(id, user);
     const check = lab.graderCheck;
     if (!check || !isCurrentCheck(lab)) {
-      throw new ConflictException('Check the grader again first');
+      throw new ConflictException(
+        'Run the grader check again before confirming',
+      );
     }
     if (!needsConfirmation(check)) {
-      throw new BadRequestException('This check has nothing to confirm');
+      throw new BadRequestException(
+        'This grader check does not require confirmation',
+      );
     }
     lab.graderCheck = {
       ...check,

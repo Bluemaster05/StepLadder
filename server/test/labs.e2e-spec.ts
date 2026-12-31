@@ -841,7 +841,7 @@ describe('LabsController (e2e)', () => {
         .maxGraderMemoryMb;
       await patch(`/api/labs/${lab.id}`, { settings: { memoryMb: max } });
       const refused = await post(`/api/labs/${lab.id}/check`, body, 400);
-      expect(JSON.stringify(refused)).toContain('together');
+      expect(JSON.stringify(refused)).toContain('Combined');
       await post(`/api/labs/${lab.id}/runs`, { isolated: true }, 400);
       await post(`/api/labs/${lab.id}/runs`, {}, 201);
 

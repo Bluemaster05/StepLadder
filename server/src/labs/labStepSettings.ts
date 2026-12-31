@@ -23,8 +23,7 @@ const SETTING_LABELS: [keyof GraderSettings, string][] = [
   ['recordFileOpens', 'Record file opens'],
   ['allowDocker', 'Allow Docker'],
   ['dockerImages', 'Docker images'],
-  // COPY-AUDIT: claude-opus
-  ['shareSubmission', 'Share submission'],
+  ['shareSubmission', 'Share submitted files'],
   ['studentNetwork', 'Student network'],
   ['studentMemoryMb', 'Student memory limit'],
 ];

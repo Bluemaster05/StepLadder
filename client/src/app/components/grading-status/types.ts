@@ -75,10 +75,9 @@ export function computeGradingTimings(timeline: GradingTimeline, nowMs: number):
   };
 }
 
-// COPY-AUDIT: claude-opus
 export const ON_HOLD_TEXT = {
-  student: 'Your instructor needs to update the autograder. This has not used an attempt.',
-  staff: 'Waits for the grader to pass the grader check. It can be graded by hand.',
+  student: 'Your instructor needs to update the autograder. No attempt has been used.',
+  staff: 'Waiting for the grader to pass the grader check. You can grade it manually.',
 };
 
 /** "8s", "1m 05s", "2h 03m", "3d 4h". Rounded down to the second. */
@@ -151,7 +150,6 @@ export function gradingStatusLabel(
   timeline: Pick<GradingTimeline, 'status' | 'queuedAt' | 'isOnHold'>,
   nowMs: number
 ): string {
-  // COPY-AUDIT: claude-opus
   if (timeline.status === 'QUEUED' && timeline.isOnHold) return 'Grading on hold';
   return isGradingDelayed(timeline, nowMs) ? 'Grading scheduled' : GRADING_STATUS_LABELS[timeline.status];
 }

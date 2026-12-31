@@ -163,8 +163,7 @@ export function recommendForSpecs(
     maxBuildMemoryMb,
     summary:
       `Sized for ${cpuCores} vCPU${cpuCores === 1 ? '' : 's'} and ${memoryGb.toFixed(1)} GB RAM ` +
-      `(assuming ~${graderMem + STUDENT_CONTAINER_MEMORY_MB} MB graders; bounded primarily by ${limitingFactor}).` +
-      // COPY-AUDIT: claude-opus
+      `(assuming ~${graderMem + STUDENT_CONTAINER_MEMORY_MB} MB per run; bounded primarily by ${limitingFactor}).` +
       (ramMaxTotal === 1 ? ' Only one run fits in memory at a time.' : ''),
   };
 }

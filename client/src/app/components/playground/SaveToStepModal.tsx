@@ -322,17 +322,15 @@ function CheckOutcome({ form }: { form: SaveToStepForm }) {
       className={`${configStyles.callout} ${configStyles.calloutWarning} ${styles.saveToStepCallout}`}
       role="note"
     >
-      {/* COPY-AUDIT: claude-opus */}
       <span className={configStyles.calloutTitle}>
-        {isSingleContainer ? 'Not tamper-resistant' : 'Submissions will wait'}
+        {isSingleContainer ? 'Not tamper-resistant' : 'Submissions will be on hold'}
       </span>
       <span>
-        {/* COPY-AUDIT: claude-opus */}
         {isSingleContainer
-          ? 'Student code runs with the grader and can change its own score.'
+          ? "This step runs student code in the grader's container, where it can read tests or change its own score."
           : form.hasPassedCheck
-            ? "The grader check passed with the lab's settings, not this config's."
-            : "This grader hasn't passed the grader check."}
+            ? "The grader check passed with the lab's settings, not the selected config's."
+            : 'This grader has not passed the grader check.'}
       </span>
     </div>
   );
@@ -438,9 +436,8 @@ function ExistingConfigFields({ form }: { form: SaveToStepForm }) {
               </span>
               {othersChecked > 0 && (
                 <span className={`${configStyles.hint} ${configStyles.checkboxHint}`}>
-                  {/* COPY-AUDIT: claude-opus */}
-                  {plural(othersChecked, 'of them has', 'of them have')} passed the grader check, and new submissions
-                  there wait until {othersChecked === 1 ? 'it passes' : 'each passes'} again.
+                  Updating puts new submissions on {plural(othersChecked, 'checked step')} on hold until{' '}
+                  {othersChecked === 1 ? 'it passes' : 'each passes'} the grader check again.
                 </span>
               )}
               {!form.updateConfig && (
@@ -483,14 +480,13 @@ function SavedBody({
           Its grader image builds in the background.
           {saved.created && ' Publish the step from the assignment when it is ready.'}
         </p>
-        <p className={configStyles.hint}>
-          {/* COPY-AUDIT: claude-opus */}
-          {saved.graderState === 'READY'
-            ? 'Student code runs in its own container.'
-            : saved.graderState === 'SINGLE_CONTAINER'
-              ? 'Student code runs with the grader and can change its own score.'
-            : 'New submissions wait until its grader passes the check.'}
-        </p>
+        {saved.graderState !== 'READY' && (
+          <p className={configStyles.hint}>
+            {saved.graderState === 'SINGLE_CONTAINER'
+              ? "Student code runs in the grader's container and can read tests or change its own score."
+              : 'New submissions stay on hold until this grader passes the grader check.'}
+          </p>
+        )}
       </div>
       <div className={modalStyles.modalActions}>
         <button type="button" className={modalStyles.cancelButton} onClick={onClose}>

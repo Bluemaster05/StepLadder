@@ -64,11 +64,10 @@ export async function findSharedCode(input: {
     // A grader that ran out of time was stopped with its container
     const ran =
       (await pair.grader.isRunning()) && (await pair.grader.pathExists(marker));
-    // COPY-AUDIT: claude-opus
     const problem = ran
-      ? 'The grader ran the student’s code in its own container. Run it with the submission command instead.'
+      ? 'The grader ran student code in the grader container. Use the submission command to run student code instead.'
       : failure
-        ? `The grader failed after test code was added to the sample’s source files: ${toGradingErrorReason(failure)}`
+        ? `The grader failed after adding check code to the sample's source files: ${toGradingErrorReason(failure)}`
         : null;
     return { ...found, problem };
   } finally {

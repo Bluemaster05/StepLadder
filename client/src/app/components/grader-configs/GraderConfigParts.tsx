@@ -35,10 +35,8 @@ export function ContractPreview({ draft }: { draft: GraderConfigDraft }) {
     `  ${draft.timeoutSeconds || '?'}s · ${draft.memoryMb || '?'} MB`,
     `  ${draft.networkAccess === 'NONE' ? 'no network' : 'full internet access'}`,
     '',
-    // COPY-AUDIT: claude-opus
-    'student code, in isolated runs',
-    // COPY-AUDIT: claude-opus
-    `  ${draft.studentMemoryMb || '?'} MB · ${draft.studentUsesNetwork ? "the grader's network" : 'no network'}`,
+    'student container (isolated runs)',
+    `  ${draft.studentMemoryMb || '?'} MB · ${draft.studentUsesNetwork ? "grader's network" : 'no network'}`,
   ];
   return <pre className={styles.tree}>{lines.join('\n')}</pre>;
 }
@@ -87,10 +85,9 @@ export function FullNetworkWarning({
       role="note"
     >
       <span className={styles.calloutTitle}>Student code also gets internet access</span>
-      {/* COPY-AUDIT: claude-opus */}
       {always
-        ? "Student code is connected to the grader's network."
-        : "Student code shares the grader's container until the step passes the grader check."}{' '}
+        ? "Student code is connected to the grader's network and can make outbound requests."
+        : "In single-container steps, student code runs in the grader's container and can make outbound requests."}{' '}
       Enable only if your grader requires internet access at runtime.
     </div>
   );
@@ -103,10 +100,8 @@ export function SharedFilesWarning({ inPanel = false }: { inPanel?: boolean }) {
       className={`${styles.callout} ${styles.calloutWarning} ${inPanel ? styles.calloutInPanel : ''}`}
       role="note"
     >
-      {/* COPY-AUDIT: claude-opus */}
-      <span className={styles.calloutTitle}>Don&apos;t import or run shared files in the grader</span>
-      {/* COPY-AUDIT: claude-opus */}
-      Student code that runs there can change its own grade.
+      <span className={styles.calloutTitle}>Never import or run shared files in the grader</span>
+      Student code executed in the grader container can read tests or change its own score.
     </div>
   );
 }

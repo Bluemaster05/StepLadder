@@ -9,8 +9,7 @@ export const TIPS = {
   retryAfterCrash: 'Started automatically after the grading worker stopped during the previous run.',
   chooseCourseFirst: 'Select a course to filter by assignment',
   chooseAssignmentFirst: 'Select an assignment to filter by step',
-  // COPY-AUDIT: claude-opus
-  isolated: 'Student code ran in its own container, where it could not change the grade.',
+  isolated: 'Student code ran in its own container, separated from the grader, tests, and results.',
   exitCode: '0 means the grader finished normally; any other value indicates an error.',
   graderReported: "Raw score returned by the grader. The final score is capped at the step's maximum points.",
 

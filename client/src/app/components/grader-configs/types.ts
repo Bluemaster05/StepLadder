@@ -44,13 +44,9 @@ export const NETWORK_LABELS: Record<NetworkAccess, string> = {
  * grader, and READY needs no notice.
  */
 export const GRADER_STATE_LABELS: Record<StepGraderState, string> = {
-  // COPY-AUDIT: claude-opus
-  NOT_CHECKED: 'Needs conversion',
-  // COPY-AUDIT: claude-opus
+  NOT_CHECKED: 'Needs grader check',
   WAITING: 'Submissions on hold',
-  // COPY-AUDIT: claude-opus
   READY: 'Isolated',
-  // COPY-AUDIT: claude-opus
   SINGLE_CONTAINER: 'Not tamper-resistant',
 };
 
@@ -164,7 +160,6 @@ export type GraderConfigTab = 'basics' | 'environment' | 'student' | 'setup' | '
 export const GRADER_CONFIG_TABS: { id: GraderConfigTab; label: string }[] = [
   { id: 'basics', label: 'Name and notes' },
   { id: 'environment', label: 'Environment' },
-  // COPY-AUDIT: claude-opus
   { id: 'student', label: 'Student code' },
   { id: 'setup', label: 'Setup' },
   { id: 'files', label: 'Paths' },
@@ -194,11 +189,9 @@ export function draftProblems(draft: GraderConfigDraft, limits: GraderLimitsDto 
   }
   const studentMemory = Number(draft.studentMemoryMb);
   if (!Number.isInteger(studentMemory) || studentMemory < 64) {
-    // COPY-AUDIT: claude-opus
     add('student', 'Student memory limit must be at least 64 MB.');
   }
   if (limits && studentMemory > limits.maxGraderMemoryMb) {
-    // COPY-AUDIT: claude-opus
     add('student', `Student memory limit can be at most ${limits.maxGraderMemoryMb} MB.`);
   }
   if (!draft.command.trim()) add('run', 'Enter the command that starts the grader.');
@@ -216,9 +209,8 @@ export function isolationProblems(
   const problems: string[] = [];
   const total = Number(draft.memoryMb) + Number(draft.studentMemoryMb);
   if (limits && total > limits.maxGraderMemoryMb) {
-    // COPY-AUDIT: claude-opus
     problems.push(
-      `Isolated runs need ${total} MB for the grader and student code together, but the most allowed is ${limits.maxGraderMemoryMb} MB.`
+      `Combined grader and student memory (${total} MB) exceeds the ${limits.maxGraderMemoryMb} MB platform limit for isolated runs.`
     );
   }
   return problems;

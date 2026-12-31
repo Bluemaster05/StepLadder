@@ -30,14 +30,9 @@ export function CheckConfirmationsPanel({
 }: CheckConfirmationsPanelProps) {
   return (
     <section className={`${styles.panel} ${styles.confirmations}`} aria-labelledby="confirmations-title">
-      {/* COPY-AUDIT: claude-opus */}
       <h2 id="confirmations-title" className={styles.sectionTitle}>
         Grader check confirmations
       </h2>
-      {/* COPY-AUDIT: claude-opus */}
-      <p className={`${styles.hint} ${styles.panelIntro}`}>
-        Teachers confirmed that these graders never run the shared files the check couldn&apos;t test.
-      </p>
       {error ? (
         <LoadError message={error} onRetry={onRetry} />
       ) : !confirmations ? (
@@ -60,21 +55,18 @@ export function CheckConfirmationsPanel({
           </ul>
         </SkeletonRegion>
       ) : confirmations.total === 0 && !isSearching && search === '' ? (
-        // COPY-AUDIT: claude-opus
         <p className={styles.notice}>No confirmations yet.</p>
       ) : (
         <>
-          {/* COPY-AUDIT: claude-opus */}
           <input
             type="search"
             className={`${styles.input} ${styles.listSearch}`}
-            placeholder="Search by course, assignment or teacher"
+            placeholder="Search by course, assignment, or teacher"
             aria-label="Search confirmations"
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
           />
           {confirmations.total === 0 && (
-            // COPY-AUDIT: claude-opus
             <p className={styles.notice}>No confirmations match your search.</p>
           )}
           <ul className={styles.confirmationList}>

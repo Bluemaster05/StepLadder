@@ -155,9 +155,8 @@ export function recommendCapacity(
 
   const summary =
     `Sized for ${cpuCores} vCPU${cpuCores === 1 ? '' : 's'} and ${memoryGb.toFixed(1)} GB RAM ` +
-    `(assuming ~${typicalGraderMemoryMb + typicalStudentMemoryMb} MB graders; bounded primarily by ${limitingFactor}, ` +
+    `(assuming ~${typicalGraderMemoryMb + typicalStudentMemoryMb} MB per run; bounded primarily by ${limitingFactor}, ` +
     `leaving ~${(reserveMb / 1024).toFixed(0)} GB RAM and 1+ core for the app, Postgres, and Redis).` +
-    // COPY-AUDIT: claude-opus
     (ramMaxTotal === 1 ? ' Only one run fits in memory at a time.' : '');
 
   return {

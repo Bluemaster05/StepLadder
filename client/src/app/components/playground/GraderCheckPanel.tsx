@@ -34,13 +34,9 @@ export interface GraderCheckPanelProps {
 }
 
 const STATUS_LABELS: Record<Exclude<LabCheckStatus, 'NONE'>, string> = {
-  // COPY-AUDIT: claude-opus
   PASSED: 'Passed',
-  // COPY-AUDIT: claude-opus
   FAILED: 'Failed',
-  // COPY-AUDIT: claude-opus
-  UNCONFIRMED: 'Needs your confirmation',
-  // COPY-AUDIT: claude-opus
+  UNCONFIRMED: 'Needs confirmation',
   OUTDATED: 'Out of date',
 };
 
@@ -66,19 +62,16 @@ export function GraderCheckPanel({
 
   return (
     <section className={configStyles.panel} aria-labelledby="check-title">
-      {/* COPY-AUDIT: claude-opus */}
       <h2 id="check-title" className={configStyles.sectionTitle}>
         Grader check
       </h2>
-      {/* COPY-AUDIT: claude-opus */}
       <p className={configStyles.hint}>
-        Steps run student code in its own container only after their grader passes this check.
+        A step&apos;s submissions stay on hold until its grader passes this check.
       </p>
 
       {checking ? (
         <p className={styles.checkStatus} role="status">
-          {/* COPY-AUDIT: claude-opus */}
-          Checking...
+          Running check...
         </p>
       ) : (
         lab.graderCheck && (
@@ -87,7 +80,6 @@ export function GraderCheckPanel({
       )}
 
       {!lab.hasGrader ? (
-        // COPY-AUDIT: claude-opus
         <p className={configStyles.hint}>Upload a grader zip first.</p>
       ) : problems.length > 0 ? (
         problems.map((problem) => (
@@ -97,15 +89,13 @@ export function GraderCheckPanel({
         ))
       ) : sample === null ? (
         <p className={configStyles.hint}>
-          {/* COPY-AUDIT: claude-opus */}
-          Add a {draft.config.shareSubmission ? 'zip or file ' : ''}sample that expects full marks ({points}) first.
+          Add a {draft.config.shareSubmission ? 'zip or file ' : ''}sample with an expected score of {points} first.
         </p>
       ) : (
         <div className={styles.checkForm}>
           <div className={configStyles.field}>
-            {/* COPY-AUDIT: claude-opus */}
             <label htmlFor="check-sample" className={configStyles.label}>
-              Full-marks sample
+              Full-credit sample
             </label>
             <SearchableSelect
               id="check-sample"
@@ -124,8 +114,7 @@ export function GraderCheckPanel({
             onClick={() => onCheck(sample.id)}
             disabled={checking || starting || blocked}
           >
-            {/* COPY-AUDIT: claude-opus */}
-            {lab.graderCheck ? 'Check again' : 'Run check'}
+            {lab.graderCheck ? 'Re-run check' : 'Run check'}
           </button>
         </div>
       )}
@@ -159,8 +148,7 @@ function CheckResult({
         </AppLink>
       </p>
       {status === 'OUTDATED' && (
-        // COPY-AUDIT: claude-opus
-        <p className={configStyles.hint}>The grader or its settings changed since this check.</p>
+        <p className={configStyles.hint}>The grader, build command, or settings changed since this check.</p>
       )}
       {status === 'FAILED' && (
         <ul className={styles.checkProblems}>
@@ -172,14 +160,12 @@ function CheckResult({
       {(status === 'UNCONFIRMED' || (status === 'PASSED' && check.notCoveredCount > 0)) && (
         <details className={styles.checkFiles} open={status === 'UNCONFIRMED'}>
           <summary>
-            {/* COPY-AUDIT: claude-opus */}
-            {check.notCoveredCount} shared {check.notCoveredCount === 1 ? 'file' : 'files'} the check couldn&apos;t test
+            {check.notCoveredCount} shared {check.notCoveredCount === 1 ? 'file' : 'files'} the check could not test
           </summary>
           <ul>
             {check.notCovered.map((file) => (
               <li key={file}>{file}</li>
             ))}
-            {/* COPY-AUDIT: claude-opus */}
             {more > 0 && <li>and {more} more</li>}
           </ul>
         </details>
@@ -192,16 +178,10 @@ function CheckResult({
             onClick={onConfirm}
             disabled={confirming}
           >
-            {/* COPY-AUDIT: claude-opus */}
-            {confirming ? 'Saving...' : 'My grader never runs these files'}
+            {confirming ? 'Saving...' : 'Confirm grader never runs these files'}
           </button>
-          {/* COPY-AUDIT: claude-opus */}
           <p className={configStyles.hint}>Platform admins can see this confirmation.</p>
         </>
-      )}
-      {status === 'PASSED' && check.confirmedAt && (
-        // COPY-AUDIT: claude-opus
-        <p className={configStyles.hint}>You confirmed that the grader never runs them.</p>
       )}
     </div>
   );

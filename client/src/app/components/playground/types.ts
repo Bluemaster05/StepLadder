@@ -220,9 +220,7 @@ export function labCheckStatus(check: LabGraderCheckDto | null): LabCheckStatus 
 
 /** What a run was, beyond a plain one: "check" (always isolated), "isolated" or nothing. */
 export function runKindLabel(run: Pick<LabRunSummaryDto, 'isCheck' | 'isolated'>): string | null {
-  // COPY-AUDIT: claude-opus
   if (run.isCheck) return 'Grader check';
-  // COPY-AUDIT: claude-opus
   return run.isolated ? 'Isolated' : null;
 }
 
@@ -360,21 +358,18 @@ const SETTING_ROWS: SettingRow[] = [
   { label: 'Docker', value: (s) => (s.allowDocker ? 'Allowed' : 'No') },
   { label: 'Docker images', value: (s) => s.dockerImages ?? '' },
   // Runs from before these settings existed used the defaults
-  // COPY-AUDIT: claude-opus
   {
     label: 'Student memory limit',
     value: (s) => `${s.studentMemoryMb ?? STUDENT_DEFAULTS.studentMemoryMb} MB`,
   },
-  // COPY-AUDIT: claude-opus
   {
     label: 'Student network',
     value: (s) =>
-      (s.studentNetwork ?? STUDENT_DEFAULTS.studentNetwork) === 'GRADER' ? "The grader's network" : 'No network access',
+      (s.studentNetwork ?? STUDENT_DEFAULTS.studentNetwork) === 'GRADER' ? "Grader's network" : 'No network access',
   },
-  // COPY-AUDIT: claude-opus
   {
     label: 'Submitted files',
-    value: (s) => (s.shareSubmission ? 'Shared with the grader' : 'Not shared with the grader'),
+    value: (s) => (s.shareSubmission ? 'Shared with grader (read-only)' : 'Not shared'),
   },
 ];
 

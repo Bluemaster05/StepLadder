@@ -316,9 +316,9 @@ describe.skipIf(!enabled)('GradingPair (Docker)', () => {
 
     it.each([
       ['put', 'submission put missing x', 'No such file'],
-      ['put', 'submission put teachers x', 'is a folder'],
+      ['put', 'submission put teachers x', 'is a directory'],
       ['put', 'echo 1 > f; submission put f /etc/f', 'Could not write'],
-      ['get', 'submission get hello.txt no/such/folder', "can't write"],
+      ['get', 'submission get hello.txt no/such/folder', 'cannot write'],
     ])('says why it could not %s: %s', async (_action, command, message) => {
       const result = await sh(command);
       expect(result.exitCode).toBe(1);
@@ -560,7 +560,7 @@ else: print("no answer")'`,
 
   describe('files the student uploaded', () => {
     const UNCHANGED =
-      /unchanged from the submission. To read uploaded files, turn on Share submission/;
+      /unchanged from the submission. To read uploaded files, enable 'Share submitted files with the grader'/;
 
     it('are refused by submission get, and what the student’s code wrote is not', async () => {
       const { pair } = await startPair({

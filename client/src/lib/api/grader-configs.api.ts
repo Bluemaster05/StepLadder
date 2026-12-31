@@ -67,7 +67,7 @@ export const listCheckConfirmations = prefetchable(async (query: {
   pageSize?: number;
 }): Promise<ApiResponse<CheckConfirmationsDto>> => {
   const { data, error } = await client.GET('/api/grader-configs/check-confirmations', { params: { query } });
-  if (error || !data) return apiFailure(error, 'Could not load grader confirmations');
+  if (error || !data) return apiFailure(error, 'Could not load grader check confirmations');
   return { success: true, data, error: null };
 });
 

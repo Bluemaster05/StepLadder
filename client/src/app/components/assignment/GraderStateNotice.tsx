@@ -19,15 +19,13 @@ export function GraderStateNotice({ state, playgroundHref }: GraderStateNoticePr
     >
       <p className={styles.graderNoticeTitle}>{GRADER_STATE_LABELS[state]}</p>
       <p>
-        {/* COPY-AUDIT: claude-opus */}
         {state === 'SINGLE_CONTAINER'
-          ? 'Student code runs with the grader and can change its own score.'
-          : 'New submissions wait until this grader passes the grader check.'}
+          ? "Student code runs in the grader's container and can read tests or change its own score."
+          : 'New submissions stay on hold until this grader passes the grader check.'}
       </p>
       {playgroundHref && (
         <AppLink href={playgroundHref} className={styles.graderNoticeLink}>
-          {/* COPY-AUDIT: claude-opus */}
-          Open the playground
+          Open playground
         </AppLink>
       )}
     </div>

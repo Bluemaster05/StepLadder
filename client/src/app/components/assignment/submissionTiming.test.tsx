@@ -118,7 +118,7 @@ describe('StepSubmissionArea with a cooldown and a grading delay', () => {
       ],
     });
     expect(screen.getAllByText('Grading on hold').length).toBeGreaterThan(0);
-    expect(screen.getByText(/has not used an attempt/)).toBeTruthy();
+    expect(screen.getByText(/No attempt has been used/)).toBeTruthy();
     expect(screen.queryByText('Queued for grading')).toBeNull();
   });
 

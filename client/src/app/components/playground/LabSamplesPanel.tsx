@@ -87,7 +87,6 @@ export function LabSamplesPanel({
 
       <label className={`${configStyles.checkboxOption} ${styles.isolatedOption}`}>
         <input type="checkbox" checked={isolated} onChange={(e) => onIsolatedChange(e.target.checked)} />
-        {/* COPY-AUDIT: claude-opus */}
         Run student code in its own container
       </label>
 

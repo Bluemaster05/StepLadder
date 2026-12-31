@@ -51,7 +51,7 @@ use the `submission` command.
 | Start a web server | `submission.start("node server.js")`, with **Student network** set to the grader's |
 | Give the student's code a file | `submission.put(from, to)` |
 | Get a file it made | `submission.get(from, to)` |
-| Read the uploaded files yourself | Turn on **Share submission**. Only read them, never run them |
+| Read the uploaded files yourself | Turn on **Share submitted files with the grader**. Only read them, never run them |
 
 [agent-docs/submission.md](../server/agent-docs/submission.md) has every language, servers, objects,
 and all the ways a call can fail. [TestProjects](../TestProjects/README.md) has complete graders in
@@ -59,7 +59,7 @@ Python, TypeScript and Go, and one for a web service.
 
 ## Converting a grader
 
-Submissions to steps marked **Needs conversion** wait, without using an attempt, until the grader
+Submissions to steps marked **Needs grader check** wait, without using an attempt, until the grader
 passes the check. You can still grade them by hand. For each step:
 
 1. Open its grader in the **playground**, and add a sample that should get full marks, one that

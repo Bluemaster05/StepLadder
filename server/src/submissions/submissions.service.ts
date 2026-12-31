@@ -97,8 +97,7 @@ const ALREADY_CLAIMED =
 const UPLOAD_GONE =
   'This submission cannot be re-run because its uploaded file was deleted';
 const GRADER_NOT_CHECKED =
-  // COPY-AUDIT: claude-opus
-  'This submission cannot be re-run until the grader passes the grader check. You can still grade it by hand.';
+  'This submission cannot be re-run until the grader passes the grader check. You can still grade it manually.';
 const GRADING_UNAVAILABLE =
   'Grading is currently unavailable. Please try again later.';
 const NOT_SCHEDULED = 'This submission is no longer held by a grading delay.';

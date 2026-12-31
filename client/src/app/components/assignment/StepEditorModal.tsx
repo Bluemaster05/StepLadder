@@ -459,31 +459,28 @@ export function StepEditorModal({
                             checked={singleContainer}
                             onChange={(e) => setSingleContainer(e.target.checked)}
                           />
-                          {/* COPY-AUDIT: claude-opus */}
                           <span>Run student code in the grader&apos;s container</span>
                         </label>
-                        {/* COPY-AUDIT: claude-opus */}
                         <span className={styles.hint}>
-                          For graders that import student code. Graders that use the submission command need this off.
+                          Required for graders that import student code. Leave off for graders that use the submission
+                          command.
                         </span>
                         {singleContainer && (
                           <div className={styles.graderStateNote} role="note">
-                            {/* COPY-AUDIT: claude-opus */}
-                            Not tamper-resistant: students can change their own scores. Submissions are graded without
-                            the grader check.
+                            Not tamper-resistant. Student code can read tests or change its own score, and submissions
+                            are graded without a grader check.
                           </div>
                         )}
                       </div>
 
                       {!singleContainer && graderState && (graderState !== 'READY' || isGraderChanged) && (
                         <div className={styles.graderStateNote} role="note">
-                          {/* COPY-AUDIT: claude-opus */}
                           {graderState === 'NOT_CHECKED'
-                            ? 'Needs conversion: submissions wait until this grader passes the grader check.'
+                            ? 'Submissions stay on hold until this grader passes the grader check.'
                             : graderState === 'WAITING'
-                              ? 'Submissions on hold: they wait until this grader passes the grader check.'
-                              : 'Saving puts new submissions on hold until this grader passes the grader check.'}{' '}
-                          <Link href={PLAYGROUND_PATH}>Open the playground</Link>
+                              ? 'Submissions are on hold until this grader passes the grader check again.'
+                              : 'Saving puts new submissions on hold until this grader passes the grader check again.'}{' '}
+                          <Link href={PLAYGROUND_PATH}>Open playground</Link>
                         </div>
                       )}
                     </div>
