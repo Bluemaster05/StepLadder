@@ -109,6 +109,14 @@ export class UpdateLabDto {
   @Max(MAX_LAB_POINTS)
   @IsOptionalNotNull()
   totalPoints?: number;
+
+  @ApiPropertyOptional({
+    description:
+      "The lab is for a grader that imports student code: the web app and coding agents run its samples and shells with student code in the grader's container unless asked otherwise",
+  })
+  @IsBoolean()
+  @IsOptionalNotNull()
+  singleContainer?: boolean;
 }
 
 /** Sent as multipart form fields, with the file (for ZIP and FILE samples) as "file". */
@@ -446,6 +454,10 @@ export class LabDto {
   settings!: LabSettingsResponseDto;
   @ApiProperty({ type: String, nullable: true }) buildCommand!: string | null;
   @ApiProperty() totalPoints!: number;
+  @ApiProperty({
+    description: "The lab runs student code in the grader's container",
+  })
+  singleContainer!: boolean;
   @ApiProperty() hasGrader!: boolean;
   @ApiProperty({ type: String, nullable: true })
   graderOriginalName!: string | null;

@@ -7268,6 +7268,8 @@ export interface components {
             settings: components["schemas"]["LabSettingsResponseDto"];
             buildCommand: string | null;
             totalPoints: number;
+            /** @description The lab runs student code in the grader's container */
+            singleContainer: boolean;
             hasGrader: boolean;
             graderOriginalName: string | null;
             sourceConfigId: number | null;
@@ -7386,6 +7388,8 @@ export interface components {
             buildCommand?: string | null;
             /** @description Points handed to the grader */
             totalPoints?: number;
+            /** @description The lab is for a grader that imports student code: the web app and coding agents run its samples and shells with student code in the grader's container unless asked otherwise */
+            singleContainer?: boolean;
         };
         CreateLabSampleDto: {
             /** @example Correct solution */
@@ -7547,7 +7551,7 @@ export interface components {
             points: number;
             /** @description Students who have submitted to it */
             submissionCount: number;
-            /** @description READY: its grader passed the grader check, so each submission runs in a container of its own. NOT_CHECKED: it never passed, so submissions wait. WAITING: the grader, build command or settings changed since it passed, so submissions wait for a new check. */
+            /** @description READY: its grader passed the grader check, so each submission runs in a container of its own. NOT_CHECKED: it never passed, so submissions wait. WAITING: the grader, build command or settings changed since it passed, so submissions wait for a new check. SINGLE_CONTAINER: the teacher chose to run student code in the grader's container, without a check. */
             graderState: components["schemas"]["StepGraderStateEnum"];
         };
         LabStepConfigOptionDto: {
@@ -7599,6 +7603,8 @@ export interface components {
             updateConfig?: boolean;
             /** @description Also set an existing step's points to the lab's. A new step always gets the lab's points. */
             usePoints?: boolean;
+            /** @description Run the step's student code in the grader's container, so the grader can import it. Submissions are then graded without a grader check, and students can change their own scores. Left out, a step that does so keeps doing it until it gets a checked grader. */
+            singleContainer?: boolean;
         };
         SavedLabToStepDto: {
             stepId: number;
@@ -7608,7 +7614,7 @@ export interface components {
             created: boolean;
             configId: number;
             configName: string;
-            /** @description READY: its grader passed the grader check, so each submission runs in a container of its own. NOT_CHECKED: it never passed, so submissions wait. WAITING: the grader, build command or settings changed since it passed, so submissions wait for a new check. */
+            /** @description READY: its grader passed the grader check, so each submission runs in a container of its own. NOT_CHECKED: it never passed, so submissions wait. WAITING: the grader, build command or settings changed since it passed, so submissions wait for a new check. SINGLE_CONTAINER: the teacher chose to run student code in the grader's container, without a check. */
             graderState: components["schemas"]["StepGraderStateEnum"];
         };
         /** @enum {string} */

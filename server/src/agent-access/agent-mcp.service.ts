@@ -199,7 +199,7 @@ const isolatedSchema = z
   .boolean()
   .optional()
   .describe(
-    "Run the student's code in a container of its own, as graders must be written for (default true)",
+    "Run the student's code in a container of its own, as graders must be written for. Default true, unless the teacher set the lab to run it in the grader's container (singleContainer in get_lab)",
   );
 
 const stageSchema = z.enum(['SETUP', 'BUILD', 'WORKSPACE', 'RUN']);
@@ -629,7 +629,7 @@ export class AgentMcpService {
             user,
             {
               sampleIds,
-              isolated: isolated ?? true,
+              isolated: isolated ?? (await this.isIsolated(user, labId)),
             },
             agent.tokenName,
           );
@@ -937,7 +937,7 @@ export class AgentMcpService {
             stage ? SandboxStageEnum[stage] : SandboxStageEnum.WORKSPACE,
             {
               agentName: agent.tokenName,
-              isolated: isolated ?? true,
+              isolated: isolated ?? (await this.isIsolated(user, labId)),
             },
           );
           return this.waitForShell(user, session.id, waitSeconds ?? 120, extra);
@@ -1083,6 +1083,11 @@ export class AgentMcpService {
 
   // ---------------- helpers ----------------
 
+  /** Whether the lab keeps student code in its own container, for calls that don't say. */
+  private async isIsolated(user: JwtPayload, labId: number): Promise<boolean> {
+    return !(await this.labs.findOne(labId, user)).singleContainer;
+  }
+
   /** A lab for an agent: what it needs to work on it, without the web page's extras. */
   private labView(lab: LabDto) {
     return {
@@ -1094,6 +1099,7 @@ export class AgentMcpService {
       graderFile: lab.graderOriginalName,
       buildCommand: lab.buildCommand,
       settings: lab.settings,
+      singleContainer: lab.singleContainer,
       startedFromConfig: lab.sourceConfigName,
       graderCheck: lab.graderCheck,
       samples: lab.samples.map((sample) => ({

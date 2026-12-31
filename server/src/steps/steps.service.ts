@@ -656,9 +656,11 @@ export class StepsService {
         ? (step.singleContainer ?? singleContainerChoice(user))
         : null;
     }
-    // A checked grader reaches the submission through the second container
     if (graderCheck) {
-      wrap(step).assign({ graderCheck, singleContainer: null });
+      wrap(step).assign({ graderCheck });
+      // A checked grader reaches the submission through the second container, so unless the
+      // teacher asked for one container just now, the step stops using it
+      if (!single_container) step.singleContainer = null;
     }
 
     await this.em.flush();

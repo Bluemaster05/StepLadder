@@ -104,12 +104,14 @@ container** in the step editor (`single_container` on `/api/steps`).
 - Submissions are graded without the grader check, and ones on hold start within a minute.
 - `submission` and its imports don't work there. The files are in the student folder, as before isolation.
 - The step shows **Not tamper-resistant** to its teacher and TAs, and its runs say **Isolated: No**.
-- Saving a checked grader to the step from the playground turns it off. Turning it off by hand puts new
+- **Save config and grader to a step** in the playground can turn it on too. Unless you tick it there,
+  saving a checked grader to the step turns it off. Turning it off by hand puts new
   submissions on hold unless the grader has a current check.
 - Course exports don't carry it, so an imported step needs a check or the teacher's choice again.
 
 Playground runs and shells also keep student code in its own container, unless you untick **Run
-student code in its own container** to compare with an old grader. A grading run's page says whether it was isolated. Terminals open in
+student code in its own container**. The lab remembers that (`Lab.singleContainer`), its coding agents'
+runs follow it, and saving the lab to a step suggests the same for the step. A grading run's page says whether it was isolated. Terminals open in
 the grader's container.
 
 ## The `submission` command

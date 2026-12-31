@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { AppLink } from '@/app/components/app-link';
 import { RunStatusPill } from '@/app/components/grading-runs/RunStatusPill';
 import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
@@ -23,9 +23,8 @@ export interface LabSamplesPanelProps {
   runHref: (runId: number) => string;
   /** Runs the given samples, or all of them. Saves unsaved settings first. */
   onRun: (sampleIds?: number[]) => void;
-  /** Runs keep student code in its own container. */
-  isolated: boolean;
-  onIsolatedChange: (isolated: boolean) => void;
+  /** The choice between two containers and one (IsolatedOption). */
+  isolatedOption: ReactNode;
   /** A run request is on its way. */
   starting: boolean;
   onAddSample: () => void;
@@ -46,8 +45,7 @@ export function LabSamplesPanel({
   hasGrader,
   runHref,
   onRun,
-  isolated,
-  onIsolatedChange,
+  isolatedOption,
   starting,
   onAddSample,
   onDeleteSample,
@@ -85,10 +83,7 @@ export function LabSamplesPanel({
         </div>
       </div>
 
-      <label className={`${configStyles.checkboxOption} ${styles.isolatedOption}`}>
-        <input type="checkbox" checked={isolated} onChange={(e) => onIsolatedChange(e.target.checked)} />
-        Run student code in its own container
-      </label>
+      {isolatedOption}
 
       {samples.length === 0 ? (
         <p className={configStyles.hint}>Add sample submissions to test your grader.</p>

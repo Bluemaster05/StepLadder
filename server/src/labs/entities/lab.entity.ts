@@ -60,6 +60,14 @@ export class Lab {
   @ManyToOne(() => GraderConfig, { nullable: true, deleteRule: 'set null' })
   sourceConfig?: Rel<GraderConfig> | null;
 
+  /**
+   * Its runs and shells put student code in the grader's container, and saving it to a step
+   * offers that for the step too (Step.singleContainer). Settings only isolated runs use are
+   * kept for when it is turned off.
+   */
+  @Property({ type: 'boolean', default: false })
+  singleContainer: boolean & Opt = false;
+
   /** The latest finished grader check. It only counts while its fingerprint still fits. */
   @Property({ type: 'json', nullable: true })
   graderCheck?: GraderCheck | null;

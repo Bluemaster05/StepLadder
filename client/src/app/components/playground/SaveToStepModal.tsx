@@ -60,6 +60,10 @@ export interface SaveToStepForm {
   updateConfig: boolean;
   onUpdateConfigChange: (value: boolean) => void;
 
+  /** The step will run student code in the grader's container. */
+  singleContainer: boolean;
+  onSingleContainerChange: (value: boolean) => void;
+
   canSubmit: boolean;
   onSubmit: () => void;
   saving: boolean;
@@ -287,6 +291,18 @@ export function SaveToStepModal({ isOpen, onClose, form, assignmentHref }: SaveT
                 </div>
               </fieldset>
 
+              <fieldset className={`${configStyles.fieldset} ${styles.saveToStepSection}`}>
+                <legend className={styles.saveToStepLegend}>3. Student code</legend>
+                <label className={configStyles.checkboxOption}>
+                  <input
+                    type="checkbox"
+                    checked={form.singleContainer}
+                    onChange={(e) => form.onSingleContainerChange(e.target.checked)}
+                  />
+                  Run student code in the grader&apos;s container
+                </label>
+              </fieldset>
+
               <CheckOutcome form={form} />
 
               {form.error && (
@@ -315,8 +331,8 @@ export function SaveToStepModal({ isOpen, onClose, form, assignmentHref }: SaveT
 function CheckOutcome({ form }: { form: SaveToStepForm }) {
   if (form.targetMode === 'existing' && !form.step) return null;
   const keepsSettings = form.configMode === 'new' || form.updateConfig || form.config?.differences.length === 0;
-  if (form.hasPassedCheck && keepsSettings) return null;
-  const isSingleContainer = form.targetMode === 'existing' && form.step?.graderState === 'SINGLE_CONTAINER';
+  const isSingleContainer = form.singleContainer;
+  if (!isSingleContainer && form.hasPassedCheck && keepsSettings) return null;
   return (
     <div
       className={`${configStyles.callout} ${configStyles.calloutWarning} ${styles.saveToStepCallout}`}

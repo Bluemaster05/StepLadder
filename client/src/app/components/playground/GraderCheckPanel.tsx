@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { AppLink } from '@/app/components/app-link';
 import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
 import { isolationProblems, type GraderLimitsDto } from '@/app/components/grader-configs/types';
@@ -31,6 +31,10 @@ export interface GraderCheckPanelProps {
   onConfirm: () => void;
   confirming: boolean;
   runHref: (runId: number) => string;
+  /** Off when the lab runs student code in the grader's container, which needs no check. */
+  isolated: boolean;
+  /** Changes `isolated` (IsolatedOption). */
+  isolatedOption: ReactNode;
 }
 
 const STATUS_LABELS: Record<Exclude<LabCheckStatus, 'NONE'>, string> = {
@@ -52,6 +56,8 @@ export function GraderCheckPanel({
   onConfirm,
   confirming,
   runHref,
+  isolated,
+  isolatedOption,
 }: GraderCheckPanelProps) {
   // UI-only: the sample picked for the next check
   const [pickedId, setPickedId] = useState<number | null>(null);
@@ -59,6 +65,22 @@ export function GraderCheckPanel({
   const sample = samples.find((s) => s.id === pickedId) ?? samples[0] ?? null;
   const problems = isolationProblems(draft.config, limits);
   const points = formatScore(Number(draft.totalPoints) || 0);
+
+  // A check that was started before the switch still shows its progress
+  if (!isolated && !checking) {
+    return (
+      <section className={configStyles.panel} aria-labelledby="check-title">
+        <h2 id="check-title" className={configStyles.sectionTitle}>
+          Grader check
+        </h2>
+        {isolatedOption}
+        <div className={`${configStyles.callout} ${configStyles.calloutWarning} ${configStyles.calloutInPanel}`} role="note">
+          <span className={configStyles.calloutTitle}>Not tamper-resistant</span>
+          Steps saved this way do not require a grader check, but student code can read tests or change its own score.
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className={configStyles.panel} aria-labelledby="check-title">
@@ -68,6 +90,8 @@ export function GraderCheckPanel({
       <p className={configStyles.hint}>
         A step&apos;s submissions stay on hold until its grader passes this check.
       </p>
+
+      {isolatedOption}
 
       {checking ? (
         <p className={styles.checkStatus} role="status">

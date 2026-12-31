@@ -660,6 +660,38 @@ describe('Saving a lab to a step (e2e)', () => {
       expect((await stepRow(stepId)).singleContainer).toBeNull();
     });
 
+    it('runs the step in one container when asked, with or without a check', async () => {
+      const lab = await labWithGrader();
+      const { stepId, configId, graderState } = await save(lab.id, {
+        singleContainer: true,
+      });
+      expect(graderState).toBe('SINGLE_CONTAINER');
+      expect((await stepRow(stepId)).singleContainer).toMatchObject({
+        userId: expect.any(Number) as number,
+      });
+
+      const target = {
+        target: 'existing',
+        stepId,
+        config: 'existing',
+        configId,
+      };
+      await passCheck(lab.id);
+      const again = await save(lab.id, { ...target, singleContainer: true });
+      expect(again.graderState).toBe('SINGLE_CONTAINER');
+      // The check came along, so turning one container off leaves nothing waiting
+      const off = await teacher
+        .patch(`/api/steps/${stepId}`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .send({ single_container: false })
+        .expect(200);
+      expect(off.body).toMatchObject({ graderState: 'READY' });
+
+      await save(lab.id, { ...target, singleContainer: true });
+      const back = await save(lab.id, { ...target, singleContainer: false });
+      expect(back.graderState).toBe('READY');
+    });
+
     it('says which steps a change to the config would hold', async () => {
       const lab = await labWithGrader();
       const unchecked = await save(lab.id);

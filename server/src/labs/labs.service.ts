@@ -204,6 +204,9 @@ export class LabsService {
       lab.buildCommand = dto.buildCommand?.trim() || null;
     }
     if (dto.totalPoints !== undefined) lab.totalPoints = dto.totalPoints;
+    if (dto.singleContainer !== undefined) {
+      lab.singleContainer = dto.singleContainer;
+    }
     // A settings-only change must still move updatedAt, which onUpdate misses for json
     lab.updatedAt = new Date();
     await this.em.flush();
@@ -833,6 +836,7 @@ export class LabsService {
       settings: pickGraderSettings(lab.settings),
       buildCommand: lab.buildCommand ?? null,
       totalPoints: lab.totalPoints,
+      singleContainer: lab.singleContainer,
       hasGrader: !!lab.graderFileName,
       graderOriginalName: lab.graderOriginalName ?? null,
       sourceConfigId: source?.id ?? null,

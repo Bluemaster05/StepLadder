@@ -8,6 +8,7 @@ export * from './SaveToStepModal';
 export * from './CheckpointBrowser';
 export * from './LabShellPanel';
 export * from './ShellTerminalView';
+export * from './IsolatedOption';
 export * from './LabConfigView';
 export * from './GraderCheckPanel';
 export * from './LabRunnerView';

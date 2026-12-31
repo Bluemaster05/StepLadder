@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { GraderConfigFields } from '@/app/components/grader-configs/GraderConfigFields';
 import { ContractPreview } from '@/app/components/grader-configs/GraderConfigParts';
 import type {
@@ -39,6 +39,10 @@ export interface LabConfigViewProps {
   onConfirmCheck: () => void;
   confirmingCheck: boolean;
   runHref: (runId: number) => string;
+  /** Whether the lab keeps student code in its own container. */
+  isolated: boolean;
+  /** Changes `isolated` (IsolatedOption). */
+  isolatedOption: ReactNode;
 
   /** Save the settings as a new config. */
   onSaveAsConfig: (name: string) => void;
@@ -201,6 +205,8 @@ export function LabConfigView(props: LabConfigViewProps) {
             onConfirm={props.onConfirmCheck}
             confirming={props.confirmingCheck}
             runHref={props.runHref}
+            isolated={props.isolated}
+            isolatedOption={props.isolatedOption}
           />
 
           <section className={configStyles.panel} aria-labelledby="save-config-title">
