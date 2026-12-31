@@ -3,15 +3,15 @@ import type { StepResponseDto } from "@/lib/api/steps.api";
 import type {
   GraderQueueItemDto,
   GraderQueueLatestDto,
-  GraderQueueStudentStepDto,
+  GraderQueueStudentDto,
   GraderQueueTotalsDto,
+  GraderStudentWorkDto,
 } from "@/lib/api/grader-queue.api";
-import type { SaveGradeOverride } from "@/app/components/grade-override";
-import type { SaveAttemptOverride } from "@/app/components/student-override";
 import type { GradingTimeline } from "@/app/components/grading-status/types";
 import { formatUserName } from "@/lib/userName";
 
-export type GraderFilterTab = "needs-grading" | "graded";
+/** The grader's three lists */
+export type GraderView = "needs-grading" | "students" | "graded";
 export type GraderSortOption = "recent" | "waiting" | "step" | "assignment";
 
 export interface GradeDraft {
@@ -19,15 +19,11 @@ export interface GradeDraft {
   feedback: string;
 }
 
-/** The open row's step and attempts, loaded when it is opened. */
+/** A step's settings and the student's attempts on it, loaded when its card is opened. */
 export interface GraderDetail {
   step: StepResponseDto;
   /** Newest first */
   attempts: SubmissionResponseDto[];
-  /** Every step of the assignment, with this student's work on each */
-  studentSteps: GraderQueueStudentStepDto[];
-  /** Only the course's teacher can */
-  canOverrideGrade: boolean;
 }
 
 export interface GraderFilterOption {
@@ -35,28 +31,33 @@ export interface GraderFilterOption {
   title: string;
 }
 
-/** The grader's list, the row that is open, and what can be done to it. */
-export interface GraderQueue {
-  /** Only work graded by hand, with new submissions added as they come in */
-  live: boolean;
-  onLiveChange: (live: boolean) => void;
-  /** When live mode last refreshed the list; null when it is off */
-  liveUpdatedAt: number | null;
+export interface GraderAssignmentOption extends GraderFilterOption {
+  courseId: number;
+}
 
-  filterTab: GraderFilterTab;
-  onFilterTabChange: (tab: GraderFilterTab) => void;
-  sortBy: GraderSortOption;
-  onSortByChange: (sort: GraderSortOption) => void;
+/** What the lists are narrowed to. The search and filters are the same for all three. */
+export interface GraderFilters {
   search: string;
   onSearchChange: (search: string) => void;
+  courseFilter: number | null;
+  onCourseFilterChange: (courseId: number | null) => void;
   assignmentFilter: number | null;
   onAssignmentFilterChange: (assignmentId: number | null) => void;
   stepFilter: number | null;
   onStepFilterChange: (stepId: number | null) => void;
   /** Steps of the one assignment being shown; empty until there is just one */
   stepOptions: GraderFilterOption[];
+}
 
-  /** The rows loaded so far that belong in this tab */
+/** Submissions, one row per student and step: the ones waiting for a grade, or the graded ones. */
+export interface GraderSubmissionList {
+  /** Only work graded by hand, with new submissions added as they come in */
+  live: boolean;
+  onLiveChange: (live: boolean) => void;
+  sortBy: GraderSortOption;
+  onSortByChange: (sort: GraderSortOption) => void;
+
+  /** The rows loaded so far that belong in this view */
   rows: GraderQueueItemDto[];
   /** Rows matching the search and filters, loaded or not */
   totals: GraderQueueTotalsDto;
@@ -66,18 +67,24 @@ export interface GraderQueue {
   hasMore: boolean;
   loadingMore: boolean;
   onLoadMore: () => void;
+  onOpen: (item: GraderQueueItemDto) => void;
+}
 
-  selected: GraderQueueItemDto | null;
-  /** -1 when the open row isn't in the list, e.g. another step opened from the student's steps */
-  selectedIndex: number;
-  onSelect: (index: number) => void;
-  onOpenStep: (item: GraderQueueItemDto) => void;
-  /** Null while it loads */
-  detail: GraderDetail | null;
-  detailError: string | null;
-  /** Whose grade was just saved, for a moment */
-  justGradedName: string | null;
+/** One page of students. */
+export interface GraderStudentList {
+  rows: GraderQueueStudentDto[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  loading: boolean;
+  error: string | null;
+  onRetry: () => void;
+  onPageChange: (page: number) => void;
+}
 
+/** Grading any of the open student's steps. Attempts are found by submission id. */
+export interface GraderActions {
   gradeDrafts: Record<number, GradeDraft>;
   savingSubIds: Set<number>;
   saveErrors: Record<number, string>;
@@ -86,12 +93,55 @@ export interface GraderQueue {
   regradingSubIds: Set<number>;
   regradeErrors: Record<number, string>;
   onDraftChange: (subId: number, field: "grade" | "feedback", value: string) => void;
-  onSaveGrade: (subId: number) => void;
+  onSaveGrade: (item: GraderQueueItemDto) => void;
   onRegrade: (subId: number) => void;
-  /** Sets the open row's step grade; null goes back to the earned one. */
-  onOverrideGrade: SaveGradeOverride;
-  /** Grants extra attempts on the open row's step; null removes the override. */
-  onOverrideAttempts: SaveAttemptOverride;
+  /** Sets the step's grade; null goes back to the earned one. Resolves to what went wrong, or null. */
+  onOverrideGrade: (item: GraderQueueItemDto, grade: number | null) => Promise<string | null>;
+  /** Grants extra attempts on the step; null removes them. */
+  onOverrideAttempts: (item: GraderQueueItemDto, extraAttempts: number | null) => Promise<string | null>;
+}
+
+/** The step to bring into view. A new object each time, so the same step can be shown again. */
+export interface GraderFocus {
+  stepId: number;
+}
+
+/** The open student: their work on every step, and where they are in the list they came from. */
+export interface GraderStudentPage {
+  /** Null while it loads */
+  work: GraderStudentWorkDto | null;
+  error: string | null;
+  onRetry: () => void;
+
+  expandedStepIds: Set<number>;
+  onToggleStep: (stepId: number) => void;
+  focus: GraderFocus | null;
+  /** By solution id; left out while they load */
+  details: Record<number, GraderDetail>;
+  detailErrors: Record<number, string>;
+  onLoadDetail: (solutionId: number) => void;
+
+  /** "3 of 32"; null when the student isn't in the list */
+  position: string | null;
+  onPrevious: (() => void) | null;
+  onNext: (() => void) | null;
+  onClose: () => void;
+  /** Saving a grade moves on to the next submission in the list */
+  advancesOnSave: boolean;
+  actions: GraderActions;
+}
+
+export interface GraderQueue {
+  view: GraderView;
+  onViewChange: (view: GraderView) => void;
+  filters: GraderFilters;
+  submissions: GraderSubmissionList;
+  /** Autograding being followed, by submission id */
+  gradingTimelines: Record<number, GradingTimeline>;
+  students: GraderStudentList;
+  onOpenStudent: (student: GraderQueueStudentDto) => void;
+  /** Null while a list is shown */
+  student: GraderStudentPage | null;
 }
 
 export function isSubmissionGraded(submission: { grade?: number | null }): boolean {

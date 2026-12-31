@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { EntityManager } from '@mikro-orm/postgresql';
+import { pageOf } from '../common/dto/page.dto';
 import { containing } from '../common/functions/containing';
 import { JwtPayload } from '../common/types/JwtPayload.interface';
 import { CourseMembershipRole } from '../courses/enums/course-membership-role.enum';
@@ -15,12 +16,17 @@ import {
   GraderQueueScopeQueryDto,
   GraderQueueSortEnum,
   GraderQueueStateEnum,
+  GraderQueueStudentsQueryDto,
+  GraderQueueStudentWorkQueryDto,
 } from './dto/grader-queue-query.dto';
 import {
   GraderQueueCountsDto,
   GraderQueueDetailDto,
   GraderQueueItemDto,
   GraderQueueResponseDto,
+  GraderQueueStudentAssignmentDto,
+  GraderQueueStudentsResponseDto,
+  GraderQueueStudentWorkDto,
   GraderQueueTotalsDto,
 } from './dto/grader-queue.dto';
 import { decodeCursor, encodeCursor, SORT_KEYS } from './queueCursor';
@@ -88,6 +94,12 @@ const IS_STUDENT_AUTHOR = isAuthorIn(
   ` and m."role" = '${CourseMembershipRole.STUDENT}'`,
 );
 
+// What students can see: a published step (st) of a published assignment (a)
+const IS_PUBLISHED = `(a."visable_to_students" and not st."is_draft")`;
+
+// The app's order for people: by last name, or first name for accounts without one
+const LAST_NAME_FIRST = `lower(coalesce(nullif(u."last_name", ''), u."first_name")), lower(u."first_name")`;
+
 // The tables each sort's keys come from, besides the ones in WORK_FROM
 const TITLE_JOINS = `
   join "step" st on st."id" = v."step_id"
@@ -130,6 +142,37 @@ interface ItemRow {
   grading_started_at: Timestamp | null;
   grading_finished_at: Timestamp | null;
   is_staff_submission: boolean;
+}
+
+interface StudentRow {
+  course_id: number;
+  course_title: string;
+  student_id: number;
+  student_name: string;
+  student_email: string;
+  needs_grading: number;
+  graded: number;
+  steps: number;
+  oldest_waiting_at: Timestamp | null;
+}
+
+interface StudentStepRow {
+  id: number;
+  order: number;
+  title: string | null;
+  points: number;
+  is_published: boolean;
+  assignment_id: number;
+  assignment_title: string;
+}
+
+interface PersonRow {
+  course_title: string;
+  archived_at: Timestamp | null;
+  student_name: string;
+  student_email: string;
+  /** Null for the course's teacher */
+  role: CourseMembershipRole | null;
 }
 
 interface SqlWhere {
@@ -304,10 +347,6 @@ export class GraderQueueService {
 
     const page = rows.slice(0, limit);
     const last = page[page.length - 1];
-    const first =
-      query.openFirst && page.length > 0
-        ? await this.detail(user, page[0].solution_id)
-        : null;
     return {
       items: page.map(toItem),
       nextCursor:
@@ -318,7 +357,6 @@ export class GraderQueueService {
             )
           : null,
       totals: totals[0],
-      ...(query.openFirst && { first }),
     };
   }
 
@@ -343,7 +381,156 @@ export class GraderQueueService {
     };
   }
 
-  /** One row with every attempt, and the student's other steps in the assignment. */
+  /** The students of the scope's courses, with their counts over the scope's steps. */
+  async students(
+    user: JwtPayload,
+    query: GraderQueueStudentsQueryDto,
+  ): Promise<GraderQueueStudentsResponseDto> {
+    const { visible } = this.scope(user, { ...query, search: undefined });
+    const clauses = [
+      'm."course_id" in (select "course_id" from "visible")',
+      'm."role" = ?',
+    ];
+    const params: unknown[] = [...visible.params, CourseMembershipRole.STUDENT];
+    const search = query.search?.trim();
+    if (search) {
+      clauses.push(`(u."email" ilike ? or ${STUDENT_NAME} ilike ?)`);
+      params.push(containing(search), containing(search));
+    }
+    const from = `from "course_membership" m
+      join "course" c on c."id" = m."course_id"
+      join "user" u on u."id" = m."user_id"
+      where ${clauses.join(' and ')}`;
+
+    const [{ total }] = await this.em.execute<{ total: number }[]>(
+      `${visible.sql} select count(*)::int as "total" ${from}`,
+      params,
+    );
+    const { info, offset } = pageOf(query, total);
+    const rows = await this.em.execute<StudentRow[]>(
+      `${visible.sql}, "waiting" as materialized (
+        select distinct v."course_id" ${WORK_FROM}
+        where l."grade" is null and ${IS_CURRENT_AUTHOR}
+      ), "page" as materialized (
+        select c."id" as "course_id", c."title" as "course_title", u."id" as "student_id",
+          ${STUDENT_NAME} as "student_name", u."email" as "student_email",
+          row_number() over (
+            order by c."id" in (select "course_id" from "waiting") desc, c."title", c."id", ${LAST_NAME_FIRST}, u."id"
+          ) as "place"
+        ${from} order by "place" limit ? offset ?
+      ), "work" as (
+        select v."course_id", sol."user_id",
+          count(*) filter (where l."grade" is null)::int as "needs_grading",
+          count(*) filter (where l."grade" is not null)::int as "graded",
+          count(*) filter (where not ${IS_PUBLISHED})::int as "unpublished",
+          min(l."created_at") filter (where l."grade" is null) as "oldest_waiting_at"
+        ${WORK_FROM}
+        join "step" st on st."id" = v."step_id"
+        join "assignment" a on a."id" = v."assignment_id"
+        where (v."course_id", sol."user_id") in (select "course_id", "student_id" from "page")
+        group by v."course_id", sol."user_id"
+      ), "published" as (
+        select v."course_id", count(*)::int as "steps" from "visible" v
+        join "step" st on st."id" = v."step_id"
+        join "assignment" a on a."id" = v."assignment_id"
+        where ${IS_PUBLISHED} group by v."course_id"
+      )
+      select p.*, coalesce(w."needs_grading", 0) as "needs_grading",
+        coalesce(w."graded", 0) as "graded", w."oldest_waiting_at",
+        coalesce(pub."steps", 0) + coalesce(w."unpublished", 0) as "steps"
+      from "page" p
+      left join "work" w on w."course_id" = p."course_id" and w."user_id" = p."student_id"
+      left join "published" pub on pub."course_id" = p."course_id"
+      order by p."place"`,
+      [...params, info.pageSize, offset],
+    );
+    return {
+      ...info,
+      items: rows.map((row) => ({
+        courseId: row.course_id,
+        courseTitle: row.course_title,
+        studentId: row.student_id,
+        studentName: row.student_name,
+        studentEmail: row.student_email,
+        needsGrading: row.needs_grading,
+        graded: row.graded,
+        steps: row.steps,
+        oldestWaitingAt: row.oldest_waiting_at && toIso(row.oldest_waiting_at),
+      })),
+    };
+  }
+
+  /** Every step of a course with one person's work on it. Attempts load a step at a time. */
+  async studentWork(
+    user: JwtPayload,
+    studentId: number,
+    { courseId, assignmentId }: GraderQueueStudentWorkQueryDto,
+  ): Promise<GraderQueueStudentWorkDto> {
+    const access = this.accessWhere(user);
+    const [person] = await this.em.execute<PersonRow[]>(
+      `select c."title" as "course_title", c."archived_at", ${STUDENT_NAME} as "student_name",
+        u."email" as "student_email", m."role"
+      from "course" c
+      join "user" u on u."id" = ?
+      left join "course_membership" m on m."course_id" = c."id" and m."user_id" = u."id"
+      where c."id" = ? and ${access.sql} and (m."id" is not null or c."teacher_id" = u."id")`,
+      [studentId, courseId, ...access.params],
+    );
+    if (!person) {
+      throw new NotFoundException('Student not found');
+    }
+
+    const inAssignment = assignmentId ? ' and a."id" = ?' : '';
+    const scopeParams = assignmentId ? [courseId, assignmentId] : [courseId];
+    const [steps, rows] = await Promise.all([
+      this.em.execute<StudentStepRow[]>(
+        `select st."id", st."order", st."title", st."points", ${IS_PUBLISHED} as "is_published",
+          a."id" as "assignment_id", a."title" as "assignment_title"
+        from "step" st join "assignment" a on a."id" = st."assignment_id"
+        where a."course_id" = ?${inAssignment}
+        order by a."due_date" asc nulls last, a."id", st."order", st."id"`,
+        scopeParams,
+      ),
+      this.em.execute<ItemRow[]>(
+        `select ${ITEM_COLUMNS} ${QUEUE_FROM}
+        where c."id" = ?${inAssignment} and u."id" = ?`,
+        [...scopeParams, studentId],
+      ),
+    ]);
+
+    const itemByStep = new Map(rows.map((row) => [row.step_id, toItem(row)]));
+    const assignments = new Map<number, GraderQueueStudentAssignmentDto>();
+    for (const step of steps) {
+      const item = itemByStep.get(step.id) ?? null;
+      if (!item && !step.is_published) continue;
+      const assignment = assignments.get(step.assignment_id) ?? {
+        assignmentId: step.assignment_id,
+        assignmentTitle: step.assignment_title,
+        steps: [],
+      };
+      assignments.set(step.assignment_id, assignment);
+      assignment.steps.push({
+        stepId: step.id,
+        stepOrder: step.order,
+        stepTitle: step.title,
+        stepPoints: step.points,
+        item,
+      });
+    }
+
+    return {
+      courseId,
+      courseTitle: person.course_title,
+      studentId,
+      studentName: person.student_name,
+      studentEmail: person.student_email,
+      isStaff: person.role !== CourseMembershipRole.STUDENT,
+      canOverrideGrade: hasRole(user, Role.TEACHER) && !person.archived_at,
+      assignments: [...assignments.values()],
+    };
+  }
+
+  /** One row with every attempt. */
   async detail(
     user: JwtPayload,
     solutionId: number,
@@ -357,7 +544,7 @@ export class GraderQueueService {
       throw new NotFoundException('Submission not found');
     }
 
-    const [attempts, otherRows, steps, step] = await Promise.all([
+    const [attempts, step] = await Promise.all([
       this.em.fork().find(
         Submission,
         { solution: solutionId },
@@ -366,29 +553,14 @@ export class GraderQueueService {
           orderBy: { createdAt: 'desc', id: 'desc' },
         },
       ),
-      this.em.execute<ItemRow[]>(
-        `select ${ITEM_COLUMNS} ${QUEUE_FROM} where a."id" = ? and u."id" = ?`,
-        [row.assignment_id, row.student_id],
-      ),
-      this.em.execute<{ id: number; order: number; title: string | null }[]>(
-        `select "id", "order", "title" from "step" where "assignment_id" = ? order by "order", "id"`,
-        [row.assignment_id],
-      ),
       this.stepsService.findOneForUser(row.step_id, user),
     ]);
-    const itemByStep = new Map(otherRows.map((r) => [r.step_id, toItem(r)]));
 
     return {
       item: toItem(row),
       canOverrideGrade: hasRole(user, Role.TEACHER) && !row.course_archived_at,
       step,
       attempts: attempts.map(withGraderSummary),
-      studentSteps: steps.map((s) => ({
-        stepId: s.id,
-        stepOrder: s.order,
-        stepTitle: s.title,
-        item: itemByStep.get(s.id) ?? null,
-      })),
     };
   }
 }

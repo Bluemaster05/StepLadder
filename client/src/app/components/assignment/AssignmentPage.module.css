@@ -676,6 +676,14 @@ a.resourceName:hover {
   cursor: not-allowed;
 }
 
+.stepHeaderOnly {
+  cursor: default;
+}
+
+.stepCard:has(> .stepHeaderOnly):hover {
+  border-color: var(--border);
+}
+
 .stepCardExpanded .stepHeader {
   background: var(--inset);
 }

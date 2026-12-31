@@ -23,7 +23,8 @@ import { useGradingStatusPolling } from './useGradingStatusPolling';
 
 const SAVE_ERROR_MESSAGE = "Couldn't save this grade. Try again.";
 const REGRADE_ERROR_MESSAGE = 'Failed to re-run grading.';
-const SAVED_NOTICE_MS = 3000;
+/** How long a list loaded meanwhile may not have a saved grade yet */
+const SETTLE_MS = 3000;
 
 function withId(set: Set<number>, id: number): Set<number> {
   return new Set(set).add(id);
@@ -145,13 +146,14 @@ export function useSubmissionGrading(rows: GraderQueueItemDto[]) {
   );
 
   const handleSaveGrade = useCallback(
-    async (subId: number) => {
+    /** Whether it was saved */
+    async (subId: number): Promise<boolean> => {
       const draft = gradeDrafts[subId];
       const sub = submissions.find((s) => s.id === subId);
       // The grading panel only enables saving with a score in range
-      if (!draft || !sub || draft.grade.trim() === '') return;
+      if (!draft || !sub || draft.grade.trim() === '') return false;
       const grade = Number(draft.grade);
-      if (Number.isNaN(grade)) return;
+      if (Number.isNaN(grade)) return false;
       const feedbackHtml = feedbackToSave(sub, draft.feedback);
 
       setSaveErrors((prev) => withoutKey(prev, subId));
@@ -179,15 +181,16 @@ export function useSubmissionGrading(rows: GraderQueueItemDto[]) {
           setSubmissions((prev) => prev.map((s) => (s.id === subId ? updated : s)));
           setLatestUpdates((prev) => ({ ...prev, [subId]: latestFromSubmission(updated) }));
           setSaveSuccessIds((prev) => withId(prev, subId));
-          setTimeout(() => setSaveSuccessIds((prev) => withoutId(prev, subId)), SAVED_NOTICE_MS);
-        } else {
-          setSaveErrors((prev) => ({ ...prev, [subId]: res.error?.message || SAVE_ERROR_MESSAGE }));
+          setTimeout(() => setSaveSuccessIds((prev) => withoutId(prev, subId)), SETTLE_MS);
+          return true;
         }
+        setSaveErrors((prev) => ({ ...prev, [subId]: res.error?.message || SAVE_ERROR_MESSAGE }));
       } catch (err: unknown) {
         setSaveErrors((prev) => ({ ...prev, [subId]: errorMessage(err, SAVE_ERROR_MESSAGE) }));
       } finally {
         setSavingSubIds((prev) => withoutId(prev, subId));
       }
+      return false;
     },
     [gradeDrafts, submissions]
   );

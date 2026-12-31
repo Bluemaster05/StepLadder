@@ -6,11 +6,15 @@ import { type JwtPayload } from '../common/types/JwtPayload.interface';
 import {
   GraderQueueQueryDto,
   GraderQueueScopeQueryDto,
+  GraderQueueStudentsQueryDto,
+  GraderQueueStudentWorkQueryDto,
 } from './dto/grader-queue-query.dto';
 import {
   GraderQueueCountsDto,
   GraderQueueDetailDto,
   GraderQueueResponseDto,
+  GraderQueueStudentsResponseDto,
+  GraderQueueStudentWorkDto,
 } from './dto/grader-queue.dto';
 import { GraderQueueService } from './grader-queue.service';
 
@@ -44,6 +48,34 @@ export class GraderQueueController {
     @Query() query: GraderQueueScopeQueryDto,
   ): Promise<GraderQueueCountsDto> {
     return this.graderQueueService.counts(user, query);
+  }
+
+  @Get('students')
+  @ApiOperation({
+    summary: 'Students with how much of their work needs grading',
+    description:
+      'One row per student and course, in courses the user teaches or TAs.',
+  })
+  @ApiResponse({ status: 200, type: GraderQueueStudentsResponseDto })
+  @ApiResponse({ status: 400, type: ErrorResponseDto })
+  students(
+    @CurrentUser() user: JwtPayload,
+    @Query() query: GraderQueueStudentsQueryDto,
+  ): Promise<GraderQueueStudentsResponseDto> {
+    return this.graderQueueService.students(user, query);
+  }
+
+  @Get('students/:studentId')
+  @ApiOperation({ summary: "One student's work on every step of a course" })
+  @ApiParam({ name: 'studentId', type: Number })
+  @ApiResponse({ status: 200, type: GraderQueueStudentWorkDto })
+  @ApiResponse({ status: 404, type: ErrorResponseDto })
+  studentWork(
+    @CurrentUser() user: JwtPayload,
+    @Param('studentId', ParseIntPipe) studentId: number,
+    @Query() query: GraderQueueStudentWorkQueryDto,
+  ): Promise<GraderQueueStudentWorkDto> {
+    return this.graderQueueService.studentWork(user, studentId, query);
   }
 
   @Get(':solutionId')

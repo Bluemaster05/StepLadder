@@ -47,7 +47,6 @@ interface Page {
   items: Row[];
   nextCursor: string | null;
   totals: { needsGrading: number; graded: number };
-  first?: unknown;
 }
 
 // The lists that replaced loading every submission and account: the grading queue and its
@@ -321,12 +320,11 @@ describe('Paged staff lists (e2e)', () => {
     });
   });
 
-  it('GET /api/grader-queue/:id opens a row with its attempts and the other steps', async () => {
+  it('GET /api/grader-queue/:id opens a row with its attempts', async () => {
     const res = await ta.get(`/api/grader-queue/${retried.id}`).expect(200);
     const body = res.body as {
       step: { id: number; gradingNotesFormat: string };
       attempts: { content: string }[];
-      studentSteps: { stepId: number; item: Row | null }[];
     };
     expect(body.step.id).toBe(steps[0].id);
     expect(body.step).toHaveProperty('gradingNotes');
@@ -334,28 +332,116 @@ describe('Paged staff lists (e2e)', () => {
       'by Ada',
       'first try',
     ]);
-    expect(body.studentSteps.map((s) => [s.stepId, s.item !== null])).toEqual([
-      [steps[0].id, true],
-      [steps[1].id, false],
-      [draftStep.id, false],
-    ]);
     await student.get(`/api/grader-queue/${retried.id}`).expect(404);
     await otherTeacher.get(`/api/grader-queue/${retried.id}`).expect(404);
   });
 
-  it('opens the first row with the list when asked to', async () => {
-    const [plain, opened, nothing] = await Promise.all([
-      page(teacher),
-      page(teacher, '?openFirst=true'),
-      page(teacher, '?openFirst=true&search=nobody'),
-    ]);
-    expect(plain).not.toHaveProperty('first');
-    expect(opened.items).toEqual(plain.items);
-    const detail = await teacher
-      .get(`/api/grader-queue/${plain.items[0].solutionId}`)
-      .expect(200);
-    expect(opened.first).toEqual(detail.body);
-    expect(nothing.first).toBeNull();
+  describe('GET /api/grader-queue/students', () => {
+    interface StudentPage {
+      items: {
+        courseId: number;
+        studentId: number;
+        needsGrading: number;
+        graded: number;
+        steps: number;
+        oldestWaitingAt: string | null;
+      }[];
+      total: number;
+      totalPages: number;
+    }
+    const list = (agent: Agent, query = '') =>
+      get<StudentPage>(agent, `/api/grader-queue/students${query}`);
+
+    it('counts each current student of the course, by last name', async () => {
+      const { items, total } = await list(teacher);
+      expect(total).toBe(5);
+      expect(items.map((row) => row.studentId)).toEqual(
+        [4, 0, 1, 2, 3].map((i) => students[i].id),
+      );
+      expect(items[2]).toMatchObject({
+        courseId: course.id,
+        needsGrading: 1,
+        graded: 1,
+      });
+      expect(items[2].steps).toBeGreaterThanOrEqual(2);
+      expect(items[2].oldestWaitingAt).not.toBeNull();
+    });
+
+    it('counts only the steps asked for', async () => {
+      const { items } = await list(teacher, `?stepId=${steps[1].id}`);
+      const ben = items.find((row) => row.studentId === students[1].id);
+      expect(ben).toMatchObject({
+        needsGrading: 0,
+        graded: 1,
+        oldestWaitingAt: null,
+      });
+      expect(items.reduce((sum, row) => sum + row.needsGrading, 0)).toBe(0);
+    });
+
+    it('pages and searches', async () => {
+      const second = await list(teacher, '?page=2&pageSize=2');
+      expect(second.totalPages).toBe(3);
+      expect(second.items.map((row) => row.studentId)).toEqual([
+        students[1].id,
+        students[2].id,
+      ]);
+      const found = await list(teacher, '?search=100%25');
+      expect(found.items.map((row) => row.studentId)).toEqual([students[4].id]);
+    });
+
+    it('is for the staff of the course only', async () => {
+      expect((await list(ta)).total).toBe(5);
+      expect((await list(otherTeacher)).items).toEqual([]);
+      expect((await list(student)).items).toEqual([]);
+      await anonymous(app).get('/api/grader-queue/students').expect(401);
+    });
+  });
+
+  describe('GET /api/grader-queue/students/:id', () => {
+    const url = (studentId: number, courseId = course.id) =>
+      `/api/grader-queue/students/${studentId}?courseId=${courseId}`;
+
+    it("has the student's work on every step, without what they handed in", async () => {
+      const body = await get<{
+        studentId: number;
+        isStaff: boolean;
+        canOverrideGrade: boolean;
+        assignments: {
+          assignmentId: number;
+          steps: { stepId: number; item: Row | null }[];
+        }[];
+      }>(teacher, url(students[0].id));
+      expect(body).toMatchObject({
+        studentId: students[0].id,
+        isStaff: false,
+        canOverrideGrade: true,
+      });
+      const [assignment] = body.assignments;
+      expect(assignment.assignmentId).toBe(assignmentId);
+      const byStep = new Map(assignment.steps.map((s) => [s.stepId, s.item]));
+      expect(byStep.get(steps[0].id)?.solutionId).toBe(retried.id);
+      // Students can't see a draft, so it isn't missing work
+      expect(byStep.has(draftStep.id)).toBe(false);
+      expect(JSON.stringify(body)).not.toContain('by Ada');
+    });
+
+    it('lets a TA grade but not override', async () => {
+      const body = await get<{ canOverrideGrade: boolean }>(
+        ta,
+        url(students[0].id),
+      );
+      expect(body.canOverrideGrade).toBe(false);
+    });
+
+    it('is only for current members, opened by the staff of that course', async () => {
+      await teacher.get(url(removed.id)).expect(404);
+      await otherTeacher.get(url(students[0].id)).expect(404);
+      await student.get(url(students[0].id)).expect(404);
+      await teacher.get(url(students[1].id, archived.id)).expect(404);
+      await teacher
+        .get(`/api/grader-queue/students/${students[0].id}`)
+        .expect(400);
+    });
   });
 
   it('GET /api/grader-queue/counts counts per step', async () => {

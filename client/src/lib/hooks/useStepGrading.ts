@@ -12,7 +12,7 @@ export function useStepGrading(courseId: number, assignmentId: number, stepId: n
   const [assignment, setAssignment] = useState<AssignmentResponseDto | null>(null);
   const [step, setStep] = useState<StepResponseDto | null>(null);
   const [headerLoading, setHeaderLoading] = useState(true);
-  const queue = useGraderQueue({ stepId });
+  const queue = useGraderQueue({ assignmentId, stepId });
 
   useEffect(() => {
     let cancelled = false;

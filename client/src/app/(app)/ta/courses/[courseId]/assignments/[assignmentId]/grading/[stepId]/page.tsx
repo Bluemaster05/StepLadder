@@ -1,5 +1,6 @@
 "use client";
 
+import { Suspense } from "react";
 import { taGraderSimilarity } from "@/app/(app)/_similarity/GraderSimilarityContainer";
 import { useParams } from "next/navigation";
 import { useStepGrading } from "@/lib/hooks/useStepGrading";
@@ -8,6 +9,14 @@ import { StepGradingView } from "@/app/components/grading";
 import { useSubmissionFilesModal } from "@/app/(app)/ZipBrowserModalContainer";
 
 export default function TaStepGradingPage() {
+  return (
+    <Suspense fallback={null}>
+      <TaStepGradingContainer />
+    </Suspense>
+  );
+}
+
+function TaStepGradingContainer() {
   const params = useParams();
   const courseId = params?.courseId ? Number(params.courseId) : 1;
   const assignmentId = params?.assignmentId ? Number(params.assignmentId) : 1;

@@ -114,7 +114,7 @@ export function StepStatusPill({ status }: { status: StepStatusDisplay }) {
 }
 
 export interface StepCardProps {
-  step: StepDisplayItem;
+  step: Pick<StepDisplayItem, 'id' | 'order' | 'title'>;
   isExpanded: boolean;
   isLocked: boolean;
   onToggle: () => void;
@@ -136,6 +136,8 @@ export interface StepCardProps {
   allowExpandWhenLocked?: boolean;
   /** A draft step (staff views): drawn dashed, since students can't see it yet. */
   isDraft?: boolean;
+  /** There is nothing to open: only the header is shown, without a chevron. */
+  isHeaderOnly?: boolean;
 }
 
 export function StepCard({
@@ -152,8 +154,9 @@ export function StepCard({
   isDimmed = false,
   allowExpandWhenLocked = false,
   isDraft = false,
+  isHeaderOnly = false,
 }: StepCardProps) {
-  const canToggle = !isLocked || allowExpandWhenLocked;
+  const canToggle = !isHeaderOnly && (!isLocked || allowExpandWhenLocked);
 
   return (
     <div
@@ -164,10 +167,12 @@ export function StepCard({
       } ${isDraft ? styles.stepCardDraft : ''}`}
     >
       <div
-        className={`${styles.stepHeader} ${canToggle ? '' : styles.stepHeaderDisabled}`}
+        className={`${styles.stepHeader} ${
+          isHeaderOnly ? styles.stepHeaderOnly : canToggle ? '' : styles.stepHeaderDisabled
+        }`}
         onClick={canToggle ? onToggle : undefined}
-        role="button"
-        tabIndex={canToggle ? 0 : -1}
+        role={isHeaderOnly ? undefined : 'button'}
+        tabIndex={isHeaderOnly ? undefined : canToggle ? 0 : -1}
         onKeyDown={(e) => {
           // Keys pressed on a button inside the header are that button's
           if (e.target !== e.currentTarget) return;
@@ -176,8 +181,8 @@ export function StepCard({
             onToggle();
           }
         }}
-        aria-expanded={isExpanded}
-        aria-disabled={!canToggle}
+        aria-expanded={isHeaderOnly ? undefined : isExpanded}
+        aria-disabled={isHeaderOnly ? undefined : !canToggle}
       >
         <span className={`${styles.stepNumber} ${isDone ? styles.stepNumberDone : ''}`}>
           {isLocked && !allowExpandWhenLocked ? (

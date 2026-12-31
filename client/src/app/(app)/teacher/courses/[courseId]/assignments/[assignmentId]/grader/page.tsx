@@ -1,5 +1,6 @@
 'use client';
 
+import { Suspense } from 'react';
 import { useParams } from 'next/navigation';
 import { useAssignmentGrader } from '@/lib/hooks/useAssignmentGrader';
 import { useStudentCards } from '@/lib/hooks/useStudentCards';
@@ -8,6 +9,14 @@ import { AssignmentGraderView } from '@/app/components/assignment-grader';
 import { useSubmissionFilesModal } from '@/app/(app)/ZipBrowserModalContainer';
 
 export default function TeacherAssignmentGraderPage() {
+  return (
+    <Suspense fallback={null}>
+      <TeacherAssignmentGraderContainer />
+    </Suspense>
+  );
+}
+
+function TeacherAssignmentGraderContainer() {
   const params = useParams();
   const courseId = params?.courseId ? Number(params.courseId) : 1;
   const assignmentId = params?.assignmentId ? Number(params.assignmentId) : 1;
