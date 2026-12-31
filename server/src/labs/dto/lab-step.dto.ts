@@ -14,7 +14,7 @@ import {
 } from '../../common/validation/validationDecorators';
 
 const STATE_DESCRIPTION =
-  'READY: its grader passed the grader check, so each submission runs in a container of its own. NOT_CHECKED: it never passed, so submissions wait. WAITING: the grader, build command or settings changed since it passed, so submissions wait for a new check.';
+  "READY: its grader passed the grader check, so each submission runs in a container of its own. NOT_CHECKED: it never passed, so submissions wait. WAITING: the grader, build command or settings changed since it passed, so submissions wait for a new check. SINGLE_CONTAINER: the teacher chose to run student code in the grader's container, without a check.";
 
 // ---------------- Request ----------------
 
@@ -80,6 +80,14 @@ export class SaveLabToStepDto {
   @IsOptionalNotNull()
   @IsBoolean()
   usePoints?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      "Run the step's student code in the grader's container, so the grader can import it. Submissions are then graded without a grader check, and students can change their own scores. Left out, a step that does so keeps doing it until it gets a checked grader.",
+  })
+  @IsOptionalNotNull()
+  @IsBoolean()
+  singleContainer?: boolean;
 }
 
 // ---------------- Responses ----------------

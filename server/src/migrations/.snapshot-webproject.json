@@ -5165,6 +5165,23 @@
           "enumItems": [],
           "mappedType": "json"
         },
+        "single_container": {
+          "name": "single_container",
+          "type": "boolean",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "false",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "boolean"
+        },
         "source_config_id": {
           "name": "source_config_id",
           "type": "int",

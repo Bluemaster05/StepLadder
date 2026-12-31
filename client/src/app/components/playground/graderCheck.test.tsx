@@ -78,6 +78,8 @@ const show = (value: LabDto, props: Partial<GraderCheckPanelProps> = {}) => {
       onConfirm={onConfirm}
       confirming={false}
       runHref={(id) => `/runs/${id}`}
+      isolated
+      isolatedOption={null}
       {...props}
     />
   );
@@ -101,6 +103,12 @@ describe('the grader check panel', () => {
     show(value);
     expect(screen.getByText(text)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /check/i })).toBeNull();
+  });
+
+  it('is not needed while the lab uses one container, and says what that costs', () => {
+    show(lab(), { isolated: false });
+    expect(screen.queryByRole('button', { name: /check/i })).toBeNull();
+    expect(screen.getByRole('note').textContent).toMatch(/student code can read tests or change its own score/i);
   });
 
   it('runs for a grader that uses Docker', () => {

@@ -50,6 +50,8 @@ export function useSaveLabToStep(
   const [configName, setConfigName] = useState('');
   const [configId, setConfigId] = useState<number | null>(null);
   const [updateConfig, setUpdateConfig] = useState(false);
+  // Null until chosen, so it follows the lab and the picked step
+  const [chosenSingleContainer, setChosenSingleContainer] = useState<boolean | null>(null);
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -119,6 +121,7 @@ export function useSaveLabToStep(
       setConfigMode(sourceMatches ? 'existing' : 'new');
       setConfigId(source?.id ?? data.configs[0]?.id ?? null);
       setUpdateConfig(false);
+      setChosenSingleContainer(null);
       // An existing step when there is one: start at the first assignment that has steps
       const firstCourseId = data.suggested?.courseId ?? data.courses[0]?.id;
       if (firstCourseId !== undefined) void loadAssignments(firstCourseId, data.suggested?.assignmentId);
@@ -150,6 +153,11 @@ export function useSaveLabToStep(
     setUpdateConfig(false);
   }, []);
 
+  const hasPassedCheck = labCheckStatus(lab?.graderCheck ?? null) === 'PASSED';
+  // A step that already uses one container keeps it, unless this grader passed the check
+  const stepKeepsIt = targetMode === 'existing' && step?.graderState === 'SINGLE_CONTAINER' && !hasPassedCheck;
+  const singleContainer = chosenSingleContainer ?? (!!lab?.singleContainer || stepKeepsIt);
+
   const hasGrader = !!lab?.hasGrader;
   const targetReady = targetMode === 'existing' ? step !== null : assignment !== null;
   const configReady =
@@ -168,6 +176,7 @@ export function useSaveLabToStep(
           : { assignmentId: assignment?.id, stepTitle: stepTitle.trim() }),
         config: configMode,
         ...(configMode === 'new' ? { configName: configName.trim() } : { configId: config?.id, updateConfig }),
+        singleContainer,
       });
       if (!res.success) {
         setError(res.error.message);
@@ -192,6 +201,7 @@ export function useSaveLabToStep(
     configName,
     config,
     updateConfig,
+    singleContainer,
     onSaved,
   ]);
 
@@ -206,7 +216,7 @@ export function useSaveLabToStep(
     hasBuildCommand: !!lab?.buildCommand,
     graderName: lab?.graderOriginalName ?? 'grader.zip',
     hasGrader,
-    hasPassedCheck: labCheckStatus(lab?.graderCheck ?? null) === 'PASSED',
+    hasPassedCheck,
     courses: targets?.courses ?? [],
     configs: targets?.configs ?? [],
     assignments,
@@ -232,6 +242,8 @@ export function useSaveLabToStep(
     onConfigChange,
     updateConfig,
     onUpdateConfigChange: setUpdateConfig,
+    singleContainer,
+    onSingleContainerChange: setChosenSingleContainer,
     canSubmit,
     onSubmit,
     saving,

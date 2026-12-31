@@ -66,7 +66,7 @@ export function useLab(labId: number, onSaved?: (lab: LabDto) => void) {
   const [uploadingGrader, setUploadingGrader] = useState(false);
   const [starting, setStarting] = useState(false);
   const [confirmingCheck, setConfirmingCheck] = useState(false);
-  // Null until chosen: student submissions only ever run this way
+  // Shown while a changed choice is being saved on the lab
   const [chosenIsolated, setChosenIsolated] = useState<boolean | null>(null);
   const [busySampleId, setBusySampleId] = useState<number | null>(null);
   const [savingConfig, setSavingConfig] = useState(false);
@@ -215,7 +215,25 @@ export function useLab(labId: number, onSaved?: (lab: LabDto) => void) {
     [labId]
   );
 
-  const isolated = chosenIsolated ?? true;
+  const isolated = chosenIsolated ?? !(lab?.singleContainer ?? false);
+
+  /** Saved right away, apart from the settings draft, so it holds for the next visit too. */
+  const onIsolatedChange = useCallback(
+    async (next: boolean) => {
+      actionError.clear();
+      setChosenIsolated(next);
+      try {
+        const res = await updateLab(labId, { singleContainer: !next });
+        if (res.success) applyLab(res.data);
+        else actionError.show(res.error.message);
+      } catch {
+        actionError.show(SERVER_UNREACHABLE_MESSAGE);
+      } finally {
+        setChosenIsolated(null);
+      }
+    },
+    [labId, applyLab]
+  );
 
   /** Saves the settings, starts something on the lab, then shows it. */
   const start = useCallback(
@@ -324,7 +342,8 @@ export function useLab(labId: number, onSaved?: (lab: LabDto) => void) {
     runHref: (runId: number) => labRunHref(labId, runId),
     onRun,
     isolated,
-    onIsolatedChange: setChosenIsolated,
+    onIsolatedChange: (next: boolean) => void onIsolatedChange(next),
+    savingIsolated: chosenIsolated !== null,
     onCheck,
     checking: lab?.samples.some((s) => s.latestRun?.isCheck && isLabRunActive(s.latestRun)) ?? false,
     onConfirmCheck: () => void onConfirmCheck(),

@@ -271,6 +271,9 @@ export class LabStepsService {
         stepId,
         {
           ...stepValues,
+          ...(dto.singleContainer !== undefined && {
+            single_container: dto.singleContainer,
+          }),
           ...(target.kind === 'existing' &&
             dto.usePoints && { points: lab.totalPoints }),
         },

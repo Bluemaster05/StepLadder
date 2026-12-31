@@ -3,8 +3,10 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import configStyles from '@/app/components/grader-configs/grader-configs.module.css';
+import playgroundStyles from '@/app/components/playground/playground.module.css';
 import {
   AgentActivityView,
+  IsolatedOption,
   LabConfigView,
   LabRunnerView,
   LabSamplesPanel,
@@ -121,6 +123,15 @@ export default function TeacherLabPage() {
       : null;
   const showSnackbar = !!savedComparison?.changed && dismissedSave !== savedLab?.updatedAt;
 
+  const isolatedOption = (className?: string) => (
+    <IsolatedOption
+      isolated={lab.isolated}
+      onChange={lab.onIsolatedChange}
+      saving={lab.savingIsolated}
+      className={className}
+    />
+  );
+
   const restartButton = (
     <button
       type="button"
@@ -188,6 +199,8 @@ export default function TeacherLabPage() {
             onConfirmCheck={lab.onConfirmCheck}
             confirmingCheck={lab.confirmingCheck}
             runHref={lab.runHref}
+            isolated={lab.isolated}
+            isolatedOption={isolatedOption(playgroundStyles.isolatedOption)}
             onSaveAsConfig={lab.onSaveAsConfig}
             onUpdateSourceConfig={lab.onUpdateSourceConfig}
             savingConfig={lab.savingConfig}
@@ -205,8 +218,7 @@ export default function TeacherLabPage() {
             onSelectSample={shell.onSelectSample}
             startStage={shell.startStage}
             onSelectStartStage={shell.onSelectStartStage}
-            isolated={lab.isolated}
-            onIsolatedChange={lab.onIsolatedChange}
+            isolatedOption={isolatedOption(playgroundStyles.shellIsolatedOption)}
             labSteps={{ setup: !!current?.setupCommand, build: !!current?.buildCommand }}
             session={shell.session}
             now={shell.now}
@@ -266,8 +278,7 @@ export default function TeacherLabPage() {
                 hasGrader={lab.lab.hasGrader}
                 runHref={(runId) => labRunHref(labId, runId)}
                 onRun={runner.onRun}
-                isolated={lab.isolated}
-                onIsolatedChange={lab.onIsolatedChange}
+                isolatedOption={isolatedOption(playgroundStyles.isolatedOption)}
                 starting={lab.starting || lab.saving}
                 onAddSample={lab.onOpenAddSample}
                 onDeleteSample={lab.onDeleteSample}

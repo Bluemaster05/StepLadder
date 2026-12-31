@@ -808,6 +808,23 @@ describe('LabsController (e2e)', () => {
       await post(`/api/labs/${lab.id}/runs`, { isolated: 'yes' }, 400);
     });
 
+    it('remembers whether the lab uses one container', async () => {
+      const lab = await checkable();
+      const url = `/api/labs/${lab.id}`;
+      expect((await teacher.get(url).expect(200)).body).toMatchObject({
+        singleContainer: false,
+      });
+      await patch(url, { singleContainer: true });
+      expect((await teacher.get(url).expect(200)).body).toMatchObject({
+        singleContainer: true,
+      });
+      // Other changes leave it alone
+      await patch(url, { name: 'Imports student code' });
+      expect((await teacher.get(url).expect(200)).body).toMatchObject({
+        singleContainer: true,
+      });
+    });
+
     it('queues one check at a time', async () => {
       const lab = await checkable();
       const { items } = await post(

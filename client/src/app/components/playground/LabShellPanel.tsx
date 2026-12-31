@@ -31,9 +31,8 @@ export interface LabShellPanelProps {
   /** The step a new shell starts at. */
   startStage: SandboxStage;
   onSelectStartStage: (stage: SandboxStage) => void;
-  /** Whether a new shell keeps student code in its own container. */
-  isolated: boolean;
-  onIsolatedChange: (isolated: boolean) => void;
+  /** Whether a new shell uses two containers or one (IsolatedOption). */
+  isolatedOption: ReactNode;
   /** Which steps the lab's current settings have, for starting a new shell. */
   labSteps: { setup: boolean; build: boolean };
 
@@ -162,14 +161,7 @@ export function LabShellPanel(props: LabShellPanelProps) {
               ))}
             </select>
           </label>
-          <label className={`${configStyles.checkboxOption} ${styles.shellIsolatedOption}`}>
-            <input
-              type="checkbox"
-              checked={props.isolated}
-              onChange={(e) => props.onIsolatedChange(e.target.checked)}
-            />
-            Run student code in its own container
-          </label>
+          {props.isolatedOption}
           <button
             type="button"
             className={`${configStyles.button} ${configStyles.buttonPrimary}`}

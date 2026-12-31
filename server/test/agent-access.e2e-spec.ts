@@ -8,6 +8,7 @@ import { seedUser } from './helpers/factories';
 import { Role } from '../src/users/enums/role.enum';
 import { ApiToken } from '../src/agent-access/entities/api-token.entity';
 import { PlatformSettings } from '../src/grader-configs/entities/platform-settings.entity';
+import { Lab } from '../src/labs/entities/lab.entity';
 import { LabRun } from '../src/labs/entities/lab-run.entity';
 import { SandboxSession } from '../src/labs/entities/sandbox-session.entity';
 import { SandboxSessionStatusEnum } from '../src/labs/enums/sandboxSession.enum';
@@ -328,6 +329,16 @@ describe('Agent access (e2e)', () => {
         }),
       );
       expect(together.runs[0].isolated).toBe(false);
+
+      // The teacher's choice for the lab is the default
+      const setSingleContainer = (singleContainer: boolean) =>
+        t.orm.em.fork().nativeUpdate(Lab, { id: lab.id }, { singleContainer });
+      await setSingleContainer(true);
+      const asChosen = json<{ runs: { isolated: boolean }[] }>(
+        await call(client, 'run_samples', { labId: lab.id, waitSeconds: 0 }),
+      );
+      expect(asChosen.runs[0].isolated).toBe(false);
+      await setSingleContainer(false);
       const checking = json<{
         graderCheck: unknown;
         runs: { runId: number }[];
