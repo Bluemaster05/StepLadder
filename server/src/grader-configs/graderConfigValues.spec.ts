@@ -69,7 +69,7 @@ describe('the student memory limit', () => {
     // 512 MB when it isn't set
     expect(both(512)).toEqual([]);
     expect(both(513)).toEqual([
-      'Memory limit (513 MB) and student memory limit (512 MB) can be at most 1024 MB together (the platform maximum)',
+      'Combined grader memory (513 MB) and student memory (512 MB) cannot exceed 1024 MB (the platform maximum)',
     ]);
   });
 });

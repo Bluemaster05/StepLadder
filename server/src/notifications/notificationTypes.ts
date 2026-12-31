@@ -120,9 +120,8 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeInfo[] = [
   {
     type: NotificationType.GRADING_FAILED,
     label: 'Autograder errors',
-    // COPY-AUDIT: claude-opus
     description:
-      'When a submission fails to autograde or waits for the grader check, at most once per day per step.',
+      'When a submission fails to autograde or is put on hold for a grader check, at most once per day per step.',
     hasEmail: false,
     defaultEnabled: true,
     mutedWithCourse: true,

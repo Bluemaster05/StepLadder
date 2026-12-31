@@ -65,8 +65,7 @@ const FIELD_LABELS: Record<string, string> = {
   recordFileOpens: 'Record file opens',
   allowDocker: 'Allow Docker',
   dockerImages: 'Docker images',
-  // COPY-AUDIT: claude-opus
-  shareSubmission: 'Share submission',
+  shareSubmission: 'Share submitted files',
   studentNetwork: 'Student network',
   studentMemoryMb: 'Student memory limit',
   maxGraderTimeoutSeconds: 'Max grader time limit',

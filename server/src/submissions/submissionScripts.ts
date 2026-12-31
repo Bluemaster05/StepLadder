@@ -423,7 +423,7 @@ try:
     with open(partial, "xb") as target:
         shutil.copyfileobj(sys.stdin.buffer, target)
         if target.tell() != size:
-            raise OSError("only part of the file arrived")
+            raise OSError("incomplete file transfer")
     os.chmod(partial, mode)
     os.replace(partial, path)
 except OSError as err:
@@ -452,8 +452,8 @@ info = os.fstat(fd)
 if not stat.S_ISREG(info.st_mode):
     sys.exit("%s is not a regular file" % path)
 if info.st_ctime_ns <= int(sys.argv[3]):
-    sys.exit("%s is unchanged from the submission. To read uploaded files, turn on"
-             " Share submission in the grader config" % path)
+    sys.exit("%s is unchanged from the submission. To read uploaded files, enable"
+             " 'Share submitted files with the grader' in the grader config" % path)
 if info.st_size > limit:
     sys.exit("%s is larger than %d bytes" % (path, limit))
 with open(fd, "rb") as source:
@@ -473,13 +473,12 @@ export const SUBMISSION_TIMED_OUT = 124;
 export const SUBMISSION_FAILED = 125;
 
 /** The source of the `submission` command, which finds the helper at `socketPath`. */
-// COPY-AUDIT: claude-opus (its help and error messages, which instructors see)
 export function submissionCommand(
   socketPath: string,
   callers = callerSources(),
 ): string {
   return String.raw`#!/usr/bin/env -S python3 -I -S
-"""Runs things in the student's container. See: submission --help"""
+"""Run commands, call functions, and copy files in the student container. See: submission --help"""
 import argparse, json, math, os, re, select, signal, socket, struct, sys
 
 SOCKET_PATH = ${JSON.stringify(socketPath)}
@@ -607,7 +606,7 @@ def begin_status(options):
                 os.remove(options.status)
             save_status(options.status, {"status": "running"})
         except OSError as err:
-            fail("can't write the status file %s: %s" % (options.status, err.strerror))
+            fail("cannot write status file %s: %s" % (options.status, err.strerror))
 
 
 def how_it_ended(answer):
@@ -624,7 +623,7 @@ def how_it_ended(answer):
     }
 
 
-LOST = {"status": "lost", "problem": "the student's container stopped"}
+LOST = {"status": "lost", "problem": "the student container stopped"}
 
 
 def run(options, command):
@@ -688,23 +687,23 @@ class NotJson(ValueError):
 
 
 def no_constant(text):
-    raise NotJson("%s is not JSON" % text)
+    raise NotJson("%s is not valid JSON" % text)
 
 
 def tidy(value, depth=0):
     """The value with whole numbers written the same whatever language they came from (32, not
     32.0), or NotJson if some language's JSON reader wouldn't take it."""
     if depth > MAX_DEPTH:
-        raise NotJson("a value is nested more than %d deep" % MAX_DEPTH)
+        raise NotJson("value exceeds maximum nesting depth (%d)" % MAX_DEPTH)
     if isinstance(value, float):
         if not math.isfinite(value):
-            raise NotJson("a number is too large")
+            raise NotJson("non-finite number (NaN or Infinity) is not valid JSON")
         return int(value) if value.is_integer() and abs(value) < 2 ** 53 else value
     if isinstance(value, str):
         try:
             value.encode("utf-8")
         except UnicodeEncodeError:
-            raise NotJson("a text has half a character in it")
+            raise NotJson("string contains invalid UTF-8 surrogate")
     elif isinstance(value, list):
         return [tidy(item, depth + 1) for item in value]
     elif isinstance(value, dict):
@@ -716,7 +715,7 @@ def read_json(text):
     try:
         return json.loads(text, parse_constant=no_constant)
     except RecursionError:
-        raise NotJson("a value is nested too deep")
+        raise NotJson("value exceeds maximum nesting depth")
 
 
 def write_json(value):
@@ -749,18 +748,18 @@ def read_calls(options, calls):
     """The calls to make: a list of {"function", "args"}."""
     if options.batch is None:
         if not options.function:
-            calls.error("give the function's name after the file")
+            calls.error("missing function name after file")
         args = []
         for text in options.args:
             try:
                 args.append(read_json(text))
             except ValueError:
-                fail("the argument %s is not JSON. Text needs quotes of its own, as in '\"%s\"',"
-                     " and options go before the file" % (text, text.strip("\"'")))
+                fail("argument %s is not valid JSON (quote strings as '\"%s\"',"
+                     " and place options before the file)" % (text, text.strip("\"'")))
         wanted = [{"function": options.function, "args": args}]
     else:
         if options.function:
-            calls.error("with --batch, the functions are in the batch file")
+            calls.error("cannot pass a function name with --batch; list calls in the batch file instead")
         try:
             if options.batch == "-":
                 text = sys.stdin.buffer.read()
@@ -769,24 +768,24 @@ def read_calls(options, calls):
                     text = source.read()
             wanted = read_json(text)
         except OSError as err:
-            fail("can't read %s: %s" % (options.batch, err.strerror))
+            fail("cannot read %s: %s" % (options.batch, err.strerror))
         except ValueError as err:
-            fail("the batch file is not JSON: %s" % err)
+            fail("batch file is not valid JSON: %s" % err)
     if not isinstance(wanted, list):
-        fail('the batch file must be a list of {"function": "name", "args": [...]}')
+        fail('batch file must be a JSON array of {"function": "name", "args": [...]} objects')
     read = []
     for item in wanted:
         if (
             not isinstance(item, dict) or not set(item) <= {"function", "args"}
             or not isinstance(item.get("function"), str) or not isinstance(item.get("args", []), list)
         ):
-            fail('each call must be {"function": "name", "args": [...]}, not %s' % write_json(item)[:200])
+            fail('each call must be {"function": "name", "args": [...]}, got %s' % write_json(item)[:200])
         if not FUNCTION.fullmatch(item["function"]):
-            fail("%s is not a function's name" % item["function"])
+            fail("invalid function name: %s" % item["function"])
         try:
             args = [tidy_argument(value) for value in item.get("args", [])]
         except NotJson as err:
-            fail("can't pass an argument of %s: %s" % (item["function"], err))
+            fail("invalid argument for %s: %s" % (item["function"], err))
         read.append({"function": item["function"], "args": args})
     return read
 
@@ -813,8 +812,8 @@ def read_result(line):
                 result[key] = str(said[key]).encode("utf-8", "replace").decode()[:4000]
         return result
     except (ValueError, KeyError, TypeError, RecursionError) as err:
-        message = str(err) if isinstance(err, NotJson) else "it isn't JSON"
-        return {"status": "unsupportedValue", "message": "what it returned can't be sent back: " + message}
+        message = str(err) if isinstance(err, NotJson) else "not valid JSON"
+        return {"status": "unsupportedValue", "message": "return value cannot be serialized: " + message}
 
 
 def prepare_call(options, kind, functions):
@@ -840,7 +839,7 @@ def prepare_call(options, kind, functions):
     if ended["status"] in ("lost", "notStarted"):
         return ended
     if ended["status"] == "timedOut":
-        return {"error": "compileError", "message": "compiling took more than ${COMPILE_TIMEOUT_SECONDS} seconds"}
+        return {"error": "compileError", "message": "compilation timed out after ${COMPILE_TIMEOUT_SECONDS} seconds"}
     try:
         answer = read_json(said.decode("utf-8"))
         if "error" in answer:
@@ -849,7 +848,7 @@ def prepare_call(options, kind, functions):
         return {"argv": [str(part) for part in answer["argv"]],
                 "failed": {str(name): [str(why[0]), str(why[1])] for name, why in answer["failed"].items()}}
     except (ValueError, KeyError, TypeError, AttributeError):
-        return {"error": "compileError", "message": "the compiler stopped (it may have run out of memory)"}
+        return {"error": "compileError", "message": "compiler exited unexpectedly (it may have run out of memory)"}
 
 
 def make_calls(options, calls):
@@ -876,8 +875,8 @@ def make_calls(options, calls):
     elif extension in (".ts", ".mts", ".cts"):
         argv = NODE_TYPESCRIPT + ["-e", CALLERS["caller.mjs"], options.file]
     else:
-        fail("can't call functions in %s: it isn't a Python, JavaScript, TypeScript, Java, C#, C,"
-             " C++ or Go file. Use submission run" % options.file)
+        fail("unsupported file type for %s (supported: Python, JavaScript, TypeScript, Java, C#,"
+             " C, C++, Go). Use 'submission run' instead" % options.file)
     left = [at for at, result in enumerate(results) if result is None]
     if not left:
         return results, {"status": results[0]["status"]} if results else {"status": "returned"}
@@ -904,17 +903,17 @@ def make_calls(options, calls):
     for at, line in zip(left, said.split(b"\n")[:-1]):
         results[at] = read_result(line)
     if ended["status"] == "exited" and len(said) >= options.max_output:
-        rest = {"status": "unsupportedValue", "message": "the results are larger than --max-output"}
+        rest = {"status": "unsupportedValue", "message": "call results exceed --max-output"}
     elif ended["status"] == "exited" and ended["exitCode"] == 127:
-        rest = {"status": "notStarted", "message": "%s is not installed in the student's container" % (
+        rest = {"status": "notStarted", "message": "%s is not installed in the student container" % (
             "python3" if extension == ".py" else "node" if not kind else kind)}
     else:
         rest = {"status": ended["status"], "message": {
-            "exited": "the program ended before the function returned",
-            "timedOut": "it took more than %s seconds" % options.timeout,
+            "exited": "program exited before returning a result",
+            "timedOut": "timed out after %s seconds" % options.timeout,
         }.get(ended["status"], ended.get("problem"))}
         if ended["status"] == "signaled":
-            rest["message"] = "the program was stopped by %s" % how_it_ended(ended)["signal"]
+            rest["message"] = "terminated by signal %s" % how_it_ended(ended)["signal"]
     return [result or rest for result in results], ended
 
 
@@ -958,7 +957,7 @@ def copy(argv, source, write_stdout, max_output, refuse_uploads=False):
     if answer["status"] in ("lost", "notStarted"):
         fail(answer["problem"])
     if answer["status"] == "timedOut":
-        fail("copying the file took too long", TIMED_OUT)
+        fail("file copy timed out", TIMED_OUT)
     if answer.get("exitCode") != 0:
         # The script has said why
         sys.exit(1)
@@ -969,9 +968,9 @@ def put(options):
     try:
         source = os.open(options.file, os.O_RDONLY)
         if os.path.isdir(options.file):
-            fail("%s is a folder; put copies one file" % options.file, 1)
+            fail("%s is a directory; 'submission put' copies a single file" % options.file, 1)
     except OSError as err:
-        fail("can't read %s: %s" % (options.file, err.strerror), 1)
+        fail("cannot read %s: %s" % (options.file, err.strerror), 1)
     info = os.fstat(source)
     copy(
         [PUT_SCRIPT, options.path, os.path.basename(options.file),
@@ -990,7 +989,7 @@ def get(options):
     try:
         target = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
     except OSError as err:
-        fail("can't write %s: %s" % (destination, err.strerror), 1)
+        fail("cannot write %s: %s" % (destination, err.strerror), 1)
     try:
         # One byte over, to tell a file that grew past the limit while it was read
         answer = copy(
@@ -1004,7 +1003,7 @@ def get(options):
             fail("%s is larger than %d bytes" % (options.path, options.max_size), 1)
         os.replace(partial, destination)
     except OSError as err:
-        fail("can't write %s: %s" % (destination, err.strerror), 1)
+        fail("cannot write %s: %s" % (destination, err.strerror), 1)
     finally:
         os.close(target)
         if os.path.lexists(partial):
@@ -1014,54 +1013,52 @@ def get(options):
 def main():
     # As other commands do: stop when whatever reads the output has stopped
     signal.signal(signal.SIGPIPE, signal.SIG_DFL)
-    parser = Parser(prog="submission", description="Run and copy things in the student's container.")
+    parser = Parser(prog="submission", description="Run commands, call functions, and copy files in the student container.")
     actions = parser.add_subparsers(dest="action", required=True, metavar="action")
 
     runs = actions.add_parser(
         "run",
-        help="run a command as the student",
+        help="run a command in the student container",
         usage="submission run [options] -- command [arguments]",
-        description="Input, output and the exit code are passed through. Exits %d if the command"
-        " ran out of time and %d if it couldn't be run." % (TIMED_OUT, FAILED),
+        description="Passes stdin, stdout, stderr, and exit code through. Exits %d on timeout"
+        " and %d if the command could not run." % (TIMED_OUT, FAILED),
     )
     runs.add_argument("--timeout", type=seconds, default=${DEFAULT_RUN_TIMEOUT_SECONDS}, metavar="SECONDS",
-                      help='default %(default)s; "none" for a server')
+                      help='timeout in seconds (default: %(default)s, or "none" for servers)')
     runs.add_argument("--max-output", type=size, default=${DEFAULT_MAX_OUTPUT_BYTES}, metavar="BYTES",
-                      help="kept of each of stdout and stderr, default %(default)s")
-    runs.add_argument("--cwd", default="", metavar="FOLDER", help="default: the submission's folder")
+                      help="max bytes kept for each of stdout and stderr (default: %(default)s)")
+    runs.add_argument("--cwd", default="", metavar="DIR", help="working directory relative to the submission folder")
     runs.add_argument("--env", type=variable, action="append", default=[], metavar="NAME=VALUE")
-    runs.add_argument("--status", metavar="FILE", help="write how the command ended here, as JSON")
+    runs.add_argument("--status", metavar="FILE", help="write command status as JSON to this file")
 
     calls = actions.add_parser(
         "call",
-        help="call a function in the student's code",
+        help="call a function in student code",
         usage="submission call [options] file function [arguments]\n"
         "       submission call [options] --batch calls.json file",
-        description="Prints what the function returned, as JSON. What it prints itself goes to"
-        " stderr. Exits with another code than 0 if it returned nothing that can be compared: it"
-        " threw an error, ran out of time (%d), couldn't be compiled or isn't there." % TIMED_OUT,
+        description="Prints the return value as JSON to stdout and program output to stderr."
+        " Exits %d on timeout, 1 on call or compile errors, and %d if the call could not start." % (TIMED_OUT, FAILED),
     )
     calls.add_argument("--timeout", type=seconds, default=${DEFAULT_RUN_TIMEOUT_SECONDS}, metavar="SECONDS",
-                       help="default %(default)s, not counting the time to compile")
+                       help="timeout in seconds, excluding compilation (default: %(default)s)")
     calls.add_argument("--max-output", type=size, default=${DEFAULT_MAX_OUTPUT_BYTES}, metavar="BYTES",
-                       help="kept of what is returned and of what is printed, default %(default)s")
-    calls.add_argument("--status", metavar="FILE", help="write how the call ended here, as JSON")
+                       help="max bytes kept for return values and output (default: %(default)s)")
+    calls.add_argument("--status", metavar="FILE", help="write call status as JSON to this file")
     calls.add_argument("--batch", metavar="FILE",
-                       help='make many calls in one program: a list of {"function", "args"}, or - to'
-                       " read it from input. Prints a list of results")
-    calls.add_argument("file", help="relative to the submission's folder")
-    calls.add_argument("function", nargs="?", help="or Class.method")
+                       help='run multiple calls from a JSON array of {"function", "args"} (use - for stdin)')
+    calls.add_argument("file", help="path relative to the submission folder")
+    calls.add_argument("function", nargs="?", help="function name or Class.method")
     calls.add_argument("args", nargs=argparse.REMAINDER, metavar="arguments",
-                       help="""as JSON: 2 '"text"' '[1, 2]'""")
+                       help="""JSON arguments (e.g. 2 '"text"' '[1, 2]')""")
 
-    puts = actions.add_parser("put", help="copy a file to the student's container")
+    puts = actions.add_parser("put", help="copy a file into the student container")
     puts.add_argument("file")
-    puts.add_argument("path", help="relative to the submission's folder")
+    puts.add_argument("path", help="destination path relative to the submission folder")
 
-    gets = actions.add_parser("get", help="copy a file from the student's container")
+    gets = actions.add_parser("get", help="copy a file from the student container")
     gets.add_argument("--max-size", type=size, default=${DEFAULT_MAX_FILE_BYTES}, metavar="BYTES",
-                      help="default %(default)s")
-    gets.add_argument("path", help="relative to the submission's folder")
+                      help="max file size in bytes (default: %(default)s)")
+    gets.add_argument("path", help="source path relative to the submission folder")
     gets.add_argument("file")
 
     argv = sys.argv[1:]
@@ -1072,7 +1069,7 @@ def main():
     options = parser.parse_args(argv)
     if options.action == "run":
         if not command:
-            runs.error("give the command after --")
+            runs.error("missing command after --")
         sys.exit(run(options, command))
     if options.action == "call":
         sys.exit(call(options, calls))

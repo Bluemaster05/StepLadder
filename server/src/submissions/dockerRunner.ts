@@ -897,8 +897,7 @@ export class GradingContainer {
       '/',
     );
     if (exitCode !== 0) {
-      // COPY-AUDIT: claude-opus
-      throw new GradingError('The container for the submission did not start', {
+      throw new GradingError('The student container failed to start', {
         cause: new Error(stderr.text() || `Exit code ${exitCode}`),
       });
     }

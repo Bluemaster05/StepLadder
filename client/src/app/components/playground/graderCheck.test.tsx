@@ -95,8 +95,8 @@ describe('the grader check panel', () => {
 
   it.each([
     ['no grader zip', lab({ hasGrader: false }), /upload a grader zip/i],
-    ['no full-marks sample', lab({ samples: [sample(1, { expectedScore: null })] }), /expects full marks \(10\)/i],
-    ['too much memory', lab({}, { memoryMb: 600 }), /1112 MB .* 1024 MB/],
+    ['no full-marks sample', lab({ samples: [sample(1, { expectedScore: null })] }), /expected score of 10/i],
+    ['too much memory', lab({}, { memoryMb: 600 }), /1112 MB.*1024 MB/],
   ])('says what is in the way with %s', (_name, value, text) => {
     show(value);
     expect(screen.getByText(text)).toBeTruthy();
@@ -128,7 +128,7 @@ describe('the grader check panel', () => {
       lab({ graderCheck: check({ notCovered: ['a.go'], notCoveredCount: 3, needsConfirmation: true }) })
     );
     expect(screen.getByText('and 2 more')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'My grader never runs these files' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm grader never runs these files' }));
     expect(onConfirm).toHaveBeenCalledOnce();
   });
 

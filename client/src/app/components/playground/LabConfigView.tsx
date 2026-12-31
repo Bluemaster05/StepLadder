@@ -263,9 +263,8 @@ export function LabConfigView(props: LabConfigViewProps) {
                 </button>
                 {lab.sourceConfigCheckedStepCount > 0 && (
                   <p className={`${configStyles.hint} ${styles.noMargin}`}>
-                    {/* COPY-AUDIT: claude-opus */}
-                    New submissions to {plural(lab.sourceConfigCheckedStepCount, 'checked step')} using it wait until
-                    the grader passes the check again.
+                    Updating puts new submissions on {plural(lab.sourceConfigCheckedStepCount, 'checked step')} on hold
+                    until {lab.sourceConfigCheckedStepCount === 1 ? 'it passes' : 'each passes'} the grader check again.
                   </p>
                 )}
               </div>

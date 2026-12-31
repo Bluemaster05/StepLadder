@@ -691,16 +691,16 @@ def reads(): return sys.stdin.read()
       });
       try {
         for (const [command, message] of [
-          ['a.py', 'give the function'],
-          ['a.py one text', 'Text needs quotes'],
-          ['a.py one NaN', 'not JSON'],
-          ['a.py one --timeout 5', 'options go before the file'],
-          ["a.py 'one()'", "not a function's name"],
-          ['a.rb one', 'Use submission run'],
-          ['--batch no.json a.py', "can't read no.json"],
+          ['a.py', 'missing function name'],
+          ['a.py one text', 'quote strings as'],
+          ['a.py one NaN', 'not valid JSON'],
+          ['a.py one --timeout 5', 'place options before the file'],
+          ["a.py 'one()'", 'invalid function name'],
+          ['a.rb one', "Use 'submission run'"],
+          ['--batch no.json a.py', 'cannot read no.json'],
           ['--batch - a.py one', 'in the batch file'],
-          ['--batch - a.py < /dev/null', 'not JSON'],
-          ["--batch - a.py <<< '{}'", 'must be a list'],
+          ['--batch - a.py < /dev/null', 'not valid JSON'],
+          ["--batch - a.py <<< '{}'", 'must be a JSON array'],
           [
             `--batch - a.py <<< '[{"function": "one", "arg": []}]'`,
             'each call',

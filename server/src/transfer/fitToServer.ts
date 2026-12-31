@@ -34,7 +34,6 @@ export function fitToServer(
   }
   if ((settings.studentMemoryMb ?? 0) > limits.maxGraderMemoryMb) {
     fitted.studentMemoryMb = limits.maxGraderMemoryMb;
-    // COPY-AUDIT: claude-opus
     warnings.push(
       `${label}: Student memory limit lowered from ${settings.studentMemoryMb} to ${fitted.studentMemoryMb} MB (server maximum).`,
     );

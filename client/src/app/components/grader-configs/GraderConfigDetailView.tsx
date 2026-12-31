@@ -213,22 +213,17 @@ export function GraderConfigDetailView({
             )}
           </Section>
 
-          {/* COPY-AUDIT: claude-opus */}
           <Section id="student-title" title="Student code">
-            {/* COPY-AUDIT: claude-opus */}
             <p className={`${styles.hint} ${styles.panelIntro}`}>
-              Used in isolated runs, where student code has its own container.
+              Applies to isolated runs only.
             </p>
             <dl className={styles.details}>
-              {/* COPY-AUDIT: claude-opus */}
               <dt>Memory limit</dt>
               <dd>{config.studentMemoryMb} MB</dd>
-              {/* COPY-AUDIT: claude-opus */}
-              <dt>Network</dt>
-              <dd>{config.studentNetwork === 'GRADER' ? "The grader's network" : 'No network access'}</dd>
-              {/* COPY-AUDIT: claude-opus */}
+              <dt>Network access</dt>
+              <dd>{config.studentNetwork === 'GRADER' ? "Grader's network" : 'No network access'}</dd>
               <dt>Submitted files</dt>
-              <dd>{config.shareSubmission ? 'Shared with the grader (read-only)' : 'Not shared with the grader'}</dd>
+              <dd>{config.shareSubmission ? 'Shared with grader (read-only)' : 'Not shared'}</dd>
             </dl>
             {config.shareSubmission && <SharedFilesWarning inPanel />}
           </Section>

@@ -168,7 +168,6 @@ export function LabShellPanel(props: LabShellPanelProps) {
               checked={props.isolated}
               onChange={(e) => props.onIsolatedChange(e.target.checked)}
             />
-            {/* COPY-AUDIT: claude-opus */}
             Run student code in its own container
           </label>
           <button
@@ -196,7 +195,6 @@ export function LabShellPanel(props: LabShellPanelProps) {
         <div>
           <h2 id="shell-title" className={configStyles.sectionTitle}>
             Shell on {session.sampleName}
-            {/* COPY-AUDIT: claude-opus */}
             {session.isolated && <span className={configStyles.tag}>Isolated</span>}
             {session.agentName && (
               <span className={configStyles.tag} title="Opened by a coding agent with this access token">
@@ -376,8 +374,7 @@ export function LabShellPanel(props: LabShellPanelProps) {
       )}
       {session.isolated && (
         <p className={configStyles.hint}>
-          {/* COPY-AUDIT: claude-opus */}
-          Terminals open in the grader&apos;s container. Student code runs through the <code>submission</code> command.
+          Terminals open in the grader&apos;s container. Use the <code>submission</code> command to run student code.
         </p>
       )}
       <p className={configStyles.hint}>

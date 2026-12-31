@@ -220,13 +220,11 @@ export function GraderConfigFields({
 
       {activeTab === 'student' && (
         <>
-          {/* COPY-AUDIT: claude-opus */}
           <p className={`${styles.hint} ${styles.panelIntro}`}>
-            Used in isolated runs, where student code has its own container.
+            Applies to isolated runs only.
           </p>
           <div className={styles.fieldGrid}>
             <label className={styles.field}>
-              {/* COPY-AUDIT: claude-opus */}
               <span className={styles.label}>Student memory limit (MB)</span>
               <input
                 className={styles.input}
@@ -238,8 +236,7 @@ export function GraderConfigFields({
               />
               {limits && (
                 <span className={styles.hint}>
-                  {/* COPY-AUDIT: claude-opus */}
-                  With the grader&apos;s memory limit, up to {limits.maxGraderMemoryMb} MB.
+                  Combined with the grader&apos;s memory limit, up to {limits.maxGraderMemoryMb} MB.
                 </span>
               )}
             </label>
@@ -250,12 +247,10 @@ export function GraderConfigFields({
                   checked={draft.studentUsesNetwork}
                   onChange={(e) => onChange({ studentUsesNetwork: e.target.checked })}
                 />
-                {/* COPY-AUDIT: claude-opus */}
                 Connect student code to the grader&apos;s network
               </label>
-              {/* COPY-AUDIT: claude-opus */}
               <span className={`${styles.hint} ${styles.checkboxHint}`}>
-                Needed when the grader sends requests to a student&apos;s server.
+                Shares localhost and any grader network access so the grader can reach a student server.
               </span>
             </div>
             <div className={`${styles.field} ${styles.fieldWide}`}>
@@ -265,12 +260,10 @@ export function GraderConfigFields({
                   checked={draft.shareSubmission}
                   onChange={(e) => onChange({ shareSubmission: e.target.checked })}
                 />
-                {/* COPY-AUDIT: claude-opus */}
                 Share submitted files with the grader
               </label>
-              {/* COPY-AUDIT: claude-opus */}
               <span className={`${styles.hint} ${styles.checkboxHint}`}>
-                Gives the grader a read-only copy, for images, PDFs or source checks.
+                Gives the grader a read-only copy for inspecting files such as images, PDFs, or source code.
               </span>
             </div>
           </div>
@@ -300,10 +293,9 @@ export function GraderConfigFields({
                 placeholder="e.g. apt-get update && apt-get install -y python3-pip"
                 spellCheck={false}
               />
-              {/* COPY-AUDIT: claude-opus */}
               <span className={styles.hint}>
-                Install runtimes and system packages here. Student code can read everything this
-                adds, so keep tests and secrets in the grader zip.
+                Install runtimes and system packages. Student code can read everything added here, so
+                keep tests and secrets in the grader zip.
               </span>
             </label>
           </div>

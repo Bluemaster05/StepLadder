@@ -337,12 +337,11 @@ export class LabRunWorker
           onOutput: live.push,
         },
       });
-      // COPY-AUDIT: claude-opus
       if (run.isCheck && studentImage) {
         // As in real grading, a score over the total counts as the total
         if (Math.min(parsed.score, lab.totalPoints) < lab.totalPoints - 1e-9) {
           check.problems.push(
-            `The sample got ${parsed.score} of ${lab.totalPoints} points with the submission in its own container`,
+            `Sample scored ${parsed.score} of ${lab.totalPoints} points in an isolated run (full credit required).`,
           );
         } else if (sharesFiles(config, files)) {
           const { problem, ...notCovered } = await findSharedCode({
@@ -359,7 +358,7 @@ export class LabRunWorker
       finishLabRun(run, outcome, { ok: true, output: parsed });
     } catch (err) {
       finishLabRun(run, outcome, { ok: false, error: err });
-      check.problems.push(run.errorReason ?? 'The check failed');
+      check.problems.push(run.errorReason ?? 'Grader check failed');
       if (!(err instanceof GradingError)) {
         this.logger.error(`Lab run ${run.id} failed`, stackOf(err));
       }

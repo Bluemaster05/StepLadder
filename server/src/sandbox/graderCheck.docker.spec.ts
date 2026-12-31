@@ -26,7 +26,7 @@ const PYTHON = 'python:3.12-slim-trixie';
 const NODE = 'node:24-trixie';
 const JAVA = 'eclipse-temurin:21-jdk-noble';
 
-const RAN = expect.stringContaining('ran the student’s code');
+const RAN = expect.stringContaining('ran student code in the grader container');
 const OUT = `echo '{"score": 10, "feedbackHtml": ""}' > out/out.json`;
 
 interface Case {

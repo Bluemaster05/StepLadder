@@ -639,7 +639,7 @@ describe('GradingContainer.start for a pair', () => {
     const failed = await container.waitForHelper().catch((err: unknown) => err);
     expect(failed).toBeInstanceOf(GradingError);
     expect(failed).toMatchObject({
-      message: 'The container for the submission did not start',
+      message: 'The student container failed to start',
       cause: new Error('Connection refused'),
     });
   });

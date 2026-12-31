@@ -88,7 +88,7 @@ describe.skipIf(!python)('the submission scripts', () => {
     it("doesn't run anything when the status can't be written", () => {
       const result = submission('run', '--status', 'no/dir', '--', 'true');
       expect(result.status).toBe(125);
-      expect(result.stderr).toContain("can't write the status file");
+      expect(result.stderr).toContain('cannot write status file');
     });
 
     it('leaves no partial file when get fails', async () => {

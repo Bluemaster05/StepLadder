@@ -103,9 +103,8 @@ export const inAppMessages = {
     body: `A submission for ${assignment} could not be graded.`,
   }),
 
-  // COPY-AUDIT: claude-opus
   gradingHeld: (step: string, assignment: string): InAppText => ({
-    title: `Submissions waiting on ${step}`,
+    title: `Submissions on hold for ${step}`,
     body: `The grader for ${assignment} has not passed the grader check.`,
   }),
 

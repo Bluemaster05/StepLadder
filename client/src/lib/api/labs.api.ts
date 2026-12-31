@@ -208,14 +208,14 @@ export async function checkLabGrader(id: number, sampleId: number): Promise<ApiR
     params: { path: { id } },
     body: { sampleId },
   });
-  if (error || !data) return apiFailure(error, 'Could not start the grader check');
+  if (error || !data) return apiFailure(error, 'Could not start grader check');
   return { success: true, data: data.items, error: null };
 }
 
 /** The teacher's word that the grader never runs the shared files the check couldn't test. */
 export async function confirmLabCheck(id: number): Promise<ApiResponse<LabDto>> {
   const { data, error } = await client.POST('/api/labs/{id}/check/confirmation', { params: { path: { id } } });
-  if (error || !data) return apiFailure(error, 'Could not save the confirmation');
+  if (error || !data) return apiFailure(error, 'Could not save confirmation');
   return { success: true, data, error: null };
 }
 

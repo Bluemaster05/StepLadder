@@ -560,7 +560,7 @@ else: print("no answer")'`,
 
   describe('files the student uploaded', () => {
     const UNCHANGED =
-      /unchanged from the submission. To read uploaded files, turn on Share submission/;
+      /unchanged from the submission. To read uploaded files, enable 'Share submitted files with the grader'/;
 
     it('are refused by submission get, and what the student’s code wrote is not', async () => {
       const { pair } = await startPair({

@@ -79,7 +79,6 @@ export function checkGraderSettings(
     );
   }
   if ((values.studentMemoryMb ?? 0) > limits.maxGraderMemoryMb) {
-    // COPY-AUDIT: claude-opus
     errors.push(
       `Student memory limit can be at most ${limits.maxGraderMemoryMb} MB (the platform maximum)`,
     );
@@ -100,9 +99,8 @@ export function checkIsolation(
   const studentMemoryMb =
     values.studentMemoryMb ?? DEFAULT_ISOLATION_SETTINGS.studentMemoryMb;
   if (values.memoryMb + studentMemoryMb > limits.maxGraderMemoryMb) {
-    // COPY-AUDIT: claude-opus
     errors.push(
-      `Memory limit (${values.memoryMb} MB) and student memory limit (${studentMemoryMb} MB) can be at most ${limits.maxGraderMemoryMb} MB together (the platform maximum)`,
+      `Combined grader memory (${values.memoryMb} MB) and student memory (${studentMemoryMb} MB) cannot exceed ${limits.maxGraderMemoryMb} MB (the platform maximum)`,
     );
   }
   return errors;
