@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Put, Query } from '@nestjs/common';
 import { ApiOperation, ApiResponse } from '@nestjs/swagger';
-import { Roles } from '../auth/roles.decorator';
+import { PlatformViewers, Roles } from '../auth/roles.decorator';
 import { ErrorResponseDto } from '../common/dto/error-response.dto';
 import { Role } from '../users/enums/role.enum';
 import { AdminPerformanceService } from './adminPerformance.service';
@@ -20,9 +20,10 @@ export class AdminPerformanceController {
   constructor(private readonly performance: AdminPerformanceService) {}
 
   @Get('requests')
+  @PlatformViewers()
   @ApiOperation({
     summary:
-      'Request latency percentiles, overall and over time, for all endpoints or one (platform admins only)',
+      'Request latency percentiles, overall and over time, for all endpoints or one (platform admins and viewers)',
   })
   @ApiResponse({ status: 200, type: RequestPerformanceDto })
   @ApiResponse({ status: 400, type: ErrorResponseDto })
@@ -34,9 +35,10 @@ export class AdminPerformanceController {
   }
 
   @Get('endpoints')
+  @PlatformViewers()
   @ApiOperation({
     summary:
-      'Latency of each endpoint, most total time first (platform admins only)',
+      'Latency of each endpoint, most total time first (platform admins and viewers)',
   })
   @ApiResponse({ status: 200, type: [EndpointPerformanceDto] })
   @ApiResponse({ status: 400, type: ErrorResponseDto })
@@ -62,9 +64,10 @@ export class AdminPerformanceController {
   }
 
   @Get('server')
+  @PlatformViewers()
   @ApiOperation({
     summary:
-      'CPU, memory, event loop delay, database round trip and grading load over time (platform admins only)',
+      'CPU, memory, event loop delay, database round trip and grading load over time (platform admins and viewers)',
   })
   @ApiResponse({ status: 200, type: ServerPerformanceDto })
   @ApiResponse({ status: 400, type: ErrorResponseDto })

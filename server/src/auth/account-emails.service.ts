@@ -14,6 +14,11 @@ function roleLabel(user: Pick<User, 'roles'>): string {
   if (hasRole(user, Role.TEACHER) && hasRole(user, Role.PLATFORM_ADMIN)) {
     return 'teacher and platform admin';
   }
+  if (hasRole(user, Role.PLATFORM_VIEWER)) {
+    return hasRole(user, Role.TEACHER)
+      ? 'teacher and platform viewer'
+      : 'student and platform viewer';
+  }
   if (hasRole(user, Role.TEACHER)) return 'teacher';
   if (hasRole(user, Role.PLATFORM_ADMIN)) return 'platform admin';
   return 'student';

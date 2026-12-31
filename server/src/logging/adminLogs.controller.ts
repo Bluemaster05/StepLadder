@@ -8,7 +8,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
-import { Roles } from '../auth/roles.decorator';
+import { PlatformViewers, Roles } from '../auth/roles.decorator';
 import { Role } from '../users/enums/role.enum';
 import { ErrorResponseDto } from '../common/dto/error-response.dto';
 import { AdminLogsService } from './adminLogs.service';
@@ -34,8 +34,10 @@ export class AdminLogsController {
   ) {}
 
   @Get('requests')
+  @PlatformViewers()
   @ApiOperation({
-    summary: 'List recorded API requests, newest first (platform admins only)',
+    summary:
+      'List recorded API requests, newest first (platform admins and viewers)',
     description:
       'Which requests are recorded depends on the request log mode. Paginate with nextCursor.',
   })
@@ -48,9 +50,10 @@ export class AdminLogsController {
   }
 
   @Get('requests/:id')
+  @PlatformViewers()
   @ApiOperation({
     summary:
-      'One recorded request with its headers, bodies and the logs it produced (platform admins only)',
+      'One recorded request with its headers, bodies and the logs it produced (platform admins and viewers)',
   })
   @ApiParam({ name: 'id', type: Number })
   @ApiResponse({ status: 200, type: RequestLogDetailDto })
@@ -63,9 +66,10 @@ export class AdminLogsController {
   }
 
   @Get('app')
+  @PlatformViewers()
   @ApiOperation({
     summary:
-      'List errors and warnings from the API and grading workers, newest first (platform admins only)',
+      'List errors and warnings from the API and grading workers, newest first (platform admins and viewers)',
   })
   @ApiResponse({ status: 200, type: AppLogListResponseDto })
   @ApiResponse({ status: 403, type: ErrorResponseDto })
@@ -74,8 +78,9 @@ export class AdminLogsController {
   }
 
   @Get('app/:id')
+  @PlatformViewers()
   @ApiOperation({
-    summary: 'One log with its stack trace (platform admins only)',
+    summary: 'One log with its stack trace (platform admins and viewers)',
   })
   @ApiParam({ name: 'id', type: Number })
   @ApiResponse({ status: 200, type: AppLogDetailDto })
@@ -86,8 +91,9 @@ export class AdminLogsController {
   }
 
   @Get('settings')
+  @PlatformViewers()
   @ApiOperation({
-    summary: 'Request log mode and log retention (platform admins only)',
+    summary: 'Request log mode and log retention (platform admins and viewers)',
   })
   @ApiResponse({ status: 200, type: LoggingSettingsDto })
   @ApiResponse({ status: 403, type: ErrorResponseDto })

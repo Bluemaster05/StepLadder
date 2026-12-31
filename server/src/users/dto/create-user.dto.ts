@@ -29,7 +29,7 @@ export class CreateUserDto extends UserNameDto {
 
   @ApiProperty({
     description:
-      'The account roles. Allowed sets: STUDENT, TEACHER, PLATFORM_ADMIN, or TEACHER and PLATFORM_ADMIN together.',
+      'The account roles. Allowed sets: STUDENT, TEACHER or PLATFORM_ADMIN alone, TEACHER with PLATFORM_ADMIN, or STUDENT or TEACHER with PLATFORM_VIEWER.',
     enum: Role,
     enumName: 'Role',
     isArray: true,

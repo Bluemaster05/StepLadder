@@ -35,7 +35,12 @@ export interface GraderConfigDetailViewProps {
   usageError: string | null;
   onRetryUsage: () => void;
   onUsagePageChange: (page: number) => void;
-  usageHref: (step: GraderConfigUsageStepDto) => string;
+  /** Null for a step in a course the user can't open */
+  usageHref: (step: GraderConfigUsageStepDto) => string | null;
+  /** Usage covers every course (platform admins and viewers), not only the user's own */
+  isPlatformWide: boolean;
+  /** Whether the user can have configs of their own: a student who is a platform viewer can't */
+  canCreate: boolean;
   onDuplicate: () => void;
   isDuplicating: boolean;
   onExport: () => void;
@@ -79,6 +84,8 @@ export function GraderConfigDetailView({
   onRetryUsage,
   onUsagePageChange,
   usageHref,
+  isPlatformWide,
+  canCreate,
   onDuplicate,
   isDuplicating,
   onExport,
@@ -134,16 +141,18 @@ export function GraderConfigDetailView({
               Edit
             </AppLink>
           )}
-          <button type="button" className={styles.button} onClick={onDuplicate} disabled={isDuplicating}>
-            {isDuplicating ? 'Copying...' : 'Duplicate'}
-          </button>
+          {canCreate && (
+            <button type="button" className={styles.button} onClick={onDuplicate} disabled={isDuplicating}>
+              {isDuplicating ? 'Copying...' : 'Duplicate'}
+            </button>
+          )}
           <button type="button" className={styles.button} onClick={onExport} disabled={exporting}>
             {exporting ? 'Exporting...' : 'Export JSON'}
           </button>
         </div>
       </div>
 
-      {!config.canEdit && (
+      {!config.canEdit && canCreate && (
         <div className={styles.callout} role="note">
           <span className={styles.calloutTitle}>
             {config.isSystemDefault
@@ -315,17 +324,25 @@ export function GraderConfigDetailView({
                 ))}
               </ul>
             ) : usage.total === 0 ? (
-              <p className={styles.notice}>None of your autograded steps use this config.</p>
+              <p className={styles.notice}>{isPlatformWide ? 'No autograded steps use this config.' : 'None of your autograded steps use this config.'}</p>
             ) : (
               <>
                 <ul className={styles.usageList}>
-                  {usage.items.map((step) => (
-                    <li key={step.stepId}>
-                      <AppLink href={usageHref(step)} className={styles.usageLink}>
-                        {step.courseTitle} › {step.assignmentTitle} › Step {step.stepOrder}
-                      </AppLink>
-                    </li>
-                  ))}
+                  {usage.items.map((step) => {
+                    const href = usageHref(step);
+                    const label = `${step.courseTitle} › ${step.assignmentTitle} › Step ${step.stepOrder}`;
+                    return (
+                      <li key={step.stepId}>
+                        {href ? (
+                          <AppLink href={href} className={styles.usageLink}>
+                            {label}
+                          </AppLink>
+                        ) : (
+                          label
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
                 <Pager {...usage} onPageChange={onUsagePageChange} label="Usage pages" />
               </>

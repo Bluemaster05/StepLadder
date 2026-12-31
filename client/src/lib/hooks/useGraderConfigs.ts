@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { getProfile } from '@/lib/api/auth.api';
 import {
   deleteGraderConfig,
   duplicateGraderConfig,
@@ -17,6 +16,8 @@ import {
 import type { PlatformLimitsDraft } from '@/app/components/grader-configs/types';
 import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import { actionErrors, dismissNotification, notifyError, notifySuccess } from '@/lib/notifications';
+import { canViewPlatform, isStaffAccount } from '@/lib/routeAccess';
+import { useAccountRoles } from './useAccountRoles';
 import { useErrorSnackbar } from './useErrorSnackbar';
 
 const actionError = actionErrors('grader-configs');
@@ -60,27 +61,10 @@ function limitsToDraft(limits: GraderLimitsDto): PlatformLimitsDraft {
   };
 }
 
-/** Whether the signed-in user is a platform admin (who edits the default and the caps). */
-export function useIsPlatformAdmin(): boolean {
-  const [isAdmin, setIsAdmin] = useState(false);
-  useEffect(() => {
-    let cancelled = false;
-    getProfile()
-      .then((res) => {
-        if (!cancelled && res.success && res.data) setIsAdmin(res.data.roles.includes('PLATFORM_ADMIN'));
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-  return isAdmin;
-}
-
 /** Container logic for the grader configs list: configs, duplicate/delete, and platform caps. */
 export function useGraderConfigs() {
   const router = useRouter();
-  const isAdmin = useIsPlatformAdmin();
+  const roles = useAccountRoles();
   const [configs, setConfigs] = useState<GraderConfigResponseDto[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -248,7 +232,10 @@ export function useGraderConfigs() {
     loading: !loaded,
     error: hasConfigs ? null : error,
     onRetry,
-    isAdmin,
+    isPlatformWide: roles !== null && canViewPlatform(roles),
+    canEditLimits: roles !== null && roles.includes('PLATFORM_ADMIN'),
+    // Until the roles load, as for a teacher: nearly everyone who opens this page is one
+    canCreate: roles === null || isStaffAccount(roles),
     limits,
     limitsDraft,
     onLimitsDraftChange: (patch: Partial<PlatformLimitsDraft>) =>

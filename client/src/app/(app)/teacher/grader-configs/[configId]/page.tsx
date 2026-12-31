@@ -23,6 +23,8 @@ export default function TeacherGraderConfigPage() {
       onRetryUsage={detail.onRetryUsage}
       onUsagePageChange={detail.onUsagePageChange}
       usageHref={detail.usageHref}
+      isPlatformWide={detail.isPlatformWide}
+      canCreate={detail.canCreate}
       onDuplicate={detail.onDuplicate}
       isDuplicating={detail.isDuplicating}
       onExport={detail.onExport}

@@ -29,7 +29,8 @@ import {
 } from './dto/grader-config.dto';
 import { GraderConfigBuildsDto } from '../grader-images/dto/grader-image-build.dto';
 
-// Teachers and platform admins only (checked in the service); TAs and students get 403
+// Teachers and platform admins (checked in the service); platform viewers can read. Other TAs
+// and students get 403
 @Controller('grader-configs')
 export class GraderConfigsController {
   constructor(private readonly graderConfigsService: GraderConfigsService) {}

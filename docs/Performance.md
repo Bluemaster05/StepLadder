@@ -1,6 +1,6 @@
 # Finding out why the app is slow
 
-Platform admins have a **Performance** page (Manage > Performance, `/teacher/performance`).
+Platform admins and platform viewers have a **Performance** page (Manage > Performance, `/teacher/performance`).
 It shows how long API requests take, which endpoints are slow, and how busy the server was.
 
 ## Where to look

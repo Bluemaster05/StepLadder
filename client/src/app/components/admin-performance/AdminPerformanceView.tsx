@@ -48,6 +48,8 @@ export interface AdminPerformanceViewProps {
   loadedAt: number | null;
   onRefresh: () => void;
   requestHref: (id: number) => string;
+  /** False for platform viewers, who can't change limits or log settings */
+  canManage: boolean;
   logSettingsHref: string;
   /** The log of flagged requests, for the same time range. */
   flaggedHref: string;
@@ -423,6 +425,7 @@ export function AdminPerformanceView({
   loadedAt,
   onRefresh,
   requestHref,
+  canManage,
   logSettingsHref,
   flaggedHref,
   limitsDraft,
@@ -491,9 +494,11 @@ export function AdminPerformanceView({
             {ownLimits && <span className={runStyles.cellSub}>{ownLimits}</span>}
           </span>
           <span className={styles.endpointActions}>
-            <button type="button" className={runStyles.button} onClick={onEditLimits} disabled={loading}>
-              Set limits
-            </button>
+            {canManage && (
+              <button type="button" className={runStyles.button} onClick={onEditLimits} disabled={loading}>
+                Set limits
+              </button>
+            )}
             <button type="button" className={runStyles.button} onClick={() => set({ endpoint: null })}>
               Show all endpoints
             </button>
@@ -579,12 +584,14 @@ export function AdminPerformanceView({
               {!endpoint && (
                 <>
                   {' '}
-                  <AppLink href={logSettingsHref} className={runStyles.rowLink} isRow>
-                    Log settings
-                  </AppLink>
+                  {canManage && (
+                    <AppLink href={logSettingsHref} className={runStyles.rowLink} isRow>
+                      Log settings
+                    </AppLink>
+                  )}
                   {performance.summary.flaggedCount > 0 && (
                     <>
-                      {' · '}
+                      {canManage && ' · '}
                       <AppLink href={flaggedHref} className={runStyles.rowLink} isRow>
                         View flagged requests
                       </AppLink>

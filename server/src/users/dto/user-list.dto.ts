@@ -21,7 +21,7 @@ export class UsersQueryDto {
 
   @ApiPropertyOptional({
     description:
-      'Only users with this role (a teacher who is also an admin matches both)',
+      'Only users with this role (someone with two roles matches both)',
     enum: Role,
     enumName: 'Role',
   })
@@ -51,6 +51,7 @@ export class UserRoleCountsDto {
   @ApiProperty() all!: number;
   @ApiProperty() STUDENT!: number;
   @ApiProperty() TEACHER!: number;
+  @ApiProperty() PLATFORM_VIEWER!: number;
   @ApiProperty() PLATFORM_ADMIN!: number;
 }
 

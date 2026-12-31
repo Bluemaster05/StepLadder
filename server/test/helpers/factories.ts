@@ -25,7 +25,7 @@ import { TEST_PASSWORD, uniqueEmail } from './auth';
 let hashedPassword: Promise<string> | undefined;
 const testPasswordHash = () => (hashedPassword ??= argon2.hash(TEST_PASSWORD));
 
-/** A user with one role, or with several (only TEACHER and PLATFORM_ADMIN together are allowed). */
+/** A user with one role, or with several (see ALLOWED_ROLE_SETS). */
 export async function seedUser(
   em: EntityManager,
   role: Role | Role[],

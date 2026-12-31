@@ -1,6 +1,8 @@
 /** First and last names for the seeded accounts, by the part of the email before the @. */
 const NAMED_ACCOUNTS: Record<string, [string, string]> = {
   platformadmin: ['Pat', 'Admin'],
+  studentviewer: ['Sasha', 'Viewer'],
+  teacherviewer: ['Terry', 'Viewer'],
   dakota: ['Dakota', 'Reyes'],
   rivera: ['Maria', 'Rivera'],
   chen: ['Wei', 'Chen'],

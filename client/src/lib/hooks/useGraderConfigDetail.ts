@@ -19,6 +19,9 @@ import {
   type GraderConfigBuildsDto,
   type GraderImageBuildSummaryDto,
 } from '@/lib/api/grader-images.api';
+import { canViewPlatform, isStaffAccount } from '@/lib/routeAccess';
+import { useAccountRoles } from './useAccountRoles';
+import { getCourses } from '@/lib/api/courses.api';
 import { GRADER_CONFIGS_PATH } from './useGraderConfigs';
 import { isTemporaryFailure, SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import { actionErrors, notifySuccess } from '@/lib/notifications';
@@ -33,6 +36,9 @@ const STEPS_PAGE_SIZE = 15;
 /** Container logic for the read-only page of one grader config. */
 export function useGraderConfigDetail(configId: number) {
   const router = useRouter();
+  const roles = useAccountRoles();
+  const isPlatformWide = roles !== null && canViewPlatform(roles);
+  const [taughtCourseIds, setTaughtCourseIds] = useState<ReadonlySet<number>>(new Set());
   const [config, setConfig] = useState<GraderConfigResponseDto | null>(null);
   const [limits, setLimits] = useState<GraderLimitsDto | null>(null);
   const [usage, setUsage] = useState<GraderConfigUsageDto | null>(null);
@@ -49,6 +55,20 @@ export function useGraderConfigDetail(configId: number) {
   // Changing it loads the config again
   const [reloadKey, setReloadKey] = useState(0);
   const [usageReloadKey, setUsageReloadKey] = useState(0);
+
+  // Read from the app shell's data, so it isn't a request of its own
+  useEffect(() => {
+    let cancelled = false;
+    getCourses()
+      .then((res) => {
+        if (cancelled || !res.success) return;
+        setTaughtCourseIds(new Set(res.data.filter((c) => c.role === 'TEACHER').map((c) => c.id)));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -194,8 +214,13 @@ export function useGraderConfigDetail(configId: number) {
       setUsageReloadKey((key) => key + 1);
     },
     onUsagePageChange: setUsagePage,
+    // A teacher's list is only their own courses; admins and viewers also see ones they can't open
     usageHref: (step: GraderConfigUsageStepDto) =>
-      `/teacher/courses/${step.courseId}/assignments/${step.assignmentId}`,
+      !isPlatformWide || taughtCourseIds.has(step.courseId)
+        ? `/teacher/courses/${step.courseId}/assignments/${step.assignmentId}`
+        : null,
+    isPlatformWide,
+    canCreate: roles === null || isStaffAccount(roles),
     onDuplicate,
     isDuplicating,
     onExport,

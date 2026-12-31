@@ -9,7 +9,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
-import { Roles } from '../auth/roles.decorator';
+import { PlatformViewers, Roles } from '../auth/roles.decorator';
 import { Role } from '../users/enums/role.enum';
 import { ErrorResponseDto } from '../common/dto/error-response.dto';
 import {
@@ -26,8 +26,10 @@ export class AdminUserFeedbackController {
   constructor(private readonly userFeedback: UserFeedbackService) {}
 
   @Get()
+  @PlatformViewers()
   @ApiOperation({
-    summary: 'The feedback users sent, newest first (platform admins only)',
+    summary:
+      'The feedback users sent, newest first (platform admins and viewers)',
   })
   @ApiResponse({ status: 200, type: UserFeedbackListResponseDto })
   @ApiResponse({ status: 403, type: ErrorResponseDto })

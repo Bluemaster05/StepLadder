@@ -152,6 +152,11 @@
   background-color: var(--color-role-teacher);
 }
 
+/* Accounts are never TAs (that's per course), so its color is free here */
+.roleDotViewer {
+  background-color: var(--color-role-ta);
+}
+
 .roleDotAdmin {
   background-color: var(--color-role-admin);
 }

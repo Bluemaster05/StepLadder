@@ -9,7 +9,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
-import { Roles } from '../auth/roles.decorator';
+import { PlatformViewers, Roles } from '../auth/roles.decorator';
 import { Role } from '../users/enums/role.enum';
 import { CurrentUser } from '../common/decorators/currentUser.decorator';
 import { type JwtPayload } from '../common/types/JwtPayload.interface';
@@ -29,9 +29,10 @@ export class AdminJobsController {
   constructor(private readonly adminJobsService: AdminJobsService) {}
 
   @Get()
+  @PlatformViewers()
   @ApiOperation({
     summary:
-      'Every platform job with its schedule and last run (platform admins only)',
+      'Every platform job with its schedule and last run (platform admins and viewers)',
   })
   @ApiResponse({ status: 200, type: [PlatformJobDto] })
   @ApiResponse({ status: 403, type: ErrorResponseDto })
@@ -40,7 +41,8 @@ export class AdminJobsController {
   }
 
   @Get(':key')
-  @ApiOperation({ summary: 'One platform job (platform admins only)' })
+  @PlatformViewers()
+  @ApiOperation({ summary: 'One platform job (platform admins and viewers)' })
   @ApiParam({ name: 'key', type: String })
   @ApiResponse({ status: 200, type: PlatformJobDto })
   @ApiResponse({ status: 403, type: ErrorResponseDto })
@@ -50,8 +52,9 @@ export class AdminJobsController {
   }
 
   @Get(':key/runs')
+  @PlatformViewers()
   @ApiOperation({
-    summary: "A job's runs, newest first (platform admins only)",
+    summary: "A job's runs, newest first (platform admins and viewers)",
   })
   @ApiParam({ name: 'key', type: String })
   @ApiResponse({ status: 200, type: JobRunListResponseDto })
