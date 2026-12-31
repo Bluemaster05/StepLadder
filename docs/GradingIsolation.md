@@ -111,8 +111,13 @@ container** in the step editor (`single_container` on `/api/steps`).
 
 Playground runs and shells also keep student code in its own container, unless you untick **Run
 student code in its own container**. The lab remembers that (`Lab.singleContainer`), its coding agents'
-runs follow it, and saving the lab to a step suggests the same for the step. A grading run's page says whether it was isolated. Terminals open in
-the grader's container.
+runs follow it, and saving the lab to a step suggests the same for the step. A grading run's page says whether it was isolated.
+
+A shell with two containers can have terminals in either one, up to three in each. The student's starts
+with the workspace: the setup and build steps have only the grader's. As in grading, the helper kills
+everything in the student container when a `submission` command finishes, terminals included, and a
+reset restarts it. The playground then opens a new shell in the same terminal, after the grader run if
+one is going.
 
 ## The `submission` command
 

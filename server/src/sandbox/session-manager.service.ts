@@ -18,6 +18,7 @@ import {
 } from '../submissions/dockerRunner';
 import {
   CONTAINER_WORKSPACE,
+  containerWorkspacePath,
   prepareJobFiles,
   type JobFiles,
 } from '../submissions/prepareWorkspace';
@@ -52,6 +53,7 @@ import {
   SandboxSessionEndReasonEnum,
   SandboxSessionStatusEnum,
   SandboxStageEnum,
+  ShellContainerEnum,
 } from '../labs/enums/sandboxSession.enum';
 import type { CheckpointRecord } from '../labs/checkpoints';
 import { LiveOutputPublisher } from '../labs/liveOutput';
@@ -71,8 +73,12 @@ const MINUTE_MS = 60_000;
 const REAP_EVERY_MS = 30_000;
 // Input more often than this doesn't rewrite lastActivityAt every keystroke
 const TOUCH_EVERY_MS = 30_000;
-// At most this many terminals per session
-export const MAX_SHELLS_PER_SESSION = 3;
+// At most this many terminals in each of a session's containers
+export const MAX_SHELLS_PER_CONTAINER = 3;
+// A shell's exit code when it was killed: 128 + SIGKILL
+const KILLED_EXIT_CODE = 137;
+// How long a killed terminal waits before it opens a new shell
+const REOPEN_AFTER_MS = 250;
 const WORKER_ID = `${os.hostname()}:${process.pid}`;
 
 interface LiveSession {
@@ -90,8 +96,8 @@ interface LiveSession {
   layers: LayerImages;
   stage: SandboxStageEnum;
   shells: Set<ContainerShell>;
-  /** Terminals still opening, which count towards the limit too. */
-  opening: number;
+  /** Terminals in each container, counting ones whose shell is still opening. */
+  terminals: Record<ShellContainerEnum, number>;
   /** A step change or grader run is in progress. */
   busy: boolean;
   lastTouch: number;
@@ -260,7 +266,7 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
         layers,
         stage: session.stage,
         shells: new Set(),
-        opening: 0,
+        terminals: { GRADER: 0, STUDENT: 0 },
         busy: false,
         lastTouch: Date.now(),
       });
@@ -655,41 +661,55 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   /**
-   * Connect a browser terminal (through the API) to a new shell in the container.
-   * Binary frames are terminal bytes both ways; text frames carry JSON control messages:
-   * {"type":"resize","cols","rows"} from the browser, {"type":"exit"} back when the shell ends.
+   * Connect a browser terminal (through the API) to a new shell in one of the session's
+   * containers. Binary frames are terminal bytes both ways; text frames carry JSON control
+   * messages: {"type":"resize","cols","rows"} from the browser, {"type":"exit"} back when the
+   * shell ends.
+   *
+   * The student container's helper kills everything in it after each `submission` command, as
+   * in real grading, and a reset restarts it. A terminal there gets a new shell when that
+   * happens, instead of ending.
    */
   async attachShell(
     sessionId: number,
     socket: WebSocket,
     cols: number,
     rows: number,
+    target: ShellContainerEnum = ShellContainerEnum.GRADER,
   ): Promise<void> {
     const live = this.requireLive(sessionId);
-    const container = live.container;
+    const inStudent = target === ShellContainerEnum.STUDENT;
+    const { pair } = live;
+    const container = inStudent ? pair?.student : live.container;
     if (!container) {
-      throw new SessionStateError('The container is being replaced');
-    }
-    if (live.shells.size + live.opening >= MAX_SHELLS_PER_SESSION) {
       throw new SessionStateError(
-        `At most ${MAX_SHELLS_PER_SESSION} terminals per session`,
+        inStudent && live.container
+          ? 'The student container starts at the "Workspace laid out" step'
+          : 'The container is being replaced',
+      );
+    }
+    if (live.terminals[target] >= MAX_SHELLS_PER_CONTAINER) {
+      throw new SessionStateError(
+        `Up to ${MAX_SHELLS_PER_CONTAINER} terminals can be open per container`,
       );
     }
     // Listen before the shell opens, so keys typed meanwhile aren't lost
     const early: { buffer: Buffer; isBinary: boolean }[] = [];
     let shell: ContainerShell | null = null;
+    let reopening = false;
+    let size = { cols, rows };
     let socketClosed = false;
     const handle = (buffer: Buffer, isBinary: boolean) => {
+      const control = isBinary ? null : parseControl(buffer.toString('utf8'));
+      if (control) size = control;
       if (!shell) {
-        if (early.length < 100) early.push({ buffer, isBinary });
+        // Keys meant for a shell that was just killed aren't given to the next one
+        if (!reopening && early.length < 100) early.push({ buffer, isBinary });
         return;
       }
-      if (!isBinary) {
-        const control = parseControl(buffer.toString('utf8'));
-        if (control) {
-          void shell.resize(control.cols, control.rows);
-          return;
-        }
+      if (control) {
+        void shell.resize(control.cols, control.rows);
+        return;
       }
       shell.stream.write(buffer);
       void this.touch(sessionId);
@@ -704,42 +724,114 @@ export class SessionManager implements OnApplicationBootstrap, OnModuleDestroy {
     });
     // A bad frame closes the socket too; without a listener it would end the process
     socket.on('error', () => socket.terminate());
+
+    live.terminals[target]++;
+    let counted = true;
+    const release = () => {
+      if (counted) live.terminals[target]--;
+      counted = false;
+    };
     socket.on('close', () => {
       socketClosed = true;
+      release();
       if (shell) {
         live.shells.delete(shell);
         shell.stream.end();
       }
     });
-
-    live.opening++;
-    const opened = await container
-      .openShell(cols, rows, shellDir(live.stage))
-      .finally(() => live.opening--);
-    if (socketClosed) {
-      opened.stream.end();
-      return;
-    }
-    shell = opened;
-    live.shells.add(opened);
-    await this.touch(sessionId, true);
-
-    const relay = new ShellRelay(socket, opened.stream);
-    socket.on('close', () => relay.stop());
-    opened.stream.on('data', (chunk: Buffer) => relay.send(chunk, true));
-    const closed = () => {
-      live.shells.delete(opened);
+    const hangUp = () => {
+      release();
       if (socket.readyState === socket.OPEN) {
         socket.send(JSON.stringify({ type: 'exit' }));
         socket.close(1000, 'Shell ended');
       }
     };
-    opened.stream.on('end', closed);
-    opened.stream.on('close', closed);
-    opened.stream.on('error', closed);
+
+    const open = async () => {
+      const opened = await container.openShell(
+        size.cols,
+        size.rows,
+        inStudent
+          ? containerWorkspacePath(live.config.studentDir)
+          : shellDir(live.stage),
+      );
+      // The session may have ended or moved on while it opened
+      if (socketClosed || (inStudent && !this.hasPair(sessionId, live, pair))) {
+        opened.stream.end();
+        if (!socketClosed) hangUp();
+        return;
+      }
+      shell = opened;
+      live.shells.add(opened);
+
+      const relay = new ShellRelay(socket, opened.stream);
+      const stopRelay = () => relay.stop();
+      socket.on('close', stopRelay);
+      opened.stream.on('data', (chunk: Buffer) => relay.send(chunk, true));
+      let ended = false;
+      const closed = () => {
+        if (ended) return;
+        ended = true;
+        socket.off('close', stopRelay);
+        live.shells.delete(opened);
+        shell = null;
+        if (socketClosed) return;
+        if (!inStudent) return hangUp();
+        reopening = true;
+        void reopen(opened).catch((err: unknown) => {
+          this.logger.warn(
+            `Couldn't reopen a terminal in session ${sessionId}: ${stackOf(err)}`,
+          );
+          hangUp();
+        });
+      };
+      opened.stream.on('end', closed);
+      opened.stream.on('close', closed);
+      opened.stream.on('error', closed);
+    };
+
+    /** A new shell when the last one was killed; hangs up when it ended by itself. */
+    const reopen = async (last: ContainerShell) => {
+      const code = await last.exitCode();
+      if (code !== null && code !== KILLED_EXIT_CODE && !live.busy) {
+        return hangUp();
+      }
+      const canGoOn = () =>
+        !socketClosed && this.hasPair(sessionId, live, pair);
+      if (canGoOn()) {
+        const why = 'Processes in this container were stopped.';
+        socket.send(Buffer.from(`\r\n\x1b[2m[${why}]\x1b[0m\r\n`), {
+          binary: true,
+        });
+      }
+      // A grader run can use many commands, each of which would kill the new shell too
+      do {
+        await new Promise((resolve) => setTimeout(resolve, REOPEN_AFTER_MS));
+      } while (live.busy && canGoOn());
+      if (!canGoOn()) return hangUp();
+      await open();
+      reopening = false;
+    };
+
+    try {
+      await open();
+    } catch (err) {
+      release();
+      throw err;
+    }
+    await this.touch(sessionId, true);
     for (const { buffer, isBinary } of early.splice(0)) {
       handle(buffer, isBinary);
     }
+  }
+
+  /** Whether the session is still open, with these two containers. */
+  private hasPair(
+    sessionId: number,
+    live: LiveSession,
+    pair: GradingPair | null,
+  ): boolean {
+    return this.live.get(sessionId) === live && live.pair === pair;
   }
 
   /**

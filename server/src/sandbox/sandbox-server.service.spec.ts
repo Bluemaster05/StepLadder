@@ -15,6 +15,7 @@ import {
   SandboxSessionEndReasonEnum,
   SandboxSessionStatusEnum,
   SandboxStageEnum,
+  ShellContainerEnum,
 } from '../labs/enums/sandboxSession.enum';
 import { Role } from '../users/enums/role.enum';
 import { stub } from '../test-utils/stub';
@@ -222,6 +223,25 @@ describe('SandboxServer with SandboxClient and SandboxShellProxy', () => {
         expect.anything(),
         100,
         30,
+        ShellContainerEnum.GRADER,
+      );
+      browser.close();
+      await closed(browser);
+    });
+
+    it('reach the container they ask for', async () => {
+      sessions.attachShell.mockResolvedValue(undefined);
+      const browser = open({
+        path: '/api/sandbox-sessions/7/shell?cols=100&rows=30&container=STUDENT',
+      });
+      await vi.waitFor(() =>
+        expect(sessions.attachShell).toHaveBeenCalledWith(
+          7,
+          expect.anything(),
+          100,
+          30,
+          ShellContainerEnum.STUDENT,
+        ),
       );
       browser.close();
       await closed(browser);

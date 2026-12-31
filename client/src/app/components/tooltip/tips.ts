@@ -32,5 +32,5 @@ export const TIPS = {
 
   // Playground
   needsGraderZip: 'Upload a grader zip first',
-  terminalLimit: (max: number) => `Up to ${max} terminals can be open at once`,
+  terminalLimit: (max: number) => `Up to ${max} terminals can be open per container`,
 } as const;

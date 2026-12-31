@@ -12,8 +12,14 @@ import {
   startSession,
   type SandboxImageLogsDto,
   type SandboxSessionDto,
+  type ShellContainer,
 } from '@/lib/api/sandbox-sessions.api';
-import { MAX_SHELL_TERMINALS, type SandboxStage, type ShellTerminalTab } from '@/app/components/playground/types';
+import {
+  MAX_SHELL_TERMINALS,
+  hasStudentContainer,
+  type SandboxStage,
+  type ShellTerminalTab,
+} from '@/app/components/playground/types';
 import { SERVER_UNREACHABLE_MESSAGE } from '@/lib/api/errorMessage';
 import { actionErrors } from '@/lib/notifications';
 
@@ -23,6 +29,8 @@ const actionError = actionErrors('lab-shell');
 const BUSY_POLL_MS = 1500;
 // While it's open, this often, to notice when it ends on its own (idle, time limit)
 const OPEN_POLL_MS = 30_000;
+
+const NO_TERMINALS: Record<ShellContainer, number | null> = { GRADER: null, STUDENT: null };
 
 export type ShellAction = 'start' | 'stage' | 'reset' | 'end' | 'restart';
 
@@ -44,10 +52,13 @@ export function useLabShell(
   const [startStage, setStartStage] = useState<SandboxStage>('WORKSPACE');
   const [busy, setBusy] = useState<ShellAction | null>(null);
   const [terminals, setTerminals] = useState<ShellTerminalTab[]>([]);
-  const [activeTerminal, setActiveTerminal] = useState<number | null>(null);
+  // The container shown, and the terminal picked in each
+  const [container, setContainer] = useState<ShellContainer>('GRADER');
+  const [active, setActive] = useState<Record<ShellContainer, number | null>>(NO_TERMINALS);
   const [imageLogs, setImageLogs] = useState<SandboxImageLogsDto | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const nextKey = useRef(1);
+  const nextNumber = useRef({ GRADER: 1, STUDENT: 1 });
   // The status last seen, so a terminal opens only as the session becomes ready
   const lastStatus = useRef<SandboxSessionDto['status'] | null>(null);
   // The terminals as of now, for callbacks and cleanup; every change goes through commit
@@ -66,20 +77,25 @@ export function useLabShell(
   const closeAllTerminals = useCallback(() => {
     for (const terminal of terminalsRef.current) terminal.connection.close();
     commit([]);
-    setActiveTerminal(null);
+    setActive(NO_TERMINALS);
+    setContainer('GRADER');
   }, [commit]);
 
   // Close the sockets when leaving the page; the session itself ends when idle
   useEffect(() => closeAllTerminals, [closeAllTerminals]);
 
   const openTerminal = useCallback(
-    (id: number) => {
+    (id: number, inContainer: ShellContainer) => {
       const key = nextKey.current++;
-      const connection = openShell(id, (state, message) =>
+      const label = `Terminal ${nextNumber.current[inContainer]++}`;
+      const connection = openShell(id, inContainer, (state, message) =>
         commit(terminalsRef.current.map((t) => (t.key === key ? { ...t, state, message } : t)))
       );
-      commit([...terminalsRef.current, { key, label: `Terminal ${key}`, connection, state: 'connecting', message: null }]);
-      setActiveTerminal(key);
+      commit([
+        ...terminalsRef.current,
+        { key, label, container: inContainer, connection, state: 'connecting', message: null },
+      ]);
+      setActive((current) => ({ ...current, [inContainer]: key }));
     },
     [commit]
   );
@@ -102,7 +118,7 @@ export function useLabShell(
         terminalsRef.current.every((t) => t.state === 'closed')
       ) {
         closeAllTerminals();
-        openTerminal(next.id);
+        openTerminal(next.id, 'GRADER');
       }
     },
     [closeAllTerminals, openTerminal]
@@ -227,27 +243,48 @@ export function useLabShell(
     });
   }, [sessionId]);
 
-  const onNewTerminal = useCallback(() => {
-    if (sessionId === null || terminalsRef.current.length >= MAX_SHELL_TERMINALS) return;
-    // Refreshes the sign-in first if it expired; the socket can't
-    void getSession(sessionId).then((res) => {
-      if (!res.success) {
-        actionError.show(res.error.message);
-        return;
-      }
-      setSession(res.data);
-      if (res.data.status === 'READY') openTerminal(res.data.id);
-      else applySession(res.data);
-    });
-  }, [sessionId, openTerminal, applySession]);
+  const newTerminal = useCallback(
+    (inContainer: ShellContainer) => {
+      const open = terminalsRef.current.filter((t) => t.container === inContainer);
+      if (sessionId === null || open.length >= MAX_SHELL_TERMINALS) return;
+      // Refreshes the sign-in first if it expired; the socket can't
+      void getSession(sessionId).then((res) => {
+        if (!res.success) {
+          actionError.show(res.error.message);
+          return;
+        }
+        if (res.data.status !== 'READY') {
+          applySession(res.data);
+          return;
+        }
+        setSession(res.data);
+        if (inContainer === 'GRADER' || hasStudentContainer(res.data)) openTerminal(res.data.id, inContainer);
+      });
+    },
+    [sessionId, openTerminal, applySession]
+  );
+
+  /** Show the other container's terminals, opening its first one. */
+  const onSelectContainer = useCallback(
+    (next: ShellContainer) => {
+      if (next === container) return;
+      setContainer(next);
+      if (terminalsRef.current.every((t) => t.container !== next)) newTerminal(next);
+    },
+    [container, newTerminal]
+  );
 
   const onCloseTerminal = useCallback(
     (key: number) => {
       const terminal = terminalsRef.current.find((t) => t.key === key);
       terminal?.connection.close();
+      if (!terminal) return;
       const rest = terminalsRef.current.filter((t) => t.key !== key);
       commit(rest);
-      setActiveTerminal((active) => (active === key ? (rest.at(-1)?.key ?? null) : active));
+      const last = rest.filter((t) => t.container === terminal.container).at(-1)?.key ?? null;
+      setActive((current) =>
+        current[terminal.container] === key ? { ...current, [terminal.container]: last } : current
+      );
     },
     [commit]
   );
@@ -274,8 +311,10 @@ export function useLabShell(
     onSelectStartStage: setStartStage,
     busy,
     terminals,
-    activeTerminal,
-    onSelectTerminal: setActiveTerminal,
+    container,
+    onSelectContainer,
+    activeTerminal: active[container],
+    onSelectTerminal: (key: number) => setActive((current) => ({ ...current, [container]: key })),
     imageLogs,
     onLoadImageLogs,
     onStart,
@@ -283,7 +322,7 @@ export function useLabShell(
     onChangeStage,
     onReset,
     onEnd,
-    onNewTerminal,
+    onNewTerminal: () => newTerminal(container),
     onCloseTerminal,
   };
 }

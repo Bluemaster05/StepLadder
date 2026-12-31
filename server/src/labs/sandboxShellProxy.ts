@@ -10,7 +10,10 @@ import { WebSocket, WebSocketServer } from 'ws';
 import { User } from '../users/entities/user.entity';
 import { hasRole, Role } from '../users/enums/role.enum';
 import { SandboxSessionsService } from './sandbox-sessions.service';
-import { SandboxSessionStatusEnum } from './enums/sandboxSession.enum';
+import {
+  SandboxSessionStatusEnum,
+  shellContainerOf,
+} from './enums/sandboxSession.enum';
 import { SandboxClient } from './sandboxClient';
 import { ShellRelay } from './relay';
 import { stackOf } from '../logging/stackOf';
@@ -137,11 +140,15 @@ export class SandboxShellProxy implements OnApplicationBootstrap {
 
     const cols = Number(params.get('cols')) || 80;
     const rows = Number(params.get('rows')) || 24;
+    const container = shellContainerOf(params.get('container'));
     if (socket.destroyed) return;
     // handleUpgrade adds its own error listener
     socket.off('error', onSocketError);
     this.sockets.handleUpgrade(req, socket, head, (browser) =>
-      this.pipe(browser, this.sandbox.shellUrl(sessionId, userId, cols, rows)),
+      this.pipe(
+        browser,
+        this.sandbox.shellUrl(sessionId, userId, cols, rows, container),
+      ),
     );
   }
 

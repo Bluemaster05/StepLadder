@@ -62,7 +62,7 @@ export class SandboxSession {
   @Property({ nullable: true, type: 'text' })
   agentName?: string | null;
 
-  /** Runs the submission in a container of its own; terminals open in the grader's. */
+  /** Runs the submission in a container of its own; terminals can open in either one. */
   @Property({ type: 'boolean', default: false })
   isolated: boolean & Opt = false;
 
