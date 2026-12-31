@@ -174,6 +174,24 @@ const settingsShape = {
     .describe(
       'Images loaded into that daemon before the grader starts, one per line (runs have no network to pull)',
     ),
+  shareSubmission: z
+    .boolean()
+    .optional()
+    .describe(
+      "Isolated runs: give the grader a read-only copy of the student's files, which it must never import or run",
+    ),
+  studentNetwork: z
+    .enum(['NONE', 'GRADER'])
+    .optional()
+    .describe(
+      "Isolated runs: GRADER puts the student's code on the grader's network, for web servers",
+    ),
+  studentMemoryMb: z
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .describe("Isolated runs: the student container's memory limit"),
 };
 
 const stageSchema = z.enum(['SETUP', 'BUILD', 'WORKSPACE', 'RUN']);
@@ -870,7 +888,7 @@ export class AgentMcpService {
             user,
             sampleId,
             stage ? SandboxStageEnum[stage] : SandboxStageEnum.WORKSPACE,
-            agent.tokenName,
+            { agentName: agent.tokenName },
           );
           return this.waitForShell(user, session.id, waitSeconds ?? 120, extra);
         }),

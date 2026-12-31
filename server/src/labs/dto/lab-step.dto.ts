@@ -6,11 +6,15 @@ import {
   MinLength,
   ValidateIf,
 } from 'class-validator';
+import { StepGraderStateEnum } from '../../grader-configs/enums/stepGraderState.enum';
 import {
   IsOptionalNotNull,
   IsPositiveId,
   MaxLength,
 } from '../../common/validation/validationDecorators';
+
+const STATE_DESCRIPTION =
+  'NOT_CHECKED: submissions share the grader container. READY: its grader passed the grader check, so each submission runs in a container of its own. WAITING: the grader, build command or settings changed since, so submissions wait for a new check.';
 
 // ---------------- Request ----------------
 
@@ -122,6 +126,12 @@ export class LabStepOptionDto {
   @ApiProperty() points!: number;
   @ApiProperty({ description: 'Students who have submitted to it' })
   submissionCount!: number;
+  @ApiProperty({
+    enum: StepGraderStateEnum,
+    enumName: 'StepGraderStateEnum',
+    description: STATE_DESCRIPTION,
+  })
+  graderState!: StepGraderStateEnum;
 }
 
 export class LabStepAssignmentOptionDto {
@@ -163,4 +173,10 @@ export class SavedLabToStepDto {
   @ApiProperty() created!: boolean;
   @ApiProperty() configId!: number;
   @ApiProperty() configName!: string;
+  @ApiProperty({
+    enum: StepGraderStateEnum,
+    enumName: 'StepGraderStateEnum',
+    description: STATE_DESCRIPTION,
+  })
+  graderState!: StepGraderStateEnum;
 }

@@ -9,6 +9,8 @@ import {
 } from '@mikro-orm/decorators/legacy';
 import { User } from '../../users/entities/user.entity';
 import { NetworkAccessEnum } from '../enums/networkAccess.enum';
+import { StudentNetworkEnum } from '../enums/studentNetwork.enum';
+import { DEFAULT_ISOLATION_SETTINGS } from '../graderConfigDefaults';
 
 /**
  * The grading environment for autograded steps: where files go in the container, how
@@ -126,6 +128,23 @@ export class GraderConfig {
   /** Images loaded into that daemon before the grader starts, one per line. */
   @Property({ type: 'text', nullable: true })
   dockerImages?: string | null;
+
+  // --- Isolated runs: the submission in a container of its own (docs/GradingIsolation.md) ---
+
+  /** Give the grader container a read-only copy of the student's files. */
+  @Property({ type: 'boolean', default: false })
+  shareSubmission: boolean & Opt = false;
+
+  /** What the student container can reach. */
+  @Enum({ items: () => StudentNetworkEnum, default: StudentNetworkEnum.NONE })
+  studentNetwork: StudentNetworkEnum & Opt = StudentNetworkEnum.NONE;
+
+  /** The student container's memory limit; memoryMb is then the grader container's. */
+  @Property({
+    type: 'integer',
+    default: DEFAULT_ISOLATION_SETTINGS.studentMemoryMb,
+  })
+  studentMemoryMb: number & Opt = DEFAULT_ISOLATION_SETTINGS.studentMemoryMb;
 
   @Property({ onCreate: () => new Date() })
   createdAt: Date = new Date();

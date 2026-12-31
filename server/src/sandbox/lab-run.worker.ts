@@ -33,9 +33,18 @@ import {
   subscribeConcurrencyUpdates,
   type ConcurrencySubscription,
 } from '../grader-configs/concurrencySync';
-import { GraderImageBuilder } from '../grader-images/graderImageBuilder';
+import {
+  GraderImageBuilder,
+  studentImageOf,
+} from '../grader-images/graderImageBuilder';
+import { gradingFileSha256 } from '../grader-images/graderImageRows';
+import {
+  graderFingerprint,
+  type GraderCheck,
+} from '../grader-configs/graderCheck';
 import { getLabRunDir } from '../common/functions/storagePaths';
 import { closeLiveOutput, LiveOutputPublisher } from '../labs/liveOutput';
+import { Lab } from '../labs/entities/lab.entity';
 import { LabRun } from '../labs/entities/lab-run.entity';
 import { LabRunQueueService } from '../labs/lab-run-queue.service';
 import {
@@ -53,6 +62,7 @@ import {
   type CheckpointRecord,
 } from '../labs/checkpoints';
 import type { GradingContainer } from '../submissions/dockerRunner';
+import { findSharedCode, sharesFiles } from './graderCheck';
 import {
   finishLabRun,
   saveLabCheckpoint,
@@ -265,6 +275,10 @@ export class LabRunWorker
     const jobDir = labJobDir(run.id);
     const outcome: RunOutcome = { phase: GradingRunPhaseEnum.SETUP };
     const checkpoints: CheckpointRecord[] = [];
+    const check: Pick<
+      GraderCheck,
+      'problems' | 'notCovered' | 'notCoveredCount'
+    > = { problems: [], notCovered: [], notCoveredCount: 0 };
     // The run page shows the grader's output while it runs
     const live = new LiveOutputPublisher(run.id);
     try {
@@ -277,6 +291,11 @@ export class LabRunWorker
         graderFileName,
       );
       wrap(run).assign({ imageTag: runImage.tag, imageBuild: runImage.build });
+      const studentImage = run.isolated
+        ? studentImageOf(
+            await this.imageBuilder.layerImages(em, config, graderFileName),
+          )
+        : undefined;
       outcome.phase = GradingRunPhaseEnum.PREPARE;
       run.phase = GradingRunPhaseEnum.PREPARE;
       await em.flush();
@@ -289,6 +308,7 @@ export class LabRunWorker
           answer: sampleAnswer(sample, lab.id),
           totalPoints: lab.totalPoints,
           config,
+          isolated: run.isolated,
         });
       } catch (err) {
         throw new GradingError(
@@ -300,6 +320,7 @@ export class LabRunWorker
       const parsed = await runGrader({
         config,
         runImage,
+        studentImage,
         files,
         outcome,
         activityLog: labActivityLog(run.id),
@@ -316,13 +337,43 @@ export class LabRunWorker
           onOutput: live.push,
         },
       });
+      // COPY-AUDIT: claude-opus
+      if (run.isCheck && studentImage) {
+        // As in real grading, a score over the total counts as the total
+        if (Math.min(parsed.score, lab.totalPoints) < lab.totalPoints - 1e-9) {
+          check.problems.push(
+            `The sample got ${parsed.score} of ${lab.totalPoints} points with the submission in its own container`,
+          );
+        } else if (sharesFiles(config, files)) {
+          const { problem, ...notCovered } = await findSharedCode({
+            config,
+            files,
+            graderImage: runImage,
+            studentImage,
+            label: `lab run ${run.id} (shared code)`,
+          });
+          Object.assign(check, notCovered);
+          if (problem) check.problems.push(problem);
+        }
+      }
       finishLabRun(run, outcome, { ok: true, output: parsed });
     } catch (err) {
       finishLabRun(run, outcome, { ok: false, error: err });
+      check.problems.push(run.errorReason ?? 'The check failed');
       if (!(err instanceof GradingError)) {
         this.logger.error(`Lab run ${run.id} failed`, stackOf(err));
       }
     } finally {
+      if (run.isCheck && graderFileName) {
+        // Before the run says it's done, so a page that sees it finds the result
+        await this.saveCheck(em, run, graderFileName, check).catch(
+          (err: unknown) =>
+            this.logger.error(
+              `Failed to save the grader check of run ${run.id}`,
+              stackOf(err),
+            ),
+        );
+      }
       await em.flush();
       // After the save, so a page told the run is done finds its saved output
       await live.finish();
@@ -336,6 +387,34 @@ export class LabRunWorker
       );
     }
     await this.pruneOldRuns(em, sample.id);
+  }
+
+  private async saveCheck(
+    em: EntityManager,
+    run: LabRun,
+    graderFileName: string,
+    found: Pick<GraderCheck, 'problems' | 'notCovered' | 'notCoveredCount'>,
+  ) {
+    const { lab, sample } = run;
+    const graderSha256 = await gradingFileSha256(graderFileName);
+    const graderCheck: GraderCheck = {
+      ...found,
+      passed: found.problems.length === 0,
+      // As loaded when the run started: what was checked, whatever the lab has now
+      fingerprint: graderFingerprint(
+        graderSha256,
+        lab.buildCommand,
+        lab.settings,
+      ),
+      graderSha256,
+      graderFileName,
+      runId: run.id,
+      sampleName: sample.name,
+      checkedAt: new Date().toISOString(),
+      confirmation: null,
+    };
+    // Not through the loaded lab, whose other columns the teacher may have changed since
+    await em.fork().nativeUpdate(Lab, { id: lab.id }, { graderCheck });
   }
 
   private async saveCheckpoint(

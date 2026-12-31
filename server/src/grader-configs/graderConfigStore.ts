@@ -11,10 +11,12 @@ import {
 } from './entities/platform-settings.entity';
 import {
   BUILT_IN_GRADER_CONFIG,
+  DEFAULT_ISOLATION_SETTINGS,
   DEFAULT_PLATFORM_LIMITS,
 } from './graderConfigDefaults';
 import { recommendCapacity } from './capacityRecommendation';
 import { NetworkAccessEnum } from './enums/networkAccess.enum';
+import type { StudentNetworkEnum } from './enums/studentNetwork.enum';
 import { Step } from '../steps/entities/step.entity';
 import type { GraderSettings } from './graderConfigValues';
 
@@ -53,6 +55,10 @@ export interface ResolvedGraderConfig {
   dockerImages?: string | null;
   // Largest image dockerImages may list, from the platform's image cap (Docker runs only)
   maxDockerImageMb?: number;
+  // Optional: snapshots saved before isolated runs existed don't have them
+  shareSubmission?: boolean;
+  studentNetwork?: StudentNetworkEnum;
+  studentMemoryMb?: number;
   // The step's build command (it lives on the step, not the config)
   buildCommand?: string | null;
 }
@@ -167,6 +173,14 @@ export function resolveGraderConfig(
     allowDocker: config.allowDocker ?? false,
     dockerImages: config.dockerImages ?? null,
     ...(config.allowDocker && { maxDockerImageMb: limits.maxImageMb }),
+    shareSubmission:
+      config.shareSubmission ?? DEFAULT_ISOLATION_SETTINGS.shareSubmission,
+    studentNetwork:
+      config.studentNetwork ?? DEFAULT_ISOLATION_SETTINGS.studentNetwork,
+    studentMemoryMb: Math.min(
+      config.studentMemoryMb ?? DEFAULT_ISOLATION_SETTINGS.studentMemoryMb,
+      limits.maxGraderMemoryMb,
+    ),
     buildCommand: null,
   };
 }

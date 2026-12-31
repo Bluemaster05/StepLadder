@@ -22,6 +22,14 @@ import {
   getSystemDefaultConfig,
 } from '../grader-configs/graderConfigStore';
 import {
+  graderFingerprint,
+  isUsableCheck,
+  stepGraderState,
+  type GraderCheck,
+} from '../grader-configs/graderCheck';
+import { StepGraderStateEnum } from '../grader-configs/enums/stepGraderState.enum';
+import { gradingFileSha256 } from '../grader-images/graderImageRows';
+import {
   checkGraderSettings,
   pickGraderSettings,
   type GraderSettings,
@@ -44,6 +52,7 @@ import {
   SavedLabToStepDto,
 } from './dto/lab-step.dto';
 import { settingsDifferences } from './labStepSettings';
+import { isCurrentCheck } from './labs.service';
 
 /**
  * "Save to a step" from a lab: puts the lab's grader zip, build command and settings on a
@@ -164,6 +173,10 @@ export class LabStepsService {
     );
     const submissions = await this.submissionCounts(steps.map((s) => s.id));
     const defaultConfig = await getSystemDefaultConfig(this.em);
+    const states = new Map<number, StepGraderStateEnum>();
+    for (const step of steps) {
+      states.set(step.id, await this.stateOf(step));
+    }
     return steps.map((step) => {
       const autograded = step.gradingType.type === GradingTypeEnum.AUTOGRADE;
       const config = step.graderConfig ?? defaultConfig;
@@ -178,6 +191,7 @@ export class LabStepsService {
         configId: autograded ? config.id : null,
         points: step.points,
         submissionCount: submissions.get(step.id) ?? 0,
+        graderState: states.get(step.id) ?? StepGraderStateEnum.NOT_CHECKED,
       };
     });
   }
@@ -262,6 +276,7 @@ export class LabStepsService {
         },
         user,
         file,
+        await this.checkFor(lab, saved.id),
       );
 
       const assignment =
@@ -274,6 +289,13 @@ export class LabStepsService {
         created: target.kind === 'new',
         configId: saved.id,
         configName: saved.name,
+        graderState: await this.stateOf(
+          await this.em.findOneOrFail(
+            Step,
+            { id: step.id },
+            { populate: ['graderConfig'] },
+          ),
+        ),
       };
     } catch (err) {
       await this.undo(user, createdStepId, createdConfig, overwritten);
@@ -347,6 +369,42 @@ export class LabStepsService {
   }
 
   // ---------------- helpers ----------------
+
+  /**
+   * The lab's grader check, if it holds for the step too: the step may use a config with
+   * other settings than the lab's.
+   */
+  private async checkFor(
+    lab: Lab,
+    configId: number,
+  ): Promise<GraderCheck | undefined> {
+    const check = lab.graderCheck;
+    if (!check || !isUsableCheck(check) || !isCurrentCheck(lab)) {
+      return undefined;
+    }
+    const config = await this.em
+      .fork()
+      .findOneOrFail(GraderConfig, { id: configId });
+    const same =
+      check.fingerprint ===
+      graderFingerprint(check.graderSha256, lab.buildCommand, config);
+    return same ? check : undefined;
+  }
+
+  /** With the step's config loaded. */
+  private async stateOf(step: Step): Promise<StepGraderStateEnum> {
+    // Most steps, so the rest isn't looked up for them
+    if (!step.graderCheck) return StepGraderStateEnum.NOT_CHECKED;
+    return stepGraderState(
+      step,
+      step.graderConfig ?? (await getSystemDefaultConfig(this.em)),
+      await getPlatformSettings(this.em),
+      () =>
+        step.gradingFileSha256
+          ? Promise.resolve(step.gradingFileSha256)
+          : gradingFileSha256(step.gradingFileName ?? ''),
+    );
+  }
 
   private async resolveTarget(
     dto: SaveLabToStepDto,

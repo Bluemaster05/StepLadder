@@ -181,8 +181,26 @@ describe('graderConfigStore', () => {
         setupCommand: null,
         allowDocker: false,
         dockerImages: null,
+        shareSubmission: false,
+        studentNetwork: 'NONE',
+        studentMemoryMb: 512,
         buildCommand: null,
       });
+    });
+
+    it('gives configs from before isolation the defaults, and caps the student memory', () => {
+      const { studentMemoryMb: _memory, ...old } = makeConfig();
+      expect(resolveGraderConfig(old, makeLimits())).toMatchObject({
+        shareSubmission: false,
+        studentNetwork: 'NONE',
+        studentMemoryMb: 512,
+      });
+      expect(
+        resolveGraderConfig(
+          makeConfig({ studentMemoryMb: 4096 }),
+          makeLimits({ maxGraderMemoryMb: 1024 }),
+        ).studentMemoryMb,
+      ).toBe(1024);
     });
 
     it('copies the Docker settings, with the platform image cap for its images', () => {

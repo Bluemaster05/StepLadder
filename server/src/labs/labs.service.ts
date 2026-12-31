@@ -18,7 +18,12 @@ import {
   getSystemDefaultConfig,
 } from '../grader-configs/graderConfigStore';
 import {
+  graderFingerprint,
+  needsConfirmation,
+} from '../grader-configs/graderCheck';
+import {
   checkGraderSettings,
+  checkIsolation,
   normalizeGraderSettings,
   pickGraderSettings,
 } from '../grader-configs/graderConfigValues';
@@ -47,6 +52,7 @@ import {
   CreateLabDto,
   CreateLabSampleDto,
   LabDto,
+  LabGraderCheckDto,
   LabRunDetailDto,
   LabRunsResponseDto,
   LabRunSummaryDto,
@@ -425,9 +431,6 @@ export class LabsService {
     agentName: string | null = null,
   ): Promise<LabRunsResponseDto> {
     const lab = await this.findOwned(id, user);
-    if (!lab.graderFileName) {
-      throw new BadRequestException('Upload a grader zip before running');
-    }
     const samples = await this.em.find(
       LabSample,
       {
@@ -440,6 +443,88 @@ export class LabsService {
       throw new BadRequestException(
         dto.sampleIds ? 'No such samples in this lab' : 'Add a sample first',
       );
+    }
+    return this.queueRuns(lab, samples, {
+      agentName,
+      isolated: dto.isolated ?? false,
+      isCheck: false,
+    });
+  }
+
+  /**
+   * Queue a grader check: an isolated run of a sample that should get full credit, and when
+   * the grader gets the student's files, a second one that finds out whether it runs them.
+   */
+  async checkGrader(
+    id: number,
+    user: JwtPayload,
+    sampleId: number,
+  ): Promise<LabRunsResponseDto> {
+    const lab = await this.findOwned(id, user);
+    const sample = await this.findSample(lab, sampleId);
+    // COPY-AUDIT: claude-opus
+    if (sample.expectedScore !== lab.totalPoints) {
+      throw new BadRequestException(
+        `Choose a sample with an expected score of ${lab.totalPoints}, the lab's total points`,
+      );
+    }
+    if (
+      lab.settings.shareSubmission &&
+      sample.kind === LabSampleKindEnum.TEXT
+    ) {
+      throw new BadRequestException(
+        'Choose a zip or file sample, since the grader gets a copy of the submission',
+      );
+    }
+    const checking = await this.em.count(LabRun, {
+      lab: lab.id,
+      isCheck: true,
+      status: { $in: [GradingStatusEnum.QUEUED, GradingStatusEnum.RUNNING] },
+    });
+    if (checking > 0) {
+      throw new ConflictException('This lab is already being checked');
+    }
+    return this.queueRuns(lab, [sample], {
+      agentName: null,
+      isolated: true,
+      isCheck: true,
+    });
+  }
+
+  /** The teacher's word that the grader never runs the shared files the check can't test. */
+  async confirmCheck(id: number, user: JwtPayload): Promise<LabDto> {
+    const lab = await this.findOwned(id, user);
+    const check = lab.graderCheck;
+    if (!check || !isCurrentCheck(lab)) {
+      throw new ConflictException('Check the grader again first');
+    }
+    if (!needsConfirmation(check)) {
+      throw new BadRequestException('This check has nothing to confirm');
+    }
+    lab.graderCheck = {
+      ...check,
+      confirmation: { userId: user.id, at: new Date().toISOString() },
+    };
+    await this.em.flush();
+    return this.toDto(lab, user);
+  }
+
+  private async queueRuns(
+    lab: Lab,
+    samples: LabSample[],
+    options: Pick<LabRun, 'isolated' | 'isCheck'> & {
+      agentName: string | null;
+    },
+  ): Promise<LabRunsResponseDto> {
+    if (!lab.graderFileName) {
+      throw new BadRequestException('Upload a grader zip before running');
+    }
+    if (options.isolated) {
+      const problems = checkIsolation(
+        lab.settings,
+        await getPlatformSettings(this.em),
+      );
+      if (problems.length > 0) throw new BadRequestException(problems);
     }
     const active = await this.em.count(LabRun, {
       lab: lab.id,
@@ -456,7 +541,7 @@ export class LabsService {
         lab,
         sample,
         graderFileName: lab.graderFileName,
-        agentName,
+        ...options,
       }),
     );
     await this.em.persist(runs).flush();
@@ -749,9 +834,38 @@ export class LabsService {
       updatedAt: lab.updatedAt.toISOString(),
       activeConfig: await resolveLabConfig(this.em, lab).catch(() => null),
       graderFileName: lab.graderFileName ?? null,
+      graderCheck: toCheckDto(lab),
       sandboxRunning: await this.queue.hasWorker(),
     };
   }
+}
+
+/** Whether the lab's check is of the grader and settings it has now. */
+export function isCurrentCheck(lab: Lab): boolean {
+  const check = lab.graderCheck;
+  return (
+    !!check &&
+    check.graderFileName === lab.graderFileName &&
+    check.fingerprint ===
+      graderFingerprint(check.graderSha256, lab.buildCommand, lab.settings)
+  );
+}
+
+function toCheckDto(lab: Lab): LabGraderCheckDto | null {
+  const check = lab.graderCheck;
+  if (!check) return null;
+  return {
+    passed: check.passed,
+    isCurrent: isCurrentCheck(lab),
+    problems: check.problems,
+    notCovered: check.notCovered,
+    notCoveredCount: check.notCoveredCount,
+    needsConfirmation: needsConfirmation(check),
+    confirmedAt: check.confirmation?.at ?? null,
+    runId: check.runId,
+    sampleName: check.sampleName,
+    checkedAt: check.checkedAt,
+  };
 }
 
 /** A plain file name: no folders, and only characters safe in the student folder. */

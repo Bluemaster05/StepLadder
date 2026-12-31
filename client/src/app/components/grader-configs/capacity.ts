@@ -2,6 +2,20 @@ import type { CapacityRecommendationDto } from './types';
 
 /** Per-container runtime overhead (tmpfs metadata, containerd shim, etc.) in MB. */
 export const CONTAINER_OVERHEAD_MB = 96;
+/** The student container each isolated run has next to its grader (the setting's default). */
+export const STUDENT_CONTAINER_MEMORY_MB = 512;
+/** The grader container's memory, when the calculator isn't told another. */
+export const TYPICAL_GRADER_MEMORY_MB = 256;
+
+/** What one run takes: its grader container and its student container. */
+export function memoryPerRunMb(graderMemoryMb: number): number {
+  return (
+    Math.max(64, Math.round(graderMemoryMb)) +
+    STUDENT_CONTAINER_MEMORY_MB +
+    2 * CONTAINER_OVERHEAD_MB
+  );
+}
+
 /** Default disk cap per Sysbox Docker-in-Docker run, in GB. */
 export const DOCKER_RUN_DISK_GB = 10;
 
@@ -82,7 +96,7 @@ export function hostReserveMemoryMb(totalMemoryMb: number): number {
 export function recommendForSpecs(
   rawCpuCores: number,
   rawMemoryGb: number,
-  typicalGraderMemoryMb = 512
+  typicalGraderMemoryMb = TYPICAL_GRADER_MEMORY_MB
 ): CapacityRecommendationDto {
   const cpuCores = Math.max(1, Math.round(rawCpuCores));
   const memoryMb = Math.max(1024, Math.round(rawMemoryGb * 1024));
@@ -95,7 +109,7 @@ export function recommendForSpecs(
 
   const reserveMb = hostReserveMemoryMb(memoryMb);
   const buildHeadroomMb = Math.round(maxBuildMemoryMb * 0.5);
-  const perContainerMb = graderMem + CONTAINER_OVERHEAD_MB;
+  const perRunMb = memoryPerRunMb(graderMem);
 
   const usableCores = Math.max(1, cpuCores - 1);
   let cpuActiveSlots =
@@ -104,12 +118,12 @@ export function recommendForSpecs(
       : Math.max(2, Math.min(24, Math.round(usableCores / Math.max(1, graderCpuLimit * 0.75))));
   if (cpuCores > 4) cpuActiveSlots = Math.max(cpuActiveSlots, Math.min(8, cpuCores));
 
-  const availableForContainersMb = Math.max(perContainerMb, memoryMb - reserveMb - buildHeadroomMb);
-  const ramMaxTotal = Math.max(2, Math.floor(availableForContainersMb / perContainerMb));
+  const availableForContainersMb = Math.max(perRunMb, memoryMb - reserveMb - buildHeadroomMb);
+  const ramMaxTotal = Math.floor(availableForContainersMb / perRunMb);
   const ramActiveSlots =
     memoryGb <= 4.5
       ? Math.min(2, ramMaxTotal)
-      : Math.max(2, Math.floor((availableForContainersMb * 0.75) / perContainerMb));
+      : Math.max(2, Math.floor((availableForContainersMb * 0.75) / perRunMb));
 
   const activeSlots = Math.max(2, Math.min(cpuActiveSlots, ramActiveSlots));
   let gradingConcurrency: number;
@@ -122,15 +136,15 @@ export function recommendForSpecs(
     gradingConcurrency = Math.max(1, activeSlots - sandboxConcurrency);
   }
 
-  const activeRamMb = (gradingConcurrency + sandboxConcurrency) * perContainerMb;
+  const activeRamMb = (gradingConcurrency + sandboxConcurrency) * perRunMb;
   const remainingForShellsMb = Math.max(0, availableForContainersMb - activeRamMb);
-  const shellAvgMb = Math.round(perContainerMb * 0.5);
+  const shellAvgMb = Math.round(perRunMb * 0.5);
   const shellsByRam = Math.floor(remainingForShellsMb / shellAvgMb);
   const maxSandboxSessions =
     memoryGb <= 2.5
       ? 1
       : memoryGb <= 4.5
-        ? 2
+        ? 1
         : Math.max(2, Math.min(10, Math.min(shellsByRam, Math.round(memoryGb / 3) + 1)));
 
   const limitingFactor =
@@ -149,7 +163,9 @@ export function recommendForSpecs(
     maxBuildMemoryMb,
     summary:
       `Sized for ${cpuCores} vCPU${cpuCores === 1 ? '' : 's'} and ${memoryGb.toFixed(1)} GB RAM ` +
-      `(assuming ~${graderMem} MB graders; bounded primarily by ${limitingFactor}).`,
+      `(assuming ~${graderMem + STUDENT_CONTAINER_MEMORY_MB} MB graders; bounded primarily by ${limitingFactor}).` +
+      // COPY-AUDIT: claude-opus
+      (ramMaxTotal === 1 ? ' Only one run fits in memory at a time.' : ''),
   };
 }
 
@@ -160,14 +176,14 @@ export function evaluateCapacity(input: CalculatorInput): CapacityEvaluation {
   const sandboxConcurrency = Math.max(1, Math.round(input.sandboxConcurrency));
   const maxSandboxSessions = Math.max(0, Math.round(input.maxSandboxSessions));
   const graderCpuLimit = Math.max(0.25, input.graderCpuLimit);
-  const perContainerMb = Math.max(64, input.typicalGraderMemoryMb) + CONTAINER_OVERHEAD_MB;
+  const perRunMb = memoryPerRunMb(input.typicalGraderMemoryMb);
 
   const reserveMemoryMb = hostReserveMemoryMb(totalMemoryMb);
-  const studentMemoryMb = gradingConcurrency * perContainerMb;
-  const playgroundMemoryMb = sandboxConcurrency * perContainerMb;
+  const studentMemoryMb = gradingConcurrency * perRunMb;
+  const playgroundMemoryMb = sandboxConcurrency * perRunMb;
   // Open shells mostly idle at ~half their memory cap; worst-case assumes every shell is full
-  const shellsTypicalMemoryMb = Math.round(maxSandboxSessions * perContainerMb * 0.5);
-  const shellsWorstMemoryMb = maxSandboxSessions * perContainerMb;
+  const shellsTypicalMemoryMb = Math.round(maxSandboxSessions * perRunMb * 0.5);
+  const shellsWorstMemoryMb = maxSandboxSessions * perRunMb;
   const buildMemoryMb = input.includeImageBuild ? Math.max(256, input.maxBuildMemoryMb) : 0;
 
   const typicalPeakMemoryMb =

@@ -2,6 +2,7 @@ import * as path from 'path';
 import { strToU8, zipSync, type Zippable } from 'fflate';
 import type { LabRunDetailDto } from '../labs/dto/lab.dto';
 import type { GraderConfigSnapshotDto } from '../grading-runs/dto/grading-run.dto';
+import { DEFAULT_ISOLATION_SETTINGS } from '../grader-configs/graderConfigDefaults';
 import { GradingStatusEnum } from '../submissions/enums/gradingStatus.enum';
 
 /**
@@ -100,6 +101,9 @@ const GRADING_KEYS = [
   'recordFileOpens',
   'allowDocker',
   'dockerImages',
+  'shareSubmission',
+  'studentNetwork',
+  'studentMemoryMb',
   'setupCommand',
   'buildCommand',
 ] as const satisfies readonly (keyof GraderConfigSnapshotDto)[];
@@ -109,8 +113,14 @@ export function sameGradingSettings(
   a: GraderConfigSnapshotDto,
   b: GraderConfigSnapshotDto,
 ): boolean {
-  // Older snapshots have no setup or build command: the same as none
-  return GRADING_KEYS.every((key) => (a[key] ?? null) === (b[key] ?? null));
+  // Older snapshots have no setup or build command, and no isolation settings: the same as
+  // none, and as the defaults
+  const defaults: Partial<GraderConfigSnapshotDto> = DEFAULT_ISOLATION_SETTINGS;
+  const valueOf = (
+    config: GraderConfigSnapshotDto,
+    key: (typeof GRADING_KEYS)[number],
+  ) => config[key] ?? defaults[key] ?? null;
+  return GRADING_KEYS.every((key) => valueOf(a, key) === valueOf(b, key));
 }
 
 /** What a lab grades with now, to tell whether a run is out of date. */

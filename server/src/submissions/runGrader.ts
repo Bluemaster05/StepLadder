@@ -15,6 +15,7 @@ import {
   type WorkspaceSnapshot,
 } from './activityLog';
 import { GradingError } from './gradingError';
+import { GradingPair } from './gradingPair';
 import { GradingRunPhaseEnum } from '../grading-runs/enums/gradingRunPhase.enum';
 import type { ResolvedGraderConfig } from '../grader-configs/graderConfigStore';
 import type { JobFiles } from './prepareWorkspace';
@@ -67,6 +68,11 @@ export interface RunGraderInput {
   config: ResolvedGraderConfig;
   /** The platform, setup or grader image the run uses. */
   runImage: RunImage;
+  /**
+   * Run the submission in a container of its own, from this image (see GradingPair). The
+   * files must be prepared with `isolated` on.
+   */
+  studentImage?: RunImage;
   /** The host files from prepareWorkspace / prepareJobFiles. */
   files: JobFiles;
   /**
@@ -91,28 +97,32 @@ export interface GraderOutput {
 /**
  * Runs a grader in its container: lays the workspace out, runs the command, and reads
  * what it wrote. Throws a GradingError (or whatever went wrong) when the run fails; the
- * outcome passed in holds everything found on the way. The container is always removed.
+ * outcome passed in holds everything found on the way. Its containers are always removed.
  */
 export async function runGrader(input: RunGraderInput): Promise<GraderOutput> {
   const { config, outcome } = input;
   outcome.phase = GradingRunPhaseEnum.PREPARE;
-  let container: GradingContainer | undefined;
+  let containers: GradingContainer | GradingPair | undefined;
   try {
-    const started = await GradingContainer.start(
-      input.files,
-      config,
-      input.runImage,
-    );
-    container = started;
+    containers = input.studentImage
+      ? await GradingPair.start({
+          files: input.files,
+          config,
+          graderImage: input.runImage,
+          studentImage: input.studentImage,
+        })
+      : await GradingContainer.start(input.files, config, input.runImage);
+    const started =
+      containers instanceof GradingPair ? containers.grader : containers;
     // Unzips inside the container, so a zip bomb can only fill its capped space
-    await started.prepare();
+    await containers.prepare();
     await runHook('afterPrepare', input.label, () =>
       input.hooks?.afterPrepare?.(started),
     );
 
     return await runInContainer(started, { ...input, stopLeftovers: true });
   } finally {
-    await container?.remove();
+    await containers?.remove();
   }
 }
 

@@ -22,6 +22,12 @@ import type { User } from '../src/users/entities/user.entity';
 import { getGradingFilesDir } from '../src/common/functions/storagePaths';
 import { getSystemDefaultConfig } from '../src/grader-configs/graderConfigStore';
 import { closeLiveOutput } from '../src/labs/liveOutput';
+import { Lab } from '../src/labs/entities/lab.entity';
+import {
+  type GraderCheck,
+  graderFingerprint,
+} from '../src/grader-configs/graderCheck';
+import { gradingFileSha256 } from '../src/grader-images/graderImageRows';
 import { StepsService } from '../src/steps/steps.service';
 import { vi } from 'vitest';
 
@@ -461,6 +467,129 @@ describe('Saving a lab to a step (e2e)', () => {
       expect(config.timeoutSeconds).toBe(70);
       const untouched = await stepRow(step.id);
       expect(untouched.gradingType.type).toBe(GradingTypeEnum.CHECKOFF);
+    });
+  });
+
+  describe('the grader check', () => {
+    /** Leaves a check on the lab as the sandbox process would, for its real zip. */
+    const passCheck = async (
+      labId: number,
+      over: Partial<GraderCheck> = {},
+    ) => {
+      const em = t.orm.em.fork();
+      const lab = await em.findOneOrFail(Lab, { id: labId });
+      const graderFileName = lab.graderFileName ?? '';
+      const graderSha256 = await gradingFileSha256(graderFileName);
+      const graderCheck: GraderCheck = {
+        fingerprint: graderFingerprint(
+          graderSha256,
+          lab.buildCommand,
+          lab.settings,
+        ),
+        graderSha256,
+        graderFileName,
+        passed: true,
+        problems: [],
+        notCovered: [],
+        notCoveredCount: 0,
+        runId: 1,
+        sampleName: 'Full credit',
+        checkedAt: new Date().toISOString(),
+        confirmation: null,
+        ...over,
+      };
+      await em.nativeUpdate(Lab, { id: labId }, { graderCheck });
+    };
+    const save = async (labId: number, body: object = {}) =>
+      (
+        await post(
+          teacher,
+          `/api/labs/${labId}/save-to-step`,
+          {
+            target: 'new',
+            assignmentId: assignment.id,
+            stepTitle: 'Checked',
+            config: 'new',
+            configName: 'Checked config',
+            ...body,
+          },
+          201,
+        )
+      ).body as SavedBody & { graderState: string };
+    const stateOf = async (stepId: number) => {
+      const res = await teacher
+        .get(`/api/labs/step-targets/assignments/${assignment.id}`)
+        .expect(200);
+      return (res.body as { id: number; graderState: string }[]).find(
+        (step) => step.id === stepId,
+      )?.graderState;
+    };
+
+    it('goes to the step with the grader it was for', async () => {
+      const lab = await labWithGrader();
+      await passCheck(lab.id);
+      const saved = await save(lab.id);
+      expect(saved.graderState).toBe('READY');
+      expect((await stepRow(saved.stepId)).graderCheck?.passed).toBe(true);
+
+      // Not something a step response tells anyone
+      const step = await teacher.get(`/api/steps/${saved.stepId}`).expect(200);
+      expect(step.body).not.toHaveProperty('graderCheck');
+    });
+
+    it.each<[string, Partial<GraderCheck>]>([
+      ['failed', { passed: false, problems: ['no'] }],
+      ['is of something else', { fingerprint: 'other' }],
+      ['is not confirmed', { notCovered: ['a.go'], notCoveredCount: 1 }],
+    ])('stays behind when it %s', async (_name, over) => {
+      const lab = await labWithGrader();
+      await passCheck(lab.id, over);
+      const saved = await save(lab.id);
+      expect(saved.graderState).toBe('NOT_CHECKED');
+      expect((await stepRow(saved.stepId)).graderCheck).toBeNull();
+    });
+
+    it('stays behind when the step uses a config with other settings', async () => {
+      const lab = await labWithGrader();
+      await passCheck(lab.id);
+      const config = await getSystemDefaultConfig(t.orm.em.fork());
+      const saved = await save(lab.id, {
+        config: 'existing',
+        configId: config.id,
+      });
+      expect(saved.graderState).toBe('NOT_CHECKED');
+    });
+
+    it('makes the step wait after a change, until a new check passes', async () => {
+      const lab = await labWithGrader();
+      await passCheck(lab.id);
+      const { stepId, configId } = await save(lab.id);
+      expect(await stateOf(stepId)).toBe('READY');
+
+      // Changing the config changes every step that uses it
+      await teacher
+        .patch(`/api/grader-configs/${configId}`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .send({ command: 'bash teachers/new.sh' })
+        .expect(200);
+      expect(await stateOf(stepId)).toBe('WAITING');
+
+      // An unchecked grader doesn't put it back to grading in one container
+      await teacher
+        .patch(`/api/labs/${lab.id}`)
+        .set('X-CSRF-Token', await csrf(teacher))
+        .send({ settings: { command: 'bash teachers/new.sh' } })
+        .expect(200);
+      const again = {
+        target: 'existing',
+        stepId,
+        config: 'existing',
+        configId,
+      };
+      expect((await save(lab.id, again)).graderState).toBe('WAITING');
+
+      await passCheck(lab.id);
+      expect((await save(lab.id, again)).graderState).toBe('READY');
     });
   });
 });

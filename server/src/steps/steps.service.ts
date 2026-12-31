@@ -56,6 +56,7 @@ import { StepContentTypeEnum } from './enums/stepContentType.enum';
 import { gradesOf, isSolutionComplete } from './step-completion.rule';
 import { GradingStatusEnum } from '../submissions/enums/gradingStatus.enum';
 import { GraderConfigsService } from '../grader-configs/grader-configs.service';
+import type { GraderCheck } from '../grader-configs/graderCheck';
 import { getPlatformSettings } from '../grader-configs/graderConfigStore';
 import { GraderImageBuildsService } from '../grader-images/grader-image-builds.service';
 import { gradingFileSha256 } from '../grader-images/graderImageRows';
@@ -460,6 +461,8 @@ export class StepsService {
     updateStepDto: UpdateStepDto,
     user: JwtPayload,
     file?: Express.Multer.File,
+    /** The check the new grader passed, saved with it. Not something a request can send. */
+    graderCheck?: GraderCheck,
   ) {
     const step = await this.findOne(id, user);
     await this.em.populate(step, ['assignment.course']);
@@ -604,6 +607,8 @@ export class StepsService {
         gradingFileSha256: await this.gradingFileHash(fileName),
       });
     }
+
+    if (graderCheck) wrap(step).assign({ graderCheck });
 
     await this.em.flush();
     if (replacedFile) await this.removeUnusedGrader(replacedFile);
