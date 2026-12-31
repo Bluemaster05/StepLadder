@@ -341,7 +341,9 @@ else:
           { name: 'compose.yaml', data: 'services: {}\n' },
         ]),
       ).toMatchObject({
-        problem: expect.stringContaining('ran the student’s code') as string,
+        problem: expect.stringContaining(
+          'ran student code in the grader container',
+        ) as string,
         notCovered: ['compose.yaml'],
       });
     });
