@@ -8,8 +8,8 @@ with the password `password`.
 Two machines are needed. The app server gets a normal install ([Deployment.md](../docs/Deployment.md)),
 with Sysbox. The other one runs k6, so that k6's own work doesn't slow the app down.
 
-Results worth keeping are in [reports/](reports): [December 2026, on a hard drive](reports/2026-12-27-hdd/README.md)
-and [the same on an SSD](reports/2026-12-28-ssd/README.md).
+Results worth keeping are in [reports/](reports): [December 2026, on a hard drive](reports/2026-12-27-hdd/README.md),
+[the same on an SSD](reports/2026-12-28-ssd/README.md), and [grading in one or two containers](reports/2026-12-31-two-containers/README.md).
 
 ## Setting up
 
@@ -20,10 +20,12 @@ sudo cp ../loadtest/compose.override.yaml .     # query statistics in Postgres
 echo RATE_LIMITS=off | sudo tee -a .env          # k6 sends everything from one address; never on a public server
 sudo docker compose up -d --build
 M="-v /srv/stepladder/storage:/srv/stepladder/storage -v $PWD/../server/seed-data:/app/seed-data:ro -v $PWD/../loadtest:/app/loadtest:ro"
-sudo docker compose run --rm -e SEED_PROFILE=large $M migrate node_modules/.bin/mikro-orm seeder:run
-sudo docker compose run --rm -e LOADTEST_DIR=/app/loadtest $M migrate node_modules/.bin/mikro-orm seeder:run --class=LoadTestSeeder
+sudo docker compose run --rm -e NODE_ENV=development -e SEED_PROFILE=large $M migrate node_modules/.bin/mikro-orm seeder:run
+sudo docker compose run --rm -e NODE_ENV=development -e LOADTEST_DIR=/app/loadtest $M migrate node_modules/.bin/mikro-orm seeder:run --class=LoadTestSeeder
 sudo docker compose exec postgres psql -U stepladder -c 'create extension if not exists pg_stat_statements'
 ```
+
+The seeders need `NODE_ENV=development`: in production they refuse to add accounts with a known password.
 
 The k6 machine needs `k6`, `jq`, `python3` and `zip`, this repo's `loadtest/` in `~/lt`, and the
 zips students upload in `~/lt/loadtest/build`: `js`, `python`, `compile`, `docker` (from
